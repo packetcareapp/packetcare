@@ -1,0 +1,717 @@
+import '../config/constants.dart';
+
+class AppUser {
+  final String id;
+  final String fullName;
+  final String? email;
+  final String? username;
+  final String? contactNumber;
+  final UserRole role;
+  final String? barangayId;
+  final String? purokId;
+  final String? municipalityId;
+  final String? barangayName;
+  final String? purokName;
+  final String? municipalityName;
+  final AccountStatus status;
+  final DateTime createdAt;
+
+  const AppUser({
+    required this.id,
+    required this.fullName,
+    this.email,
+    this.username,
+    this.contactNumber,
+    required this.role,
+    this.barangayId,
+    this.purokId,
+    this.municipalityId,
+    this.barangayName,
+    this.purokName,
+    this.municipalityName,
+    this.status = AccountStatus.active,
+    required this.createdAt,
+  });
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    return AppUser(
+      id: json['id'] as String,
+      fullName: json['full_name'] as String? ?? json['fullName'] as String,
+      email: json['email'] as String?,
+      username: json['username'] as String?,
+      contactNumber:
+          json['contact_number'] as String? ?? json['contactNumber'] as String?,
+      role: UserRoleExt.fromString(json['role'] as String? ?? 'parent'),
+      barangayId:
+          json['barangay_id'] as String? ?? json['barangayId'] as String?,
+      purokId: json['purok_id'] as String? ?? json['purokId'] as String?,
+      municipalityId:
+          json['municipality_id'] as String? ??
+          json['municipalityId'] as String?,
+      barangayName:
+          json['barangay_name'] as String? ?? json['barangayName'] as String?,
+      purokName: json['purok_name'] as String? ?? json['purokName'] as String?,
+      municipalityName:
+          json['municipality_name'] as String? ??
+          json['municipalityName'] as String?,
+      status: _parseStatus(json['status'] as String?),
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'full_name': fullName,
+    'email': email,
+    'username': username,
+    'contact_number': contactNumber,
+    'role': role.value,
+    'barangay_id': barangayId,
+    'purok_id': purokId,
+    'municipality_id': municipalityId,
+    'barangay_name': barangayName,
+    'purok_name': purokName,
+    'municipality_name': municipalityName,
+    'status': status.name,
+    'created_at': createdAt.toIso8601String(),
+  };
+
+  AppUser copyWith({
+    String? fullName,
+    String? email,
+    String? username,
+    String? contactNumber,
+    String? barangayId,
+    String? purokId,
+    String? municipalityId,
+    String? barangayName,
+    String? purokName,
+    String? municipalityName,
+    AccountStatus? status,
+  }) {
+    return AppUser(
+      id: id,
+      fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
+      username: username ?? this.username,
+      contactNumber: contactNumber ?? this.contactNumber,
+      role: role,
+      barangayId: barangayId ?? this.barangayId,
+      purokId: purokId ?? this.purokId,
+      municipalityId: municipalityId ?? this.municipalityId,
+      barangayName: barangayName ?? this.barangayName,
+      purokName: purokName ?? this.purokName,
+      municipalityName: municipalityName ?? this.municipalityName,
+      status: status ?? this.status,
+      createdAt: createdAt,
+    );
+  }
+
+  static AccountStatus _parseStatus(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'disabled':
+        return AccountStatus.disabled;
+      case 'pending':
+        return AccountStatus.pending;
+      default:
+        return AccountStatus.active;
+    }
+  }
+}
+
+class Child {
+  final String id;
+  final String? parentId;
+  final String? registeredBy;
+  final String fullName;
+  final DateTime dateOfBirth;
+  final String sex;
+  final String? birthplace;
+  final String? barangayId;
+  final String? purokId;
+  final String? barangayName;
+  final String? purokName;
+  final String? birthHistory;
+  final String? guardianName;
+  final String? contactNumber;
+  final VaccineStatus overallStatus;
+  final DateTime createdAt;
+
+  const Child({
+    required this.id,
+    this.parentId,
+    this.registeredBy,
+    required this.fullName,
+    required this.dateOfBirth,
+    required this.sex,
+    this.birthplace,
+    this.barangayId,
+    this.purokId,
+    this.barangayName,
+    this.purokName,
+    this.birthHistory,
+    this.guardianName,
+    this.contactNumber,
+    this.overallStatus = VaccineStatus.upcoming,
+    required this.createdAt,
+  });
+
+  int get ageInMonths {
+    final now = DateTime.now();
+    var months =
+        (now.year - dateOfBirth.year) * 12 + now.month - dateOfBirth.month;
+    if (now.day < dateOfBirth.day) {
+      months--;
+    }
+    return months < 0 ? 0 : months;
+  }
+
+  String get ageLabel {
+    final months = ageInMonths;
+    if (months < 1) {
+      final days = DateTime.now().difference(dateOfBirth).inDays;
+      if (days <= 0) return 'Newborn';
+      return '$days days';
+    }
+    if (months < 12) return '$months mo';
+    final years = months ~/ 12;
+    final rem = months % 12;
+    return rem > 0 ? '$years yr $rem mo' : '$years yr';
+  }
+
+  factory Child.fromJson(Map<String, dynamic> json) {
+    return Child(
+      id: json['id'] as String,
+      parentId: json['parent_id'] as String? ?? json['parentId'] as String?,
+      registeredBy:
+          json['registered_by'] as String? ?? json['registeredBy'] as String?,
+      fullName: json['full_name'] as String? ?? json['fullName'] as String,
+      dateOfBirth: DateTime.parse(
+        json['date_of_birth'] as String? ?? json['dateOfBirth'] as String,
+      ),
+      sex: json['sex'] as String,
+      birthplace: json['birthplace'] as String?,
+      barangayId:
+          json['barangay_id'] as String? ?? json['barangayId'] as String?,
+      purokId: json['purok_id'] as String? ?? json['purokId'] as String?,
+      barangayName:
+          json['barangay_name'] as String? ?? json['barangayName'] as String?,
+      purokName: json['purok_name'] as String? ?? json['purokName'] as String?,
+      birthHistory:
+          json['birth_history'] as String? ?? json['birthHistory'] as String?,
+      guardianName:
+          json['guardian_name'] as String? ?? json['guardianName'] as String?,
+      contactNumber:
+          json['contact_number'] as String? ?? json['contactNumber'] as String?,
+      overallStatus: VaccineStatusExt.fromString(
+        json['overall_status'] as String? ?? 'upcoming',
+      ),
+      createdAt:
+          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+          DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'parent_id': parentId,
+    'registered_by': registeredBy,
+    'full_name': fullName,
+    'date_of_birth': dateOfBirth.toIso8601String().split('T').first,
+    'sex': sex,
+    'birthplace': birthplace,
+    'barangay_id': barangayId,
+    'purok_id': purokId,
+    'barangay_name': barangayName,
+    'purok_name': purokName,
+    'birth_history': birthHistory,
+    'guardian_name': guardianName,
+    'contact_number': contactNumber,
+    'overall_status': overallStatus.value,
+    'created_at': createdAt.toIso8601String(),
+  };
+
+  Child copyWith({
+    String? fullName,
+    DateTime? dateOfBirth,
+    String? sex,
+    String? birthplace,
+    String? barangayId,
+    String? purokId,
+    String? barangayName,
+    String? purokName,
+    String? birthHistory,
+    String? guardianName,
+    String? contactNumber,
+    VaccineStatus? overallStatus,
+  }) => Child(
+    id: id,
+    parentId: parentId,
+    registeredBy: registeredBy,
+    fullName: fullName ?? this.fullName,
+    dateOfBirth: dateOfBirth ?? this.dateOfBirth,
+    sex: sex ?? this.sex,
+    birthplace: birthplace ?? this.birthplace,
+    barangayId: barangayId ?? this.barangayId,
+    purokId: purokId ?? this.purokId,
+    barangayName: barangayName ?? this.barangayName,
+    purokName: purokName ?? this.purokName,
+    birthHistory: birthHistory ?? this.birthHistory,
+    guardianName: guardianName ?? this.guardianName,
+    contactNumber: contactNumber ?? this.contactNumber,
+    overallStatus: overallStatus ?? this.overallStatus,
+    createdAt: createdAt,
+  );
+}
+
+class Vaccine {
+  final String id;
+  final String vaccineName;
+  final String? description;
+  final String recommendedAge;
+  final int doseNumber;
+  final int ageInDays;
+  final bool isActive;
+
+  const Vaccine({
+    required this.id,
+    required this.vaccineName,
+    this.description,
+    required this.recommendedAge,
+    required this.doseNumber,
+    required this.ageInDays,
+    this.isActive = true,
+  });
+
+  String get displayName =>
+      doseNumber > 1 ? '$vaccineName (Dose $doseNumber)' : vaccineName;
+
+  factory Vaccine.fromJson(Map<String, dynamic> json) => Vaccine(
+    id: json['id'] as String,
+    vaccineName:
+        json['vaccine_name'] as String? ?? json['vaccineName'] as String,
+    description: json['description'] as String?,
+    recommendedAge:
+        json['recommended_age'] as String? ?? json['recommendedAge'] as String,
+    doseNumber: json['dose_number'] as int? ?? json['doseNumber'] as int? ?? 1,
+    ageInDays: json['age_in_days'] as int? ?? json['ageInDays'] as int? ?? 0,
+    isActive: json['is_active'] as bool? ?? json['isActive'] as bool? ?? true,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'vaccine_name': vaccineName,
+    'description': description,
+    'recommended_age': recommendedAge,
+    'dose_number': doseNumber,
+    'age_in_days': ageInDays,
+    'is_active': isActive,
+  };
+}
+
+class ImmunizationSchedule {
+  final String id;
+  final String childId;
+  final String vaccineId;
+  final String? vaccineName;
+  final DateTime scheduledDate;
+  final DateTime? dateGiven;
+  final VaccineStatus status;
+  final String? recommendedAge;
+  final String? remarks;
+
+  const ImmunizationSchedule({
+    required this.id,
+    required this.childId,
+    required this.vaccineId,
+    this.vaccineName,
+    required this.scheduledDate,
+    this.dateGiven,
+    required this.status,
+    this.recommendedAge,
+    this.remarks,
+  });
+
+  factory ImmunizationSchedule.fromJson(Map<String, dynamic> json) =>
+      ImmunizationSchedule(
+        id: json['id'] as String,
+        childId: json['child_id'] as String? ?? json['childId'] as String,
+        vaccineId: json['vaccine_id'] as String? ?? json['vaccineId'] as String,
+        vaccineName:
+            json['vaccine_name'] as String? ?? json['vaccineName'] as String?,
+        scheduledDate: DateTime.parse(
+          json['scheduled_date'] as String? ?? json['scheduledDate'] as String,
+        ),
+        dateGiven: json['date_given'] != null
+            ? DateTime.parse(json['date_given'] as String)
+            : json['dateGiven'] != null
+            ? DateTime.parse(json['dateGiven'] as String)
+            : null,
+        status: VaccineStatusExt.fromString(
+          json['status'] as String? ?? 'upcoming',
+        ),
+        recommendedAge:
+            json['recommended_age'] as String? ??
+            json['recommendedAge'] as String?,
+        remarks: json['remarks'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'child_id': childId,
+    'vaccine_id': vaccineId,
+    'vaccine_name': vaccineName,
+    'scheduled_date': scheduledDate.toIso8601String().split('T').first,
+    'date_given': dateGiven?.toIso8601String().split('T').first,
+    'status': status.value,
+    'recommended_age': recommendedAge,
+    'remarks': remarks,
+  };
+
+  ImmunizationSchedule copyWith({
+    VaccineStatus? status,
+    DateTime? scheduledDate,
+    DateTime? dateGiven,
+    bool clearDateGiven = false,
+    String? remarks,
+  }) => ImmunizationSchedule(
+    id: id,
+    childId: childId,
+    vaccineId: vaccineId,
+    vaccineName: vaccineName,
+    scheduledDate: scheduledDate ?? this.scheduledDate,
+    dateGiven: clearDateGiven ? null : (dateGiven ?? this.dateGiven),
+    status: status ?? this.status,
+    recommendedAge: recommendedAge,
+    remarks: remarks ?? this.remarks,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImmunizationSchedule &&
+          runtimeType == other.runtimeType &&
+          id == other.id;
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+class ImmunizationRecord {
+  final String id;
+  final String childId;
+  final String vaccineId;
+  final String? vaccineName;
+  final DateTime? scheduledDate;
+  final DateTime? dateGiven;
+  final String? recordedBy;
+  final String? verifiedBy;
+  final VaccineStatus status;
+  final String? remarks;
+  final SyncStatus syncStatus;
+  final DateTime createdAt;
+
+  const ImmunizationRecord({
+    required this.id,
+    required this.childId,
+    required this.vaccineId,
+    this.vaccineName,
+    this.scheduledDate,
+    this.dateGiven,
+    this.recordedBy,
+    this.verifiedBy,
+    required this.status,
+    this.remarks,
+    this.syncStatus = SyncStatus.synced,
+    required this.createdAt,
+  });
+
+  factory ImmunizationRecord.fromJson(
+    Map<String, dynamic> json,
+  ) => ImmunizationRecord(
+    id: json['id'] as String,
+    childId: json['child_id'] as String? ?? json['childId'] as String,
+    vaccineId: json['vaccine_id'] as String? ?? json['vaccineId'] as String,
+    vaccineName:
+        json['vaccine_name'] as String? ?? json['vaccineName'] as String?,
+    scheduledDate: json['scheduled_date'] != null
+        ? DateTime.parse(json['scheduled_date'] as String)
+        : null,
+    dateGiven: json['date_given'] != null
+        ? DateTime.parse(json['date_given'] as String)
+        : null,
+    recordedBy: json['recorded_by'] as String? ?? json['recordedBy'] as String?,
+    verifiedBy: json['verified_by'] as String? ?? json['verifiedBy'] as String?,
+    status: VaccineStatusExt.fromString(
+      json['status'] as String? ?? 'upcoming',
+    ),
+    remarks: json['remarks'] as String?,
+    syncStatus: _parseSync(json['sync_status'] as String?),
+    createdAt:
+        DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+        DateTime.now(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'child_id': childId,
+    'vaccine_id': vaccineId,
+    'vaccine_name': vaccineName,
+    'scheduled_date': scheduledDate?.toIso8601String().split('T').first,
+    'date_given': dateGiven?.toIso8601String().split('T').first,
+    'recorded_by': recordedBy,
+    'verified_by': verifiedBy,
+    'status': status.value,
+    'remarks': remarks,
+    'sync_status': syncStatus.name,
+    'created_at': createdAt.toIso8601String(),
+  };
+
+  ImmunizationRecord copyWith({
+    String? id,
+    String? childId,
+    String? vaccineId,
+    String? vaccineName,
+    DateTime? scheduledDate,
+    DateTime? dateGiven,
+    String? recordedBy,
+    String? verifiedBy,
+    VaccineStatus? status,
+    String? remarks,
+    SyncStatus? syncStatus,
+    DateTime? createdAt,
+  }) => ImmunizationRecord(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    vaccineId: vaccineId ?? this.vaccineId,
+    vaccineName: vaccineName ?? this.vaccineName,
+    scheduledDate: scheduledDate ?? this.scheduledDate,
+    dateGiven: dateGiven ?? this.dateGiven,
+    recordedBy: recordedBy ?? this.recordedBy,
+    verifiedBy: verifiedBy ?? this.verifiedBy,
+    status: status ?? this.status,
+    remarks: remarks ?? this.remarks,
+    syncStatus: syncStatus ?? this.syncStatus,
+    createdAt: createdAt ?? this.createdAt,
+  );
+
+  static SyncStatus _parseSync(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'pending':
+        return SyncStatus.pending;
+      case 'failed':
+        return SyncStatus.failed;
+      case 'offline':
+        return SyncStatus.offline;
+      default:
+        return SyncStatus.synced;
+    }
+  }
+}
+
+class AppNotification {
+  final String id;
+  final String userId;
+  final String? childId;
+  final String title;
+  final String message;
+  final NotificationType type;
+  final bool isRead;
+  final DateTime? sentAt;
+  final DateTime createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.userId,
+    this.childId,
+    required this.title,
+    required this.message,
+    required this.type,
+    this.isRead = false,
+    this.sentAt,
+    required this.createdAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: json['id'] as String,
+        userId: json['user_id'] as String? ?? json['userId'] as String,
+        childId: json['child_id'] as String? ?? json['childId'] as String?,
+        title: json['title'] as String,
+        message: json['message'] as String,
+        type: _parseType(
+          json['notification_type'] as String? ?? json['type'] as String?,
+        ),
+        isRead:
+            (json['status'] as String? ?? '') == 'read' ||
+            json['isRead'] == true,
+        sentAt: json['sent_at'] != null
+            ? DateTime.parse(json['sent_at'] as String)
+            : null,
+        createdAt:
+            DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+      );
+
+  static NotificationType _parseType(String? value) {
+    switch (value?.toLowerCase()) {
+      case 'due':
+        return NotificationType.due;
+      case 'overdue':
+        return NotificationType.overdue;
+      case 'update':
+        return NotificationType.update;
+      case 'system':
+        return NotificationType.system;
+      default:
+        return NotificationType.reminder;
+    }
+  }
+}
+
+class Barangay {
+  final String id;
+  final String name;
+  final String municipality;
+  final String? municipalityId;
+  final int? childCount;
+  final double? coveragePercent;
+  final String? assignedBhw;
+
+  const Barangay({
+    required this.id,
+    required this.name,
+    required this.municipality,
+    this.municipalityId,
+    this.childCount,
+    this.coveragePercent,
+    this.assignedBhw,
+  });
+
+  factory Barangay.fromJson(Map<String, dynamic> json) => Barangay(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    municipality: json['municipality'] as String,
+    municipalityId:
+        json['municipality_id'] as String? ?? json['municipalityId'] as String?,
+    childCount: json['child_count'] as int? ?? json['childCount'] as int?,
+    coveragePercent:
+        (json['coverage_percent'] as num?)?.toDouble() ??
+        (json['coveragePercent'] as num?)?.toDouble(),
+    assignedBhw:
+        json['assigned_bhw'] as String? ?? json['assignedBhw'] as String?,
+  );
+}
+
+class Municipality {
+  final String id;
+  final String name;
+  final String province;
+  final bool isPrimary;
+  final int targetCoverage;
+  final double currentCoverage;
+
+  const Municipality({
+    required this.id,
+    required this.name,
+    required this.province,
+    this.isPrimary = false,
+    required this.targetCoverage,
+    required this.currentCoverage,
+  });
+}
+
+class MunicipalCoverage {
+  final Municipality municipality;
+  final int totalChildren;
+  final int totalBarangays;
+  final double coveragePercent;
+  final int due;
+  final int overdue;
+  final List<Barangay> barangays;
+
+  const MunicipalCoverage({
+    required this.municipality,
+    required this.totalChildren,
+    required this.totalBarangays,
+    required this.coveragePercent,
+    required this.due,
+    required this.overdue,
+    required this.barangays,
+  });
+}
+
+class RoadmapMilestone {
+  final String period;
+  final double targetPercent;
+  final double currentPercent;
+  final String status;
+
+  const RoadmapMilestone({
+    required this.period,
+    required this.targetPercent,
+    required this.currentPercent,
+    required this.status,
+  });
+
+  String get statusLabel {
+    switch (status) {
+      case 'on_track':
+        return 'On Track';
+      case 'at_risk':
+        return 'At Risk';
+      default:
+        return 'Behind';
+    }
+  }
+}
+
+class Purok {
+  final String id;
+  final String barangayId;
+  final String name;
+
+  const Purok({required this.id, required this.barangayId, required this.name});
+
+  factory Purok.fromJson(Map<String, dynamic> json) => Purok(
+    id: json['id'] as String,
+    barangayId: json['barangay_id'] as String? ?? json['barangayId'] as String,
+    name: json['name'] as String,
+  );
+}
+
+class DefaulterEntry {
+  final Child child;
+  final ImmunizationSchedule missedSchedule;
+  final int daysOverdue;
+  final String? assignedBhw;
+  final bool followUpDone;
+
+  const DefaulterEntry({
+    required this.child,
+    required this.missedSchedule,
+    required this.daysOverdue,
+    this.assignedBhw,
+    this.followUpDone = false,
+  });
+}
+
+class CoverageStats {
+  final int totalChildren;
+  final int completed;
+  final int due;
+  final int overdue;
+  final int upcoming;
+  final double coveragePercent;
+
+  const CoverageStats({
+    required this.totalChildren,
+    required this.completed,
+    required this.due,
+    required this.overdue,
+    required this.upcoming,
+    required this.coveragePercent,
+  });
+}

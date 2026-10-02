@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/constants.dart';
+import '../models/models.dart';
+import '../services/auth_service.dart';
+import '../services/sync_service.dart';
+
+final authServiceProvider = Provider<AuthService>((ref) => AuthService());
+final dataRepositoryProvider = Provider<DataRepository>(
+  (ref) => DataRepository(),
+);
+final syncServiceProvider = Provider<SyncService>((ref) => SyncService());
+
+final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
+
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
+  (ref) => ThemeModeNotifier(initialMode: ref.watch(initialThemeModeProvider)),
+);
+
+class ThemeModeNotifier extends StateNotifier<ThemeMode> {
+  ThemeModeNotifier({ThemeMode initialMode = ThemeMode.system})
+    : super(initialMode) {
+    _loadTheme();
+  }
+
+  static const String storageKey = 'paketcare_theme_mode';
+  bool _hasUserSelection = false;
+
+  static ThemeMode modeFromStoredValue(String? saved) {
+    return switch (saved) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> _loadTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(storageKey);
+
+    if (_hasUserSelection) return;
+
+    state = modeFromStoredValue(saved);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _hasUserSelection = true;
+    state = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(storageKey, mode.name);
+  }
+}
+
+final authStateProvider =
+    StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
+      return AuthNotifier(ref);
+    });
+
+class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
+  AuthNotifier(this._ref) : super(const AsyncValue.loading()) {
+    _init();
+  }
+
+  final Ref _ref;
+
+  AuthService get _auth => _ref.read(authServiceProvider);
+
+  Future<void> _init() async {
+    try {
+      final user = await _auth.getCurrentUser();
+      state = AsyncValue.data(user);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> login(String emailOrUsername, String password) async {
+    state = const AsyncValue.loading();
+    try {
+      final user = await _auth.login(
+        emailOrUsername: emailOrUsername,
+        password: password,
+      );
+      state = AsyncValue.data(user);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  Future<void> register({
+    required String fullName,
+    required String contactNumber,
+    required String emailOrUsername,
+    required String password,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    state = const AsyncValue.loading();
+    try {
+      final user = await _auth.register(
+        fullName: fullName,
+        contactNumber: contactNumber,
+        emailOrUsername: emailOrUsername,
+        password: password,
+        role: role,
+        barangayId: barangayId,
+        purokId: purokId,
+      );
+      state = AsyncValue.data(user);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    await _auth.logout();
+    state = const AsyncValue.data(null);
+  }
+
+  Future<void> updateProfile(AppUser user) async {
+    final updated = await _auth.updateProfile(user);
+    state = AsyncValue.data(updated);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _auth.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+}
+
+final childProvider = FutureProvider.family<Child?, String>((ref, id) {
+  return ref.read(dataRepositoryProvider).getChild(id);
+});
+
+final childrenProvider = FutureProvider.family<List<Child>, ChildFilter>((
+  ref,
+  filter,
+) {
+  return ref
+      .read(dataRepositoryProvider)
+      .getChildren(
+        parentId: filter.parentId,
+        barangayId: filter.barangayId,
+        status: filter.status,
+      );
+});
+
+class ChildFilter {
+  final String? parentId;
+  final String? barangayId;
+  final VaccineStatus? status;
+
+  const ChildFilter({this.parentId, this.barangayId, this.status});
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChildFilter &&
+      other.parentId == parentId &&
+      other.barangayId == barangayId &&
+      other.status == status;
+
+  @override
+  int get hashCode => Object.hash(parentId, barangayId, status);
+}
+
+final schedulesProvider =
+    FutureProvider.family<List<ImmunizationSchedule>, String>((ref, childId) {
+      return ref.read(dataRepositoryProvider).getSchedules(childId);
+    });
+
+final notificationsProvider =
+    FutureProvider.family<List<AppNotification>, String>((ref, userId) {
+      return ref.read(dataRepositoryProvider).getNotifications(userId);
+    });
+
+final defaultersProvider = FutureProvider.family<List<DefaulterEntry>, String?>(
+  (ref, barangayId) {
+    return ref
+        .read(dataRepositoryProvider)
+        .getDefaulters(barangayId: barangayId);
+  },
+);
+
+final coverageStatsProvider = FutureProvider<CoverageStats>((ref) {
+  return ref.read(dataRepositoryProvider).getCoverageStats();
+});
+
+final usersProvider = FutureProvider.family<List<AppUser>, UserRole?>((
+  ref,
+  role,
+) {
+  return ref.read(dataRepositoryProvider).getUsers(role: role);
+});
+
+final syncStatusProvider = FutureProvider<SyncStatus>((ref) {
+  return ref.read(syncServiceProvider).getSyncStatus();
+});
+
+final barangaysProvider = FutureProvider.family<List<Barangay>, String?>((
+  ref,
+  municipalityId,
+) {
+  return ref
+      .read(dataRepositoryProvider)
+      .getBarangays(municipalityId: municipalityId);
+});
+
+final municipalitiesProvider = FutureProvider<List<Municipality>>((ref) {
+  return ref.read(dataRepositoryProvider).getMunicipalities();
+});
+
+final municipalCoverageProvider = FutureProvider<List<MunicipalCoverage>>((
+  ref,
+) {
+  return ref.read(dataRepositoryProvider).getMunicipalCoverage();
+});
+
+final municipalRoadmapProvider =
+    FutureProvider.family<List<RoadmapMilestone>, String>((
+      ref,
+      municipalityId,
+    ) {
+      return ref
+          .read(dataRepositoryProvider)
+          .getMunicipalRoadmap(municipalityId);
+    });
+
+final puroksProvider = FutureProvider.family<List<Purok>, String?>((
+  ref,
+  barangayId,
+) {
+  return ref.read(dataRepositoryProvider).getPuroks(barangayId: barangayId);
+});
