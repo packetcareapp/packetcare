@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/constants.dart';
 import '../models/models.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/sync_service.dart';
 
 final authServiceProvider = Provider<AuthService>((ref) => AuthService());
@@ -12,6 +13,9 @@ final dataRepositoryProvider = Provider<DataRepository>(
   (ref) => DataRepository(),
 );
 final syncServiceProvider = Provider<SyncService>((ref) => SyncService());
+final realtimePushStreamProvider = StreamProvider<AppNotification>((ref) {
+  return NotificationService.pushStream;
+});
 
 final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
 
@@ -70,6 +74,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   Future<void> _init() async {
     try {
       final user = await _auth.getCurrentUser();
+      if (user != null) {
+        NotificationService.subscribeToUser(user.id);
+      }
       state = AsyncValue.data(user);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -83,6 +90,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         emailOrUsername: emailOrUsername,
         password: password,
       );
+      NotificationService.subscribeToUser(user.id);
       state = AsyncValue.data(user);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -110,6 +118,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         barangayId: barangayId,
         purokId: purokId,
       );
+      NotificationService.subscribeToUser(user.id);
       state = AsyncValue.data(user);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -119,6 +128,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
   Future<void> logout() async {
     await _auth.logout();
+    await NotificationService.unsubscribe();
     state = const AsyncValue.data(null);
   }
 

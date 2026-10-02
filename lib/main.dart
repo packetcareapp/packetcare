@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -9,6 +10,7 @@ import 'config/app_theme.dart';
 import 'providers/providers.dart';
 import 'router/app_router.dart';
 import 'services/notification_service.dart';
+import 'widgets/realtime_notification_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,9 +35,24 @@ Future<void> main() async {
     );
   }
 
-  if (!AppConfig.useMockData) {
-    await NotificationService.initialize();
-  }
+  // Initialize push notification services safely
+  await NotificationService.initialize();
+
+  // Wire global notification tap navigation
+  NotificationService.onNotificationTap = (notif) {
+    final navContext = rootNavigatorKey.currentContext;
+    if (navContext != null) {
+      try {
+        if (notif.childId != null && notif.childId!.isNotEmpty) {
+          GoRouter.of(navContext).push('/parent/child/${notif.childId}');
+        } else {
+          GoRouter.of(navContext).push('/parent/notifications');
+        }
+      } catch (e) {
+        debugPrint('Notification navigation error: $e');
+      }
+    }
+  };
 
   var initialThemeMode = ThemeMode.system;
   try {
@@ -67,6 +84,11 @@ class PaketCareApp extends ConsumerWidget {
       darkTheme: AppTheme.dark,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
+      builder: (context, child) {
+        return RealtimeNotificationOverlay(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       scrollBehavior: const ScrollBehavior().copyWith(
         overscroll: false,
         physics: const BouncingScrollPhysics(),

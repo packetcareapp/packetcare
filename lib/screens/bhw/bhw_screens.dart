@@ -1295,6 +1295,22 @@ class _RecordVaccinationScreenState
       }
     }
 
+    // Dispatch real-time push notification to parent
+    if (_child!.parentId != null &&
+        _child!.parentId!.isNotEmpty &&
+        selectedSchedules.isNotEmpty) {
+      final vaccineNames =
+          selectedSchedules.map((s) => s.vaccineName ?? 'Vaccine').join(', ');
+      await repo.createNotification(
+        userId: _child!.parentId!,
+        childId: _child!.id,
+        title: 'Vaccine Administered: ${_child!.fullName}',
+        message:
+            '$vaccineNames administered on ${DateFormat.yMMMd().format(_dateGiven!)} at Barangay Puyat Health Center.',
+        type: NotificationType.update,
+      );
+    }
+
     ref.invalidate(schedulesProvider(_child!.id));
     ref.invalidate(childrenProvider);
     ref.invalidate(coverageStatsProvider);
@@ -2103,12 +2119,24 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
       daysOverdue: d.daysOverdue,
     );
 
+    // Also dispatch real-time push notification
+    if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
+      await ref.read(dataRepositoryProvider).createNotification(
+        userId: d.child.parentId!,
+        childId: d.child.id,
+        title: 'Overdue Alert: ${d.child.fullName}',
+        message:
+            '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
+        type: NotificationType.overdue,
+      );
+    }
+
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             sent
-                ? 'SMS reminder dispatched to $phone'
+                ? 'Reminder dispatched to $phone'
                 : 'Failed to dispatch SMS reminder. Check connection or SMS credits.',
           ),
           backgroundColor: sent ? AppColors.success : AppColors.error,
@@ -2214,7 +2242,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           ],
         ),
         content: Text(
-          'Broadcast SMS reminders to ${contactable.length} defaulter families with valid phone numbers?\n\n'
+          'Broadcast reminders to ${contactable.length} defaulter families with valid phone numbers?\n\n'
           '${list.length - contactable.length} children do not have contact numbers on file and will require home visits.',
           style: const TextStyle(fontSize: 14),
         ),
@@ -2247,6 +2275,16 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
       );
       if (ok) {
         successCount++;
+        if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
+          await ref.read(dataRepositoryProvider).createNotification(
+            userId: d.child.parentId!,
+            childId: d.child.id,
+            title: 'Overdue Alert: ${d.child.fullName}',
+            message:
+                '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
+            type: NotificationType.overdue,
+          );
+        }
       } else {
         failedCount++;
       }

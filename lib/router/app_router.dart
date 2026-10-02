@@ -11,13 +11,13 @@ import '../screens/bhw/bhw_screens.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/parent/parent_screens.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authStateProvider);
 
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     redirect: (context, state) async {
       final location = state.matchedLocation;

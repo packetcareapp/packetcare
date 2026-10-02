@@ -1341,6 +1341,16 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
       await repo.registerChild(child: child, vaccines: vaccines);
     }
 
+    // Trigger real-time push notification for schedule creation
+    await repo.createNotification(
+      userId: user.id,
+      childId: child.id,
+      title: 'Schedule Generated: ${child.fullName}',
+      message:
+          'Routine immunization schedule generated for ${child.fullName} in ${child.purokName ?? "Purok 1"}, Barangay Puyat.',
+      type: NotificationType.system,
+    );
+
     ref.invalidate(childrenProvider);
     ref.invalidate(coverageStatsProvider);
     ref.invalidate(defaultersProvider);
@@ -2403,7 +2413,25 @@ class ParentNotificationsScreen extends ConsumerWidget {
 
     final notifs = ref.watch(notificationsProvider(user.id));
     return ShellTabPage(
-      header: const PageHeaderBar(title: 'Notifications'),
+      header: PageHeaderBar(
+        title: 'Notifications',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add_alert_outlined),
+            tooltip: 'Trigger Real-time Push',
+            onPressed: () async {
+              await ref.read(dataRepositoryProvider).createNotification(
+                    userId: user.id,
+                    title: '🔔 Routine EPI Push Alert',
+                    message:
+                        'Barangay Puyat Health Center reminder: Upcoming immunization schedule for children due this week.',
+                    type: NotificationType.reminder,
+                  );
+              ref.invalidate(notificationsProvider(user.id));
+            },
+          ),
+        ],
+      ),
       body: notifs.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(message: e.toString()),

@@ -11,6 +11,7 @@ import '../data/locations/location_data.dart';
 import '../data/mock/mock_data.dart';
 import '../models/models.dart';
 import 'immunization_schedule_service.dart';
+import 'notification_service.dart';
 
 class AuthService {
   final _uuid = const Uuid();
@@ -583,17 +584,7 @@ class DataRepository {
       final index = MockData.notifications.indexWhere((n) => n.id == id);
       if (index != -1) {
         final n = MockData.notifications[index];
-        MockData.notifications[index] = AppNotification(
-          id: n.id,
-          userId: n.userId,
-          childId: n.childId,
-          title: n.title,
-          message: n.message,
-          type: n.type,
-          isRead: true,
-          sentAt: n.sentAt,
-          createdAt: n.createdAt,
-        );
+        MockData.notifications[index] = n.copyWith(isRead: true);
       }
       return;
     }
@@ -601,6 +592,39 @@ class DataRepository {
         .from('notifications')
         .update({'status': 'read'})
         .eq('id', id);
+  }
+
+  Future<AppNotification> createNotification({
+    required String userId,
+    required String title,
+    required String message,
+    NotificationType type = NotificationType.reminder,
+    String? childId,
+  }) async {
+    final notif = AppNotification(
+      id: generateId(),
+      userId: userId,
+      childId: childId,
+      title: title,
+      message: message,
+      type: type,
+      isRead: false,
+      sentAt: DateTime.now(),
+      createdAt: DateTime.now(),
+    );
+
+    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+      MockData.notifications.insert(0, notif);
+    } else {
+      await Supabase.instance.client
+          .from('notifications')
+          .insert(notif.toJson());
+    }
+
+    // Instantly dispatch via real-time push stream
+    NotificationService.dispatchPushNotification(notif);
+
+    return notif;
   }
 
   Future<List<AppUser>> getUsers({UserRole? role}) async {

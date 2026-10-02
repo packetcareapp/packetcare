@@ -555,6 +555,41 @@ class AppNotification {
             DateTime.now(),
       );
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    if (childId != null) 'child_id': childId,
+    'title': title,
+    'message': message,
+    'notification_type': type.name,
+    'status': isRead ? 'read' : 'unread',
+    if (sentAt != null) 'sent_at': sentAt!.toIso8601String(),
+    'created_at': createdAt.toIso8601String(),
+  };
+
+  AppNotification copyWith({
+    String? id,
+    String? userId,
+    String? childId,
+    String? title,
+    String? message,
+    NotificationType? type,
+    bool? isRead,
+    DateTime? sentAt,
+    DateTime? createdAt,
+  }) =>
+      AppNotification(
+        id: id ?? this.id,
+        userId: userId ?? this.userId,
+        childId: childId ?? this.childId,
+        title: title ?? this.title,
+        message: message ?? this.message,
+        type: type ?? this.type,
+        isRead: isRead ?? this.isRead,
+        sentAt: sentAt ?? this.sentAt,
+        createdAt: createdAt ?? this.createdAt,
+      );
+
   static NotificationType _parseType(String? value) {
     switch (value?.toLowerCase()) {
       case 'due':
