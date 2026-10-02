@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../config/app_theme.dart';
 import 'common_widgets.dart';
 
-/// Custom bottom navigation shell — flat bar with top indicator, no card styling.
+/// Custom modern bottom navigation shell — floating capsule with animated items and haptic feedback.
 class AppNavShell extends StatelessWidget {
   const AppNavShell({
     super.key,
@@ -18,8 +18,12 @@ class AppNavShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: Theme.of(context).brightness == Brightness.dark
+      value: isDark
           ? const SystemUiOverlayStyle(
               statusBarColor: Colors.transparent,
               statusBarIconBrightness: Brightness.light,
@@ -38,28 +42,148 @@ class AppNavShell extends StatelessWidget {
             ),
       child: Scaffold(
         extendBody: false,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: navigationShell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: navigationShell.goBranch,
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          indicatorColor: Theme.of(context).colorScheme.primaryContainer,
-          surfaceTintColor: Colors.transparent,
-          height: 72,
-          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          destinations: [
-            for (final item in items)
-              NavigationDestination(
-                icon: Icon(item.icon, size: 22),
-                selectedIcon: Icon(
-                  item.activeIcon,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
-                label: item.label,
+        bottomNavigationBar: Container(
+          color: theme.scaffoldBackgroundColor,
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            bottomInset > 0 ? 8 : 12,
+          ),
+          child: Container(
+            height: 66,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF131F33).withValues(alpha: 0.95)
+                  : Colors.white.withValues(alpha: 0.98),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : AppColors.primary.withValues(alpha: 0.14),
+                width: 1.2,
               ),
-          ],
+              boxShadow: [
+                BoxShadow(
+                  color: (isDark ? Colors.black : const Color(0xFF1E3A8A))
+                      .withValues(alpha: isDark ? 0.40 : 0.09),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  for (int i = 0; i < items.length; i++)
+                    _ModernNavBarItem(
+                      item: items[i],
+                      isSelected: navigationShell.currentIndex == i,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        navigationShell.goBranch(i);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModernNavBarItem extends StatelessWidget {
+  const _ModernNavBarItem({
+    required this.item,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final AppNavItem item;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final activeColor = AppColors.primary;
+    final inactiveColor = isDark
+        ? const Color(0xFF8EA0BA)
+        : const Color(0xFF64748B);
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          splashColor: AppColors.primary.withValues(alpha: 0.12),
+          highlightColor: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isSelected ? 14 : 6,
+                  vertical: isSelected ? 4 : 2,
+                ),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isDark
+                          ? AppColors.primary.withValues(alpha: 0.22)
+                          : AppColors.primaryLight)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  isSelected ? item.activeIcon : item.icon,
+                  size: 21,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
+              ),
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 180),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? activeColor : inactiveColor,
+                  letterSpacing: isSelected ? -0.2 : 0,
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 2),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: isSelected ? 4 : 0,
+                height: isSelected ? 4 : 0,
+                decoration: BoxDecoration(
+                  color: activeColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -77,7 +201,7 @@ class AppNavItem {
   final String label;
 }
 
-/// Full-width gradient hero header for dashboards.
+/// Full-width gradient hero header for dashboards with consistent modern heights.
 class ScreenHero extends StatelessWidget {
   const ScreenHero({
     super.key,
@@ -104,87 +228,172 @@ class ScreenHero extends StatelessWidget {
       ),
       child: Container(
         width: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.heroGradient),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageHorizontal,
-              20,
-              AppSpacing.pageHorizontal,
-              24,
+        decoration: const BoxDecoration(
+          gradient: AppColors.heroGradient,
+        ),
+        child: Stack(
+          children: [
+            // Ambient glowing glass circles for modern depth
+            Positioned(
+              top: -36,
+              right: -36,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            Positioned(
+              bottom: 24,
+              left: -30,
+              child: Container(
+                width: 110,
+                height: 110,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.05),
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.pageHorizontal,
+                  16,
+                  AppSpacing.pageHorizontal,
+                  22,
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (badge != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Consistent top badge & location status row
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (badge != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.20),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.pill,
+                                        ),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.32),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        badge!,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.pill,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.location_on_rounded,
+                                          size: 11,
+                                          color: Colors.white,
+                                        ),
+                                        SizedBox(width: 3),
+                                        Text(
+                                          'Brgy. Puyat, Carmen',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                              ),
-                              child: Text(
-                                badge!,
+                              const SizedBox(height: 10),
+                              Text(
+                                title,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.6,
+                                  height: 1.2,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.6,
-                              height: 1.2,
-                            ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  subtitle!,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    fontSize: 13.5,
+                                    height: 1.35,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ],
                           ),
-                          if (subtitle != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              subtitle!,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                        ),
+                        if (trailing != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 10, top: 4),
+                            child: trailing!,
+                          ),
+                      ],
                     ),
-                    ?trailing,
+                    if (bottom != null) ...[
+                      const SizedBox(height: 18),
+                      bottom!,
+                    ],
                   ],
                 ),
-                if (bottom != null) ...[const SizedBox(height: 20), bottom!],
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Horizontal stat band with vertical dividers — not a card.
+/// Horizontal modern stat band with consistent height and ambient shadow.
 class StatsBand extends StatelessWidget {
   const StatsBand({super.key, required this.items});
 
@@ -193,33 +402,46 @@ class StatsBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        border: Border.all(color: scheme.outlineVariant),
+        color: isDark ? scheme.surfaceContainerHigh : Colors.white,
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : scheme.outlineVariant.withValues(alpha: 0.7),
+          width: 1,
+        ),
         borderRadius: BorderRadius.circular(AppRadius.lg),
         boxShadow: [
           BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: (isDark ? Colors.black : const Color(0xFF1E3A8A))
+                .withValues(alpha: isDark ? 0.35 : 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            for (int i = 0; i < items.length; i++) ...[
-              if (i > 0)
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              Expanded(child: _StatCell(item: items[i])),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              for (int i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : scheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                Expanded(child: _StatCell(item: items[i])),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -245,29 +467,42 @@ class _StatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final itemColor = item.color ?? AppColors.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (item.icon != null) ...[
-            Icon(item.icon, size: 16, color: item.color ?? AppColors.primary),
-            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(4.5),
+              decoration: BoxDecoration(
+                color: itemColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(item.icon, size: 14, color: itemColor),
+            ),
+            const SizedBox(height: 5),
           ],
           Text(
             item.value,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
               color: item.color ?? Theme.of(context).colorScheme.onSurface,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             item.label,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                ),
             textAlign: TextAlign.center,
-            maxLines: 2,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -876,16 +1111,18 @@ class ProgressRing extends StatelessWidget {
   }
 }
 
-/// In-shell page header (use instead of Scaffold+AppBar inside tab routes).
+/// In-shell page header with standardized, consistent modern height (68px content).
 class PageHeaderBar extends StatelessWidget {
   const PageHeaderBar({
     super.key,
     required this.title,
+    this.subtitle,
     this.actions,
     this.bottom,
   });
 
   final String title;
+  final String? subtitle;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
 
@@ -893,6 +1130,7 @@ class PageHeaderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -901,33 +1139,90 @@ class PageHeaderBar extends StatelessWidget {
       ),
       child: Material(
         color: scheme.surface,
+        elevation: 0,
         child: SafeArea(
           bottom: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Consistent brand gradient accent line
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.pageHorizontal,
-                  12,
-                  8,
-                  12,
+                height: 2.5,
+                decoration: const BoxDecoration(
+                  gradient: AppColors.heroGradient,
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleLarge,
+              ),
+              // Unified standardized content row (consistent 68px height)
+              SizedBox(
+                height: 68,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageHorizontal,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_rounded,
+                                  size: 11,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    subtitle ?? 'Barangay Puyat, Carmen',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 11.5,
+                                        ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    ...?actions,
-                  ],
+                      if (actions != null && actions!.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final action in actions!)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: action,
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
               ),
               ?bottom,
-              Divider(height: 1, color: scheme.outlineVariant),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: scheme.outlineVariant.withValues(alpha: 0.6),
+              ),
             ],
           ),
         ),
@@ -962,26 +1257,57 @@ class ShellTabPage extends StatelessWidget {
   }
 }
 
-/// Sub-page header with back affordance styling.
+/// Sub-page header with back affordance styling and consistent height.
 class AppPageHeader extends StatelessWidget implements PreferredSizeWidget {
-  const AppPageHeader({super.key, required this.title, this.actions});
+  const AppPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions,
+  });
 
   final String title;
+  final String? subtitle;
   final List<Widget>? actions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(56);
+  Size get preferredSize => const Size.fromHeight(62);
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AppBar(
-      title: Text(title),
+      toolbarHeight: 62,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
+      ),
       actions: actions,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
         child: Container(
           height: 1,
-          color: Theme.of(context).colorScheme.outlineVariant,
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
         ),
       ),
     );

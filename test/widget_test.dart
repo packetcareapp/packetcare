@@ -159,4 +159,30 @@ void main() {
       );
     }
   });
+
+  testWidgets('PageHeaderBar maintains consistent 68px content height and subtitle', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: PageHeaderBar(title: 'Family Members'),
+        ),
+      ),
+    );
+
+    expect(find.text('Family Members'), findsOneWidget);
+    expect(find.text('Barangay Puyat, Carmen'), findsOneWidget);
+
+    final sizedBox = tester.widget<SizedBox>(
+      find.descendant(
+        of: find.byType(PageHeaderBar),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is SizedBox && widget.height == 68,
+        ),
+      ),
+    );
+    expect(sizedBox.height, equals(68));
+  });
 }
