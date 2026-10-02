@@ -1134,20 +1134,20 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => SafeArea(
         top: false,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            16 + MediaQuery.of(ctx).padding.bottom,
-          ),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: Material(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              16 + MediaQuery.of(ctx).padding.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
@@ -1222,7 +1222,8 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 
@@ -1979,78 +1980,79 @@ class UpdateRecordScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         builder: (ctx) => SafeArea(
           top: false,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              16 + MediaQuery.of(ctx).padding.bottom,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4.5,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(3),
+          child: Material(
+            color: theme.colorScheme.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                16 + MediaQuery.of(ctx).padding.bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4.5,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  s.vaccineName ?? 'Vaccine Dose',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                  Text(
+                    s.vaccineName ?? 'Vaccine Dose',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Given on: ${s.dateGiven != null ? DateFormat.yMMMd().format(s.dateGiven!) : "Recorded"}${s.remarks != null && s.remarks!.isNotEmpty ? "\nRemarks: ${s.remarks}" : ""}',
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Given on: ${s.dateGiven != null ? DateFormat.yMMMd().format(s.dateGiven!) : "Recorded"}${s.remarks != null && s.remarks!.isNotEmpty ? "\nRemarks: ${s.remarks}" : ""}',
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
-                  leading: const Icon(
-                    Icons.edit_calendar_outlined,
-                    color: AppColors.primary,
+                  const SizedBox(height: 16),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: const Icon(
+                      Icons.edit_calendar_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Edit Date Given / Remarks'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showEditDoseDialog(context, ref, child, s);
+                    },
                   ),
-                  title: const Text('Edit Date Given / Remarks'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _showEditDoseDialog(context, ref, child, s);
-                  },
-                ),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: const Icon(
+                      Icons.undo_outlined,
+                      color: AppColors.error,
+                    ),
+                    title: const Text('Revert Dose (Mark Unadministered)'),
+                    subtitle: const Text(
+                      'Reverts dose back to pending / overdue',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showRevertDoseConfirmation(context, ref, child, s);
+                    },
                   ),
-                  leading: const Icon(
-                    Icons.undo_outlined,
-                    color: AppColors.error,
-                  ),
-                  title: const Text('Revert Dose (Mark Unadministered)'),
-                  subtitle: const Text(
-                    'Reverts dose back to pending / overdue',
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _showRevertDoseConfirmation(context, ref, child, s);
-                  },
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2062,93 +2064,94 @@ class UpdateRecordScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         builder: (ctx) => SafeArea(
           top: false,
-          child: Container(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              12,
-              20,
-              16 + MediaQuery.of(ctx).padding.bottom,
-            ),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4.5,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(3),
+          child: Material(
+            color: theme.colorScheme.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                16 + MediaQuery.of(ctx).padding.bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4.5,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  s.vaccineName ?? 'Vaccine Dose',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                  Text(
+                    s.vaccineName ?? 'Vaccine Dose',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Scheduled: ${DateFormat.yMMMd().format(s.scheduledDate)} · Status: ${s.status.label}',
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Scheduled: ${DateFormat.yMMMd().format(s.scheduledDate)} · Status: ${s.status.label}',
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
                   ),
-                  leading: const Icon(
-                    Icons.vaccines_outlined,
-                    color: AppColors.success,
+                  const SizedBox(height: 16),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: const Icon(
+                      Icons.vaccines_outlined,
+                      color: AppColors.success,
+                    ),
+                    title: const Text('Record Vaccination Now'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      context.push(
+                        '/bhw/record-vaccination?childId=${child.id}&vaccineId=${s.vaccineId}',
+                      );
+                    },
                   ),
-                  title: const Text('Record Vaccination Now'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    context.push(
-                      '/bhw/record-vaccination?childId=${child.id}&vaccineId=${s.vaccineId}',
-                    );
-                  },
-                ),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  leading: const Icon(
-                    Icons.calendar_month_outlined,
-                    color: AppColors.primary,
-                  ),
-                  title: const Text('Reschedule Dose Date'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: s.scheduledDate,
-                      firstDate: DateTime(2018),
-                      lastDate: DateTime.now().add(const Duration(days: 730)),
-                    );
-                    if (picked != null) {
-                      await ref
-                          .read(dataRepositoryProvider)
-                          .updateSchedule(s.copyWith(scheduledDate: picked));
-                      ref.invalidate(schedulesProvider(child.id));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Schedule updated')),
-                        );
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: const Icon(
+                      Icons.calendar_month_outlined,
+                      color: AppColors.primary,
+                    ),
+                    title: const Text('Reschedule Dose Date'),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: s.scheduledDate,
+                        firstDate: DateTime(2018),
+                        lastDate: DateTime.now().add(const Duration(days: 730)),
+                      );
+                      if (picked != null) {
+                        await ref
+                            .read(dataRepositoryProvider)
+                            .updateSchedule(s.copyWith(scheduledDate: picked));
+                        ref.invalidate(schedulesProvider(child.id));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Schedule updated')),
+                          );
+                        }
                       }
-                    }
-                  },
-                ),
-              ],
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ),

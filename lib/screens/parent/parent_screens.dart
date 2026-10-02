@@ -2558,30 +2558,33 @@ class ParentProfileScreen extends ConsumerWidget {
                         children: [
                           for (int i = 0; i < list.length; i++) ...[
                             if (i > 0) const Divider(height: 1, indent: 56),
-                            ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    AppColors.primary.withValues(alpha: 0.12),
-                                child: const Icon(
-                                  Icons.child_care,
-                                  color: AppColors.primary,
+                            Material(
+                              color: Colors.transparent,
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor:
+                                      AppColors.primary.withValues(alpha: 0.12),
+                                  child: const Icon(
+                                    Icons.child_care,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
-                              ),
-                              title: Text(
-                                list[i].fullName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                                title: Text(
+                                  list[i].fullName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
+                                subtitle: Text(
+                                  '${list[i].ageLabel} · ${list[i].sex}',
+                                ),
+                                trailing: StatusChip(
+                                  status: list[i].overallStatus,
+                                  compact: true,
+                                ),
+                                onTap: () =>
+                                    context.push('/parent/child/${list[i].id}'),
                               ),
-                              subtitle: Text(
-                                '${list[i].ageLabel} · ${list[i].sex}',
-                              ),
-                              trailing: StatusChip(
-                                status: list[i].overallStatus,
-                                compact: true,
-                              ),
-                              onTap: () =>
-                                  context.push('/parent/child/${list[i].id}'),
                             ),
                           ],
                         ],
