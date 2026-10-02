@@ -1250,25 +1250,37 @@ class RegisterChildScreen extends ConsumerStatefulWidget {
 
 class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _childFirstNameController = TextEditingController();
+  final _childMiddleInitialController = TextEditingController();
+  final _childLastNameController = TextEditingController();
+  final _childSuffixController = TextEditingController();
+
   final _birthplaceController = TextEditingController();
-  final _guardianController = TextEditingController();
+
+  final _guardianFirstNameController = TextEditingController();
+  final _guardianMiddleInitialController = TextEditingController();
+  final _guardianLastNameController = TextEditingController();
+  final _guardianSuffixController = TextEditingController();
+
   final _contactController = TextEditingController();
-  final _historyController = TextEditingController();
+
   DateTime? _dob;
   String _sex = 'Male';
-  String? _municipalityId;
-  String? _barangayId;
-  String? _purokId;
-  String? _purokName;
+  final String _barangayId = LocationData.defaultBarangayId;
+  String? _purokId = 'purok-brgy-mun-carmen-puyat-1';
+  String? _purokName = 'Purok 1';
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController.addListener(() {
-      if (mounted) setState(() {});
-    });
+    final firstPurok =
+        LocationData.puroksForBarangay(LocationData.defaultBarangayId)
+            .firstOrNull;
+    if (firstPurok != null) {
+      _purokId = firstPurok.id;
+      _purokName = firstPurok.name;
+    }
   }
 
   String _calculateAgeString(DateTime dob) {
@@ -1292,54 +1304,74 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _childFirstNameController.dispose();
+    _childMiddleInitialController.dispose();
+    _childLastNameController.dispose();
+    _childSuffixController.dispose();
     _birthplaceController.dispose();
-    _guardianController.dispose();
+    _guardianFirstNameController.dispose();
+    _guardianMiddleInitialController.dispose();
+    _guardianLastNameController.dispose();
+    _guardianSuffixController.dispose();
     _contactController.dispose();
-    _historyController.dispose();
     super.dispose();
   }
 
-  Future<void> _save({bool offline = false}) async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _dob == null) return;
-    if (_municipalityId == null || _barangayId == null || _purokId == null) {
+    if (_purokId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a Purok')),
+      );
       return;
     }
 
     setState(() => _loading = true);
     final user = ref.read(authStateProvider).value!;
     final repo = ref.read(dataRepositoryProvider);
-    final barangays = await repo.getBarangays(municipalityId: _municipalityId);
-    final puroks = await repo.getPuroks(barangayId: _barangayId);
+    final syncService = ref.read(syncServiceProvider);
     final vaccines = await repo.getVaccines();
+
+    final childFullName = NameFieldsGroup.formatFullName(
+      first: _childFirstNameController.text,
+      middle: _childMiddleInitialController.text,
+      last: _childLastNameController.text,
+      suffix: _childSuffixController.text,
+    );
+
+    final guardianFullName = NameFieldsGroup.formatFullName(
+      first: _guardianFirstNameController.text,
+      middle: _guardianMiddleInitialController.text,
+      last: _guardianLastNameController.text,
+      suffix: _guardianSuffixController.text,
+    );
 
     final child = Child(
       id: repo.generateId(),
       parentId: widget.isBhw ? null : user.id,
       registeredBy: user.id,
-      fullName: _nameController.text.trim(),
+      fullName: childFullName,
       dateOfBirth: _dob!,
       sex: _sex,
-      birthplace: _birthplaceController.text.trim(),
+      birthplace: _birthplaceController.text.trim().isNotEmpty
+          ? _birthplaceController.text.trim()
+          : null,
       barangayId: _barangayId,
       purokId: _purokId,
-      barangayName:
-          barangays.where((b) => b.id == _barangayId).firstOrNull?.name ?? '',
-      purokName: _purokName ??
-          puroks.where((p) => p.id == _purokId).firstOrNull?.name ??
-          '',
-      birthHistory: _historyController.text.trim(),
-      guardianName: _guardianController.text.trim(),
-      contactNumber: _contactController.text.trim(),
+      barangayName: 'Barangay Puyat',
+      purokName: _purokName ?? 'Purok 1',
+      birthHistory: null, // Note removed per design
+      guardianName:
+          guardianFullName.isNotEmpty ? guardianFullName : null,
+      contactNumber: _contactController.text.trim().isNotEmpty
+          ? _contactController.text.trim()
+          : null,
       createdAt: DateTime.now(),
     );
 
-    if (offline) {
-      await repo.registerChild(child: child, vaccines: vaccines);
-      await ref.read(syncServiceProvider).saveChildOffline(child);
-    } else {
-      await repo.registerChild(child: child, vaccines: vaccines);
-    }
+    // Save to repository (works online and offline seamlessly)
+    await repo.registerChild(child: child, vaccines: vaccines);
+    await syncService.saveChildOffline(child);
 
     // Trigger real-time push notification for schedule creation
     await repo.createNotification(
@@ -1357,12 +1389,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            offline
-                ? 'Saved offline and queued for sync'
-                : 'Child registered successfully',
-          ),
+        const SnackBar(
+          content: Text('Resident record saved successfully.'),
+          backgroundColor: AppColors.success,
         ),
       );
       context.pop();
@@ -1372,17 +1401,8 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authStateProvider).value;
-    _municipalityId ??=
-        user?.municipalityId ?? LocationData.defaultMunicipalityId;
-    _barangayId ??=
-        user?.barangayId ?? LocationData.defaultBarangayId;
-    _purokId ??=
-        user?.purokId ?? LocationData.puroksForBarangay(_barangayId!).firstOrNull?.id;
-    _purokName ??= user?.purokName ?? 'Purok 1';
-
-    final municipalities = ref.watch(municipalitiesProvider);
-    final barangays = ref.watch(barangaysProvider(_municipalityId));
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add Family Member')),
@@ -1397,12 +1417,13 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                 key: _formKey,
                 child: Column(
                   children: [
+                    // Dynamic Gender/Name Preview Card
                     Container(
                       margin: const EdgeInsets.only(bottom: 20),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: Theme.of(context).brightness == Brightness.dark
+                          colors: isDark
                               ? [const Color(0xFF132238), const Color(0xFF1B2F4B)]
                               : [const Color(0xFFF0F6FF), const Color(0xFFE5EFFF)],
                         ),
@@ -1439,34 +1460,46 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                           ),
                           const SizedBox(width: 14),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _nameController.text.trim().isEmpty
-                                      ? 'Baby Name Preview'
-                                      : _nameController.text.trim(),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _dob == null
-                                      ? 'Select date of birth below'
-                                      : 'Calculated Age: ${_calculateAgeString(_dob!)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ],
+                            child: ListenableBuilder(
+                              listenable: Listenable.merge([
+                                _childFirstNameController,
+                                _childMiddleInitialController,
+                                _childLastNameController,
+                                _childSuffixController,
+                              ]),
+                              builder: (context, _) {
+                                final previewName = NameFieldsGroup.formatFullName(
+                                  first: _childFirstNameController.text,
+                                  middle: _childMiddleInitialController.text,
+                                  last: _childLastNameController.text,
+                                  suffix: _childSuffixController.text,
+                                );
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      previewName.isEmpty
+                                          ? 'Child Name Preview'
+                                          : previewName,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(fontWeight: FontWeight.w800),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _dob == null
+                                          ? 'Select date of birth below'
+                                          : 'Calculated Age: ${_calculateAgeString(_dob!)}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                           Container(
@@ -1496,14 +1529,20 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                         ],
                       ),
                     ),
-                    AppTextField(
-                      label: 'Resident Name',
-                      controller: _nameController,
-                      validator: (v) => v!.isEmpty ? 'Required' : null,
+
+                    // 1. Separated Child Name Fields
+                    NameFieldsGroup(
+                      firstNameController: _childFirstNameController,
+                      middleInitialController: _childMiddleInitialController,
+                      lastNameController: _childLastNameController,
+                      suffixController: _childSuffixController,
+                      sectionTitle: 'Child / Infant Civil Registry Name',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
+
+                    // Date of Birth Field
                     AppTextField(
-                      label: 'Date of birth',
+                      label: 'Date of Birth',
                       readOnly: true,
                       controller: TextEditingController(
                         text: _dob != null
@@ -1521,15 +1560,17 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                         );
                         if (date != null) setState(() => _dob = date);
                       },
-                      validator: (_) => _dob == null ? 'Required' : null,
+                      validator: (_) => _dob == null ? 'Date of birth is required' : null,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
+
+                    // Sex Selection
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'SEX',
-                          style: Theme.of(context).textTheme.labelLarge,
+                          style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: 8),
                         SegmentedButton<String>(
@@ -1552,72 +1593,66 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
+
+                    // Birthplace
                     AppTextField(
-                      label: 'Birthplace / hometown',
+                      label: 'Birthplace / Hospital',
                       controller: _birthplaceController,
+                      hint: 'e.g. Carmen District Hospital / Home Birth',
+                      prefixIcon: Icons.location_city_outlined,
                     ),
-                    const SizedBox(height: 16),
-                    municipalities.when(
-                      data: (list) => DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                          labelText: 'Municipality',
+                    const SizedBox(height: 18),
+
+                    // Catchment Station Information Card (Fixed Barangay Puyat)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? theme.colorScheme.surfaceContainerHigh
+                            : const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(
+                          color: AppColors.success.withValues(alpha: 0.35),
                         ),
-                        initialValue: list.any((m) => m.id == _municipalityId)
-                            ? _municipalityId
-                            : null,
-                        items: list
-                            .map(
-                              (m) => DropdownMenuItem(
-                                value: m.id,
-                                child: Text('${m.name}, ${m.province}'),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          _municipalityId = v;
-                          _barangayId = v == LocationData.defaultMunicipalityId
-                              ? LocationData.defaultBarangayId
-                              : null;
-                          _purokId = _barangayId != null
-                              ? LocationData.puroksForBarangay(_barangayId!).firstOrNull?.id
-                              : null;
-                          _purokName = null;
-                        }),
                       ),
-                      loading: () => const LinearProgressIndicator(),
-                      error: (_, _) => const SizedBox(),
-                    ),
-                    const SizedBox(height: 16),
-                    barangays.when(
-                      data: (list) => DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                          labelText: 'Barangay',
-                        ),
-                        initialValue: list.any((b) => b.id == _barangayId)
-                            ? _barangayId
-                            : null,
-                        items: list
-                            .map(
-                              (b) => DropdownMenuItem(
-                                value: b.id,
-                                child: Text(b.name),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) => setState(() {
-                          _barangayId = v;
-                          _purokId = v != null
-                              ? LocationData.puroksForBarangay(v).firstOrNull?.id
-                              : null;
-                          _purokName = null;
-                        }),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.verified_outlined,
+                            color: AppColors.success,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Barangay Puyat Health Station',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  'Municipality of Carmen · Assigned Health Station',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      loading: () => const LinearProgressIndicator(),
-                      error: (_, _) => const SizedBox(),
                     ),
-                    PurokManualInputSelector(
-                      barangayId: _barangayId,
+                    const SizedBox(height: 18),
+
+                    // Official 7 Puroks Dropdown Field
+                    PurokDropdownField(
                       selectedPurokId: _purokId,
                       selectedPurokName: _purokName,
                       onChanged: (id, name) {
@@ -1627,47 +1662,35 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                         });
                       },
                     ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: 'Parent or guardian',
-                      controller: _guardianController,
+                    const SizedBox(height: 20),
+
+                    // 2. Separated Parent/Guardian Name Fields
+                    NameFieldsGroup(
+                      firstNameController: _guardianFirstNameController,
+                      middleInitialController: _guardianMiddleInitialController,
+                      lastNameController: _guardianLastNameController,
+                      suffixController: _guardianSuffixController,
+                      sectionTitle: 'Parent or Guardian Details',
+                      showLivePreview: false,
                     ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: 'Contact number',
+                    const SizedBox(height: 18),
+
+                    // Advance Philippine Mobile Field
+                    AdvancePhoneField(
                       controller: _contactController,
-                      keyboardType: TextInputType.phone,
-                      hint: '09XXXXXXXXX or +639XXXXXXXXX',
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        if (!AppConstants.phoneRegex.hasMatch(v.trim())) {
-                          return 'Enter valid PH mobile (e.g. 09171234567)';
-                        }
-                        return null;
-                      },
+                      label: 'Parent Contact Number',
+                      isRequired: false,
+                      helperText:
+                          'Primary contact number for automated SMS immunization reminders.',
                     ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: 'Birth history notes',
-                      controller: _historyController,
-                      maxLines: 3,
-                    ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
+
+                    // Primary Save Button (works both online and offline)
                     PrimaryButton(
                       label: 'Save Child Profile',
                       onPressed: () => _save(),
                       isLoading: _loading,
                     ),
-                    if (widget.isBhw) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _loading ? null : () => _save(offline: true),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 52),
-                        ),
-                        child: const Text('Save Offline'),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -2101,6 +2124,7 @@ class ChildDetailsBody extends ConsumerWidget {
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => Container(

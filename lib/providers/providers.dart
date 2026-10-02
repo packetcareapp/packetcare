@@ -17,6 +17,60 @@ final realtimePushStreamProvider = StreamProvider<AppNotification>((ref) {
   return NotificationService.pushStream;
 });
 
+final realtimeDataChangeStreamProvider = StreamProvider<DataChangeEvent>((ref) {
+  return ref.watch(dataRepositoryProvider).dataStream;
+});
+
+final realtimeDataSyncObserverProvider = Provider<void>((ref) {
+  ref.listen<AsyncValue<DataChangeEvent>>(
+    realtimeDataChangeStreamProvider,
+    (previous, next) {
+      next.whenData((event) {
+        switch (event.type) {
+          case DataChangeType.child:
+            ref.invalidate(childrenProvider);
+            if (event.id != null) {
+              ref.invalidate(childProvider(event.id!));
+            }
+            ref.invalidate(defaultersProvider);
+            ref.invalidate(coverageStatsProvider);
+            ref.invalidate(municipalCoverageProvider);
+            break;
+          case DataChangeType.schedule:
+          case DataChangeType.record:
+            ref.invalidate(childrenProvider);
+            ref.invalidate(defaultersProvider);
+            ref.invalidate(coverageStatsProvider);
+            ref.invalidate(municipalCoverageProvider);
+            if (event.id != null) {
+              ref.invalidate(schedulesProvider(event.id!));
+              ref.invalidate(childProvider(event.id!));
+            }
+            break;
+          case DataChangeType.notification:
+            ref.invalidate(notificationsProvider);
+            break;
+          case DataChangeType.purok:
+            ref.invalidate(puroksProvider);
+            ref.invalidate(childrenProvider);
+            break;
+          case DataChangeType.user:
+            ref.invalidate(usersProvider);
+            break;
+          case DataChangeType.all:
+            ref.invalidate(childrenProvider);
+            ref.invalidate(defaultersProvider);
+            ref.invalidate(coverageStatsProvider);
+            ref.invalidate(puroksProvider);
+            ref.invalidate(notificationsProvider);
+            ref.invalidate(municipalCoverageProvider);
+            break;
+        }
+      });
+    },
+  );
+});
+
 final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
 
 final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(

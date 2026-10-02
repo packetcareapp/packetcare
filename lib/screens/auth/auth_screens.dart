@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
-import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/layout_widgets.dart';
@@ -28,8 +28,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _rememberMe = true;
   String? _error;
   String? _selectedDemoRole;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedCredentials();
+  }
+
+  Future<void> _loadRememberedCredentials() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedEmail = prefs.getString('paketcare_remember_email');
+      final remember = prefs.getBool('paketcare_remember_me') ?? false;
+      if (remember && savedEmail != null && savedEmail.isNotEmpty && mounted) {
+        setState(() {
+          _rememberMe = true;
+          _emailController.text = savedEmail;
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -45,9 +66,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      final emailOrUser = _emailController.text.trim();
+      final password = _passwordController.text;
+
       await ref
           .read(authStateProvider.notifier)
-          .login(_emailController.text.trim(), _passwordController.text);
+          .login(emailOrUser, password);
+
+      // Persist or remove remembered email
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_rememberMe) {
+          await prefs.setString('paketcare_remember_email', emailOrUser);
+          await prefs.setBool('paketcare_remember_me', true);
+        } else {
+          await prefs.remove('paketcare_remember_email');
+          await prefs.setBool('paketcare_remember_me', false);
+        }
+      } catch (_) {}
+
       if (mounted) {
         final user = ref.read(authStateProvider).value;
         if (user != null) _redirectByRole(user.role);
@@ -216,9 +253,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               controller: _emailController,
               hint: 'Enter your registered email or username',
               prefixIcon: Icons.alternate_email_rounded,
-              validator: (v) => v == null || v.trim().isEmpty
-                  ? 'Please enter your email or username'
-                  : null,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Please enter your email or username';
+                }
+                final text = v.trim();
+                if (text.contains('@') &&
+                    !AdvanceEmailField.realEmailRegex.hasMatch(text)) {
+                  return 'Please enter a valid real email address (e.g. maria@email.com)';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 18),
 
@@ -243,27 +289,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ? 'Please enter your password'
                   : null,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
-            // Forgot Password Link
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => context.push('/forgot-password'),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+            // Remember Me Toggle & Forgot Password Row
+            Row(
+              children: [
+                SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: _rememberMe,
+                    activeColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    onChanged: (val) =>
+                        setState(() => _rememberMe = val ?? false),
                   ),
-                  minimumSize: const Size(0, 32),
                 ),
-                child: const Text(
-                  'Forgot Password?',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() => _rememberMe = !_rememberMe),
+                  child: Text(
+                    'Remember Me',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
-              ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => context.push('/forgot-password'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 32),
+                  ),
+                  child: const Text(
+                    'Forgot Password?',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             // Sign In Button
             PrimaryButton(
@@ -437,29 +509,39 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   int _step = 0;
   bool _isLoading = false;
 
-  final _nameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _middleInitialController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _suffixController = TextEditingController();
   final _contactController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
   UserRole _role = UserRole.parent;
-  String? _municipalityId = LocationData.defaultMunicipalityId;
-  String? _barangayId = LocationData.defaultBarangayId;
-  String? _purokId;
+  final String _barangayId = LocationData.defaultBarangayId;
+  String? _purokId = 'purok-brgy-mun-carmen-puyat-1';
+  String? _purokName = 'Purok 1';
 
   @override
   void initState() {
     super.initState();
-    _purokId = LocationData.puroksForBarangay(LocationData.defaultBarangayId)
-        .firstOrNull
-        ?.id;
+    final firstPurok =
+        LocationData.puroksForBarangay(LocationData.defaultBarangayId)
+            .firstOrNull;
+    if (firstPurok != null) {
+      _purokId = firstPurok.id;
+      _purokName = firstPurok.name;
+    }
   }
 
   @override
   void dispose() {
     _pageController.dispose();
-    _nameController.dispose();
+    _firstNameController.dispose();
+    _middleInitialController.dispose();
+    _lastNameController.dispose();
+    _suffixController.dispose();
     _contactController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -473,17 +555,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         // Role is always selected
         return true;
       case 1:
-        if (_nameController.text.trim().isEmpty) {
+        if (_firstNameController.text.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter your full name')),
+            const SnackBar(content: Text('Please enter your first name')),
           );
           return false;
         }
-        if (_contactController.text.trim().length < 10) {
+        if (_lastNameController.text.trim().isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please enter your last name')),
+          );
+          return false;
+        }
+        final contact = _contactController.text.trim();
+        if (contact.length != 11 || !contact.startsWith('09')) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Please enter a valid Philippine mobile number (e.g. 09171234567)',
+                'Please enter a valid 11-digit Philippine mobile number (e.g. 09171234567)',
               ),
             ),
           );
@@ -491,16 +580,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         }
         return true;
       case 2:
-        if (_emailController.text.trim().isEmpty) {
+        final email = _emailController.text.trim();
+        if (email.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter email or username')),
+            const SnackBar(content: Text('Please enter an email address')),
           );
           return false;
         }
-        if (_passwordController.text.length < 6) {
+        if (!AdvanceEmailField.realEmailRegex.hasMatch(email)) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Password must be at least 6 characters long'),
+              content: Text(
+                'Please enter a valid real email address (e.g. maria@email.com)',
+              ),
+            ),
+          );
+          return false;
+        }
+        if (_passwordController.text.length < 8) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password must be at least 8 characters long'),
             ),
           );
           return false;
@@ -513,14 +613,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         }
         return true;
       case 3:
-        if (_municipalityId == null ||
-            _barangayId == null ||
-            _purokId == null) {
+        if (_purokId == null || _purokId!.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
-                'Please select your municipality, barangay, and purok',
-              ),
+              content: Text('Please select your Purok in Barangay Puyat'),
             ),
           );
           return false;
@@ -558,14 +654,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _register() async {
     setState(() => _isLoading = true);
+    final fullName = NameFieldsGroup.formatFullName(
+      first: _firstNameController.text,
+      middle: _middleInitialController.text,
+      last: _lastNameController.text,
+      suffix: _suffixController.text,
+    );
+
     try {
       await ref.read(authStateProvider.notifier).register(
-            fullName: _nameController.text.trim(),
+            fullName: fullName,
             contactNumber: _contactController.text.trim(),
             emailOrUsername: _emailController.text.trim(),
             password: _passwordController.text,
             role: _role,
-            barangayId: _barangayId!,
+            barangayId: _barangayId,
             purokId: _purokId!,
           );
       if (mounted) context.go(_role == UserRole.bhw ? '/bhw' : '/parent');
@@ -584,8 +687,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final municipalities = ref.watch(municipalitiesProvider);
-    final barangays = ref.watch(barangaysProvider(_municipalityId));
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -664,7 +765,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   _stepRole(),
                   _stepPersonal(),
                   _stepAccount(),
-                  _stepLocationAndReview(municipalities, barangays),
+                  _stepLocationAndReview(),
                 ],
               ),
             ),
@@ -778,7 +879,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // STEP 1: PERSONAL DETAILS
+  // STEP 1: PERSONAL DETAILS (SEPARATED NAME & ADVANCE PHONE)
   // ---------------------------------------------------------------------------
   Widget _stepPersonal() {
     return SingleChildScrollView(
@@ -795,37 +896,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your contact details will be used for official immunization notifications.',
+            'Names are recorded according to official civil registry records. Mobile number is used for automated SMS vaccine schedule alerts.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
-          const SizedBox(height: 24),
-          AppTextField(
-            label: 'Full Name',
-            controller: _nameController,
-            hint: 'e.g. Maria Santos Dela Cruz',
-            prefixIcon: Icons.person_outline_rounded,
-            validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+          const SizedBox(height: 20),
+
+          // Separated Name Fields Group
+          NameFieldsGroup(
+            firstNameController: _firstNameController,
+            middleInitialController: _middleInitialController,
+            lastNameController: _lastNameController,
+            suffixController: _suffixController,
+            sectionTitle: 'Civil Registry Name',
           ),
           const SizedBox(height: 20),
-          AppTextField(
-            label: 'Philippine Mobile Number',
+
+          // Advance Phone Field
+          AdvancePhoneField(
             controller: _contactController,
-            hint: '09XXXXXXXXX',
-            keyboardType: TextInputType.phone,
-            prefixIcon: Icons.phone_android_rounded,
-          ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(left: 4),
-            child: Text(
-              'Automated SMS appointment reminders will be dispatched to this number',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-            ),
+            helperText:
+                'Automated DOH SMS appointment reminders and alerts will be sent to this 11-digit mobile number.',
           ),
         ],
       ),
@@ -833,7 +925,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // STEP 2: ACCOUNT CREDENTIALS
+  // STEP 2: ACCOUNT CREDENTIALS (REAL EMAIL & ADVANCE PASSWORD)
   // ---------------------------------------------------------------------------
   Widget _stepAccount() {
     return SingleChildScrollView(
@@ -850,33 +942,43 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Create a secure login for your mobile health session.',
+            'Create a secure login for your mobile health session with verified email and strict security standards.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
           const SizedBox(height: 24),
-          AppTextField(
-            label: 'Email or Username',
+
+          // Advance Email Field
+          AdvanceEmailField(
             controller: _emailController,
+            label: 'Official Email Address',
             hint: 'e.g. maria.santos@email.com',
-            prefixIcon: Icons.alternate_email_rounded,
           ),
           const SizedBox(height: 20),
-          AppTextField(
-            label: 'Password',
+
+          // Advance Password Field with Live Rules Checklist
+          AdvancePasswordField(
             controller: _passwordController,
-            hint: 'Minimum 6 characters',
-            obscureText: true,
-            prefixIcon: Icons.lock_outline_rounded,
+            label: 'Password',
+            hint: 'Minimum 8 characters with mixed case & numbers',
           ),
           const SizedBox(height: 20),
+
+          // Confirm Password Field
           AppTextField(
             label: 'Confirm Password',
             controller: _confirmController,
-            hint: 'Re-enter your password',
+            hint: 'Re-enter your password to confirm',
             obscureText: true,
             prefixIcon: Icons.lock_outline_rounded,
+            validator: (v) {
+              if (v == null || v.isEmpty) return 'Please confirm password';
+              if (v != _passwordController.text) {
+                return 'Passwords do not match';
+              }
+              return null;
+            },
           ),
         ],
       ),
@@ -884,18 +986,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // STEP 3: CATCHMENT AREA & REVIEW
+  // STEP 3: CATCHMENT AREA (BARANGAY PUYAT & 7 PUROKS) & REVIEW
   // ---------------------------------------------------------------------------
-  Widget _stepLocationAndReview(
-    AsyncValue<List<Municipality>> municipalities,
-    AsyncValue<List<Barangay>> barangays,
-  ) {
+  Widget _stepLocationAndReview() {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final mun = LocationData.municipalityById(_municipalityId ?? '');
-    final brgy = LocationData.barangayById(_barangayId ?? '');
-    final purok = LocationData.purokById(_purokId ?? '');
+    final formattedName = NameFieldsGroup.formatFullName(
+      first: _firstNameController.text,
+      middle: _middleInitialController.text,
+      last: _lastNameController.text,
+      suffix: _suffixController.text,
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
@@ -904,88 +1006,112 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         children: [
           const SizedBox(height: 8),
           Text(
-            'Catchment Health Station & Review',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            'Catchment Jurisdiction & Review',
+            style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Connect your account to your local Barangay Health Station jurisdiction.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+            'This application is exclusively designated for Barangay Puyat, Municipality of Carmen, Cebu. Please select your official Purok.',
+            style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // Municipality Dropdown
-          municipalities.when(
-            data: (list) => DropdownButtonFormField<String>(
-              decoration: InputDecoration(
-                labelText: 'Municipality / RHU',
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
+          // Fixed Barangay Puyat Health Station Banner
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
+                    : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
               ),
-              initialValue: _municipalityId,
-              items: list
-                  .map(
-                    (m) => DropdownMenuItem(
-                      value: m.id,
-                      child: Text('${m.name}, ${m.province}'),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() {
-                _municipalityId = v;
-                _barangayId = v == LocationData.defaultMunicipalityId
-                    ? LocationData.defaultBarangayId
-                    : null;
-                _purokId = _barangayId != null
-                    ? LocationData.puroksForBarangay(_barangayId!).firstOrNull?.id
-                    : null;
-              }),
-            ),
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => const Text('Failed to load municipalities'),
-          ),
-          const SizedBox(height: 16),
-
-          // Barangay Dropdown
-          barangays.when(
-            data: (list) => DropdownButtonFormField<String>(
-              decoration: InputDecoration(
-                labelText: 'Barangay Health Station',
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.35),
+                width: 1.2,
               ),
-              initialValue: _barangayId,
-              items: list
-                  .map(
-                    (b) => DropdownMenuItem(value: b.id, child: Text(b.name)),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() {
-                _barangayId = v;
-                _purokId = v != null
-                    ? LocationData.puroksForBarangay(v).firstOrNull?.id
-                    : null;
-              }),
             ),
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => const Text('Failed to load barangays'),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.local_hospital_rounded,
+                    color: AppColors.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.pill),
+                            ),
+                            child: const Text(
+                              'OFFICIAL CATCHMENT',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Barangay Puyat Health Station',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Municipality of Carmen · Province of Cebu',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
 
-          // Purok Manual Input & Management
-          PurokManualInputSelector(
-            barangayId: _barangayId,
+          // 7 Official Puroks Dropdown Field (Without add/deduct)
+          PurokDropdownField(
             selectedPurokId: _purokId,
+            selectedPurokName: _purokName,
             onChanged: (id, name) {
-              setState(() => _purokId = id);
+              setState(() {
+                _purokId = id;
+                _purokName = name;
+              });
             },
           ),
 
@@ -1025,15 +1151,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const Divider(height: 16),
                 _ReviewRow(
-                  label: 'Full Name',
-                  value: _nameController.text.isNotEmpty
-                      ? _nameController.text
-                      : 'Not entered',
+                  label: 'Registered Name',
+                  value: formattedName.isNotEmpty ? formattedName : 'Not entered',
                   icon: Icons.person_outline_rounded,
                 ),
                 const Divider(height: 16),
                 _ReviewRow(
-                  label: 'Mobile SMS',
+                  label: 'Verified Email',
+                  value: _emailController.text.isNotEmpty
+                      ? _emailController.text.trim()
+                      : 'Not entered',
+                  icon: Icons.alternate_email_rounded,
+                ),
+                const Divider(height: 16),
+                _ReviewRow(
+                  label: 'Mobile SMS Alerts',
                   value: _contactController.text.isNotEmpty
                       ? _contactController.text
                       : 'Not entered',
@@ -1041,12 +1173,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
                 const Divider(height: 16),
                 _ReviewRow(
-                  label: 'Jurisdiction',
-                  value: [
-                    brgy?.name,
-                    purok?.name,
-                    mun?.name,
-                  ].where((s) => s != null && s.isNotEmpty).join(' · '),
+                  label: 'Catchment Jurisdiction',
+                  value: 'Barangay Puyat · ${_purokName ?? "Purok 1"} · Carmen',
                   icon: Icons.location_on_rounded,
                 ),
               ],

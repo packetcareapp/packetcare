@@ -715,6 +715,18 @@ class Purok {
     barangayId: json['barangay_id'] as String? ?? json['barangayId'] as String,
     name: json['name'] as String,
   );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'barangay_id': barangayId,
+    'name': name,
+  };
+
+  Purok copyWith({String? id, String? barangayId, String? name}) => Purok(
+    id: id ?? this.id,
+    barangayId: barangayId ?? this.barangayId,
+    name: name ?? this.name,
+  );
 }
 
 class DefaulterEntry {

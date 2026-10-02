@@ -14,12 +14,15 @@ import 'common_widgets.dart';
 import 'layout_widgets.dart';
 
 void showAddBhwDialog(BuildContext context, WidgetRef ref) {
-  final nameController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final middleInitialController = TextEditingController();
+  final lastNameController = TextEditingController();
+  final suffixController = TextEditingController();
   final contactController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController(text: 'password123');
-  String? selectedBarangayId = LocationData.defaultBarangayId;
-  String? selectedPurokId;
+  const selectedBarangayId = LocationData.defaultBarangayId;
+  String? selectedPurokId = PuyatPuroks.list.first.id;
   final formKey = GlobalKey<FormState>();
   bool loading = false;
   String? error;
@@ -28,13 +31,6 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (context, setDialogState) {
-        final puroks = LocationData.puroks
-            .where((p) => p.barangayId == selectedBarangayId)
-            .toList();
-        if (selectedPurokId == null && puroks.isNotEmpty) {
-          selectedPurokId = puroks.first.id;
-        }
-
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -48,6 +44,7 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (error != null) ...[
                     AlertStrip(
@@ -58,61 +55,59 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  AppTextField(
-                    label: 'Full Name',
-                    controller: nameController,
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  NameFieldsGroup(
+                    sectionTitle: 'BHW Full Name',
+                    firstNameController: firstNameController,
+                    middleInitialController: middleInitialController,
+                    lastNameController: lastNameController,
+                    suffixController: suffixController,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Contact Number',
+                  AdvancePhoneField(
                     controller: contactController,
-                    keyboardType: TextInputType.phone,
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                    label: 'Contact Number',
+                    isRequired: true,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Email or Username',
+                  AdvanceEmailField(
                     controller: emailController,
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                    label: 'Email Address',
+                    isRequired: true,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Initial Password',
+                  AdvancePasswordField(
                     controller: passwordController,
-                    obscureText: true,
-                    validator: (v) =>
-                        v == null || v.length < 6 ? 'Min 6 characters' : null,
+                    label: 'Initial Password',
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned Barangay',
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
                     ),
-                    initialValue: selectedBarangayId,
-                    items: LocationData.barangays
-                        .map(
-                          (b) => DropdownMenuItem(
-                            value: b.id,
-                            child: Text(b.name),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.location_city_rounded, color: AppColors.primary, size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Assigned Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              Text('Barangay Puyat, Carmen, Cebu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                            ],
                           ),
-                        )
-                        .toList(),
-                    onChanged: (id) {
-                      setDialogState(() {
-                        selectedBarangayId = id;
-                        selectedPurokId = null;
-                      });
-                    },
+                        ),
+                        Icon(Icons.lock_outline, size: 16, color: Colors.grey),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  PurokManualInputSelector(
-                    barangayId: selectedBarangayId,
+                  PurokDropdownField(
                     selectedPurokId: selectedPurokId,
-                    labelText: 'Assigned Purok',
+                    labelText: 'Assigned Purok (7 Puroks)',
                     onChanged: (id, name) {
                       setDialogState(() => selectedPurokId = id);
                     },
@@ -136,15 +131,21 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                         error = null;
                       });
                       try {
+                        final fullName = NameFieldsGroup.formatFullName(
+                          first: firstNameController.text,
+                          middle: middleInitialController.text,
+                          last: lastNameController.text,
+                          suffix: suffixController.text,
+                        );
                         await ref
                             .read(authServiceProvider)
                             .register(
-                              fullName: nameController.text.trim(),
+                              fullName: fullName,
                               contactNumber: contactController.text.trim(),
                               emailOrUsername: emailController.text.trim(),
                               password: passwordController.text,
                               role: UserRole.bhw,
-                              barangayId: selectedBarangayId!,
+                              barangayId: selectedBarangayId,
                               purokId: selectedPurokId ?? '',
                             );
                         ref.invalidate(usersProvider);
@@ -184,12 +185,16 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
 }
 
 void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
-  final nameController = TextEditingController(text: u.fullName);
+  final nameParts = NameFieldsGroup.parseFullName(u.fullName);
+  final firstNameController = TextEditingController(text: nameParts.first);
+  final middleInitialController =
+      TextEditingController(text: nameParts.middle);
+  final lastNameController = TextEditingController(text: nameParts.last);
+  final suffixController = TextEditingController(text: nameParts.suffix);
   final contactController = TextEditingController(text: u.contactNumber ?? '');
   final emailController = TextEditingController(
     text: u.email ?? u.username ?? '',
   );
-  String? selectedBarangayId = u.barangayId;
   String? selectedPurokId = u.purokId;
   AccountStatus selectedStatus = u.status;
   final formKey = GlobalKey<FormState>();
@@ -200,14 +205,6 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (context, setDialogState) {
-        final puroks = LocationData.puroks
-            .where((p) => p.barangayId == selectedBarangayId)
-            .toList();
-        if (selectedPurokId != null &&
-            !puroks.any((p) => p.id == selectedPurokId)) {
-          selectedPurokId = puroks.isNotEmpty ? puroks.first.id : null;
-        }
-
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
@@ -221,6 +218,7 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (error != null) ...[
                     AlertStrip(
@@ -231,32 +229,24 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  AppTextField(
-                    label: 'Full Name',
-                    controller: nameController,
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                  NameFieldsGroup(
+                    sectionTitle: 'Full Name',
+                    firstNameController: firstNameController,
+                    middleInitialController: middleInitialController,
+                    lastNameController: lastNameController,
+                    suffixController: suffixController,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Contact Number',
+                  AdvancePhoneField(
                     controller: contactController,
-                    keyboardType: TextInputType.phone,
-                    hint: '09XXXXXXXXX or +639XXXXXXXXX',
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) return 'Required';
-                      if (!AppConstants.phoneRegex.hasMatch(v.trim())) {
-                        return 'Enter valid PH mobile (e.g. 09171234567)';
-                      }
-                      return null;
-                    },
+                    label: 'Contact Number',
+                    isRequired: true,
                   ),
                   const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Email / Username',
+                  AdvanceEmailField(
                     controller: emailController,
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? 'Required' : null,
+                    label: 'Email / Username',
+                    isRequired: true,
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<AccountStatus>(
@@ -278,42 +268,39 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                       }
                     },
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(labelText: 'Barangay'),
-                    initialValue: selectedBarangayId,
-                    items: LocationData.barangays
-                        .map(
-                          (b) => DropdownMenuItem(
-                            value: b.id,
-                            child: Text(b.name),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.location_city_rounded, color: AppColors.primary, size: 20),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Assigned Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              Text('Barangay Puyat, Carmen, Cebu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                            ],
                           ),
-                        )
-                        .toList(),
-                    onChanged: (id) {
-                      setDialogState(() {
-                        selectedBarangayId = id;
-                        selectedPurokId = null;
-                      });
-                    },
+                        ),
+                        Icon(Icons.lock_outline, size: 16, color: Colors.grey),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  if (puroks.isNotEmpty)
-                    DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(labelText: 'Purok'),
-                      initialValue: selectedPurokId,
-                      items: puroks
-                          .map(
-                            (p) => DropdownMenuItem(
-                              value: p.id,
-                              child: Text(p.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (id) {
-                        setDialogState(() => selectedPurokId = id);
-                      },
-                    ),
+                  PurokDropdownField(
+                    selectedPurokId: selectedPurokId,
+                    labelText: 'Assigned Purok',
+                    onChanged: (id, name) {
+                      setDialogState(() => selectedPurokId = id);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -335,23 +322,26 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                       try {
                         final emailVal = emailController.text.trim();
                         final isEmail = emailVal.contains('@');
-                        final brgy = LocationData.barangays
-                            .where((b) => b.id == selectedBarangayId)
-                            .firstOrNull;
-                        final purok = LocationData.puroks
+                        final formattedName = NameFieldsGroup.formatFullName(
+                          first: firstNameController.text,
+                          middle: middleInitialController.text,
+                          last: lastNameController.text,
+                          suffix: suffixController.text,
+                        );
+                        final purokObj = PuyatPuroks.list
                             .where((p) => p.id == selectedPurokId)
                             .firstOrNull;
 
                         final updated = u.copyWith(
-                          fullName: nameController.text.trim(),
+                          fullName: formattedName,
                           contactNumber: contactController.text.trim(),
                           email: isEmail ? emailVal : u.email,
                           username: !isEmail ? emailVal : u.username,
                           status: selectedStatus,
-                          barangayId: selectedBarangayId,
-                          barangayName: brgy?.name ?? u.barangayName,
+                          barangayId: LocationData.defaultBarangayId,
+                          barangayName: 'Barangay Puyat',
                           purokId: selectedPurokId,
-                          purokName: purok?.name ?? u.purokName,
+                          purokName: purokObj?.name ?? u.purokName,
                         );
 
                         await ref
@@ -655,10 +645,9 @@ void showAddBarangayDialog(BuildContext context, WidgetRef ref) {
 }
 
 void showBarangayDetailSheet(BuildContext context, Barangay b) {
-  final newPurokController = TextEditingController();
-
   showModalBottomSheet(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
@@ -672,22 +661,33 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
           child: Container(
             padding: EdgeInsets.fromLTRB(
               24,
+              12,
               24,
-              24,
-              24 + MediaQuery.of(context).viewInsets.bottom,
+              20 +
+                  MediaQuery.of(context).viewInsets.bottom +
+                  MediaQuery.of(context).padding.bottom,
             ),
             decoration: BoxDecoration(
-              color: isDark
-                  ? theme.colorScheme.surfaceContainerHigh
-                  : Colors.white,
+              color: theme.colorScheme.surface,
               borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
+                  const BorderRadius.vertical(top: Radius.circular(28)),
             ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4.5,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -832,106 +832,59 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
-                                color: AppColors.error,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                              tooltip: 'Deduct ${p.name}',
-                              onPressed: () {
-                                LocationData.deductPurok(p.id);
-                                setSheetState(() {});
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Purok "${p.name}" deducted.'),
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
-                              },
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight,
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.pill),
+                              ),
+                              child: const Text(
+                                'Official Purok',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
                   const SizedBox(height: 16),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Manual Input: Add New Purok',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.15),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: newPurokController,
-                          decoration: InputDecoration(
-                            hintText:
-                                'Enter Purok name (e.g. Purok 5, Sitio Riverside)',
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.verified_outlined,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Official fixed catchment: 7 Puroks of Barangay Puyat, Municipality of Carmen, Cebu.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
                             ),
                           ),
-                          onSubmitted: (val) {
-                            final name = val.trim();
-                            if (name.isNotEmpty) {
-                              LocationData.addCustomPurok(
-                                barangayId: b.id,
-                                name: name,
-                              );
-                              newPurokController.clear();
-                              setSheetState(() {});
-                            }
-                          },
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        onPressed: () {
-                          final name = newPurokController.text.trim();
-                          if (name.isNotEmpty) {
-                            LocationData.addCustomPurok(
-                              barangayId: b.id,
-                              name: name,
-                            );
-                            newPurokController.clear();
-                            setSheetState(() {});
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Purok "$name" added to ${b.name}.',
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          minimumSize: const Size(0, 42),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 16),
-                        label: const Text(
-                          'Add',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -944,60 +897,72 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
 }
 
 void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
-  final nameController = TextEditingController(text: child.fullName);
-  final guardianController = TextEditingController(
-    text: child.guardianName ?? '',
-  );
+  final childNameParts = NameFieldsGroup.parseFullName(child.fullName);
+  final childFirst = TextEditingController(text: childNameParts.first);
+  final childMiddle = TextEditingController(text: childNameParts.middle);
+  final childLast = TextEditingController(text: childNameParts.last);
+  final childSuffix = TextEditingController(text: childNameParts.suffix);
+
+  final guardNameParts =
+      NameFieldsGroup.parseFullName(child.guardianName ?? '');
+  final guardFirst = TextEditingController(text: guardNameParts.first);
+  final guardMiddle = TextEditingController(text: guardNameParts.middle);
+  final guardLast = TextEditingController(text: guardNameParts.last);
+  final guardSuffix = TextEditingController(text: guardNameParts.suffix);
+
   final contactController = TextEditingController(
     text: child.contactNumber ?? '',
   );
   final birthplaceController = TextEditingController(
     text: child.birthplace ?? '',
   );
-  final medicalController = TextEditingController(
-    text: child.birthHistory ?? '',
-  );
   DateTime dob = child.dateOfBirth;
   String sex = child.sex;
-  String? selectedBarangayId = child.barangayId;
-  String? selectedPurokId = child.purokId;
+  String? selectedPurokId = child.purokId ?? PuyatPuroks.list.first.id;
   final formKey = GlobalKey<FormState>();
   bool loading = false;
   String? error;
 
   showModalBottomSheet(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => StatefulBuilder(
       builder: (context, setSheetState) {
-        final puroks = LocationData.puroks
-            .where((p) => p.barangayId == selectedBarangayId)
-            .toList();
-        if (selectedPurokId != null &&
-            !puroks.any((p) => p.id == selectedPurokId)) {
-          selectedPurokId = puroks.isNotEmpty ? puroks.first.id : null;
-        }
-
+        final theme = Theme.of(context);
         return Container(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.9,
           ),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
             top: false,
             child: Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
+                bottom: MediaQuery.of(context).viewInsets.bottom +
+                    MediaQuery.of(context).padding.bottom,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4.5,
+                      margin: const EdgeInsets.only(top: 12, bottom: 4),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(24, 12, 16, 12),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1022,7 +987,7 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (error != null) ...[
                               AlertStrip(
@@ -1033,14 +998,14 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                               ),
                               const SizedBox(height: 12),
                             ],
-                            AppTextField(
-                              label: 'Full Name',
-                              controller: nameController,
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Required'
-                                  : null,
+                            NameFieldsGroup(
+                              sectionTitle: "Child's Full Name",
+                              firstNameController: childFirst,
+                              middleInitialController: childMiddle,
+                              lastNameController: childLast,
+                              suffixController: childSuffix,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             Row(
                               children: [
                                 Expanded(
@@ -1089,66 +1054,86 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            AppTextField(
-                              label: 'Guardian Name',
-                              controller: guardianController,
-                              validator: (v) => v == null || v.trim().isEmpty
-                                  ? 'Required'
-                                  : null,
+                            const SizedBox(height: 14),
+                            NameFieldsGroup(
+                              sectionTitle: "Guardian's Full Name",
+                              firstNameController: guardFirst,
+                              middleInitialController: guardMiddle,
+                              lastNameController: guardLast,
+                              suffixController: guardSuffix,
                             ),
-                            const SizedBox(height: 12),
-                            AppTextField(
-                              label: 'Guardian Contact Number',
+                            const SizedBox(height: 14),
+                            AdvancePhoneField(
                               controller: contactController,
-                              keyboardType: TextInputType.phone,
-                              hint: '09XXXXXXXXX or +639XXXXXXXXX',
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return null;
-                                if (!AppConstants.phoneRegex.hasMatch(v.trim())) {
-                                  return 'Enter valid PH mobile (e.g. 09171234567)';
-                                }
-                                return null;
-                              },
+                              label: 'Guardian Contact Number',
+                              isRequired: false,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             AppTextField(
                               label: 'Birthplace',
                               controller: birthplaceController,
+                              hint: 'e.g. Carmen RHU / Danao Provincial Hospital',
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryLight
+                                    .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.primary
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_city_rounded,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Jurisdiction',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Barangay Puyat, Carmen, Cebu',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.lock_outline,
+                                    size: 16,
+                                    color: Colors.grey,
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              decoration: const InputDecoration(
-                                labelText: 'Barangay',
-                              ),
-                              initialValue: selectedBarangayId,
-                              items: LocationData.barangays
-                                  .map(
-                                    (b) => DropdownMenuItem(
-                                      value: b.id,
-                                      child: Text(b.name),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (id) {
-                                setSheetState(() {
-                                  selectedBarangayId = id;
-                                  selectedPurokId = null;
-                                });
-                              },
-                            ),
-                            PurokManualInputSelector(
-                              barangayId: selectedBarangayId,
+                            PurokDropdownField(
                               selectedPurokId: selectedPurokId,
+                              labelText: 'Purok (7 Puroks)',
                               onChanged: (id, name) {
                                 setSheetState(() => selectedPurokId = id);
                               },
-                            ),
-                            const SizedBox(height: 12),
-                            AppTextField(
-                              label: 'Medical History / Notes',
-                              controller: medicalController,
-                              maxLines: 2,
                             ),
                             const SizedBox(height: 24),
                             PrimaryButton(
@@ -1161,29 +1146,39 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                                   error = null;
                                 });
                                 try {
-                                  final brgy = LocationData.barangays
-                                      .where((b) => b.id == selectedBarangayId)
-                                      .firstOrNull;
-                                  final purok = LocationData.puroks
+                                  final formattedChild =
+                                      NameFieldsGroup.formatFullName(
+                                    first: childFirst.text,
+                                    middle: childMiddle.text,
+                                    last: childLast.text,
+                                    suffix: childSuffix.text,
+                                  );
+                                  final formattedGuard =
+                                      NameFieldsGroup.formatFullName(
+                                    first: guardFirst.text,
+                                    middle: guardMiddle.text,
+                                    last: guardLast.text,
+                                    suffix: guardSuffix.text,
+                                  );
+                                  final purokObj = PuyatPuroks.list
                                       .where((p) => p.id == selectedPurokId)
                                       .firstOrNull;
 
                                   final updatedChild = child.copyWith(
-                                    fullName: nameController.text.trim(),
+                                    fullName: formattedChild,
                                     dateOfBirth: dob,
                                     sex: sex,
-                                    guardianName: guardianController.text
-                                        .trim(),
-                                    contactNumber: contactController.text
-                                        .trim(),
-                                    birthplace: birthplaceController.text
-                                        .trim(),
-                                    barangayId: selectedBarangayId,
-                                    barangayName:
-                                        brgy?.name ?? child.barangayName,
+                                    guardianName: formattedGuard,
+                                    contactNumber:
+                                        contactController.text.trim(),
+                                    birthplace:
+                                        birthplaceController.text.trim(),
+                                    barangayId: LocationData.defaultBarangayId,
+                                    barangayName: 'Barangay Puyat',
                                     purokId: selectedPurokId,
-                                    purokName: purok?.name ?? child.purokName,
-                                    birthHistory: medicalController.text.trim(),
+                                    purokName:
+                                        purokObj?.name ?? child.purokName,
+                                    birthHistory: '',
                                   );
 
                                   await ref
@@ -1284,8 +1279,10 @@ void showDeleteChildConfirmation(
 }
 
 void showChildRecordsSheet(BuildContext context, WidgetRef ref, Child child) {
+  final theme = Theme.of(context);
   showModalBottomSheet(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => SafeArea(
@@ -1294,14 +1291,31 @@ void showChildRecordsSheet(BuildContext context, WidgetRef ref, Child child) {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.75,
         ),
-        padding: const EdgeInsets.all(24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          12,
+          24,
+          16 + MediaQuery.of(context).padding.bottom,
+        ),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius:
+              const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4.5,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
             Row(
               children: [
                 Expanded(

@@ -15,6 +15,7 @@ Future<void> showEditProfileSheet(
 ) {
   return showModalBottomSheet(
     context: context,
+    useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => _EditProfileSheetContent(user: user),
@@ -34,7 +35,10 @@ class _EditProfileSheetContent extends ConsumerStatefulWidget {
 class _EditProfileSheetContentState
     extends ConsumerState<_EditProfileSheetContent> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _middleInitialController;
+  late final TextEditingController _lastNameController;
+  late final TextEditingController _suffixController;
   late final TextEditingController _contactController;
   String? _selectedPurokId;
   String? _selectedPurokName;
@@ -44,17 +48,25 @@ class _EditProfileSheetContentState
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.user.fullName);
+    final parsed = NameFieldsGroup.parseFullName(widget.user.fullName);
+    _firstNameController = TextEditingController(text: parsed.first);
+    _middleInitialController = TextEditingController(text: parsed.middle);
+    _lastNameController = TextEditingController(text: parsed.last);
+    _suffixController = TextEditingController(text: parsed.suffix);
+
     _contactController = TextEditingController(
       text: widget.user.contactNumber ?? '',
     );
-    _selectedPurokId = widget.user.purokId;
-    _selectedPurokName = widget.user.purokName;
+    _selectedPurokId = widget.user.purokId ?? 'purok-brgy-mun-carmen-puyat-1';
+    _selectedPurokName = widget.user.purokName ?? 'Purok 1';
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _firstNameController.dispose();
+    _middleInitialController.dispose();
+    _lastNameController.dispose();
+    _suffixController.dispose();
     _contactController.dispose();
     super.dispose();
   }
@@ -67,11 +79,20 @@ class _EditProfileSheetContentState
     });
 
     try {
+      final formattedName = NameFieldsGroup.formatFullName(
+        first: _firstNameController.text,
+        middle: _middleInitialController.text,
+        last: _lastNameController.text,
+        suffix: _suffixController.text,
+      );
+
       final updated = widget.user.copyWith(
-        fullName: _nameController.text.trim(),
+        fullName: formattedName,
         contactNumber: _contactController.text.trim().isEmpty
             ? null
             : _contactController.text.trim(),
+        barangayId: LocationData.defaultBarangayId,
+        barangayName: 'Barangay Puyat',
         purokId: _selectedPurokId,
         purokName: _selectedPurokName,
       );
@@ -93,103 +114,139 @@ class _EditProfileSheetContentState
 
   @override
   Widget build(BuildContext context) {
-    final availablePuroks = widget.user.barangayId != null
-        ? LocationData.puroks
-              .where((p) => p.barangayId == widget.user.barangayId)
-              .toList()
-        : <Purok>[];
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Container(
-      padding: EdgeInsets.only(
-        bottom:
-            MediaQuery.of(context).viewInsets.bottom +
-            MediaQuery.of(context).padding.bottom +
-            24,
-        top: 20,
-        left: 24,
-        right: 24,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Edit Profile',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom +
+              MediaQuery.of(context).padding.bottom +
+              20,
+          top: 12,
+          left: 24,
+          right: 24,
+        ),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (_error != null) ...[
-                AlertStrip(
-                  message: _error!,
-                  icon: Icons.error_outline,
-                  color: AppColors.error,
-                  bgColor: AppColors.errorLight,
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Edit Profile',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
-              ],
-              AppTextField(
-                label: 'Full Name',
-                controller: _nameController,
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Name cannot be empty'
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              AppTextField(
-                label: 'Contact Number',
-                controller: _contactController,
-                keyboardType: TextInputType.phone,
-                hint: 'e.g. 09171234567',
-              ),
-              if (availablePuroks.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Assigned Purok',
+                if (_error != null) ...[
+                  AlertStrip(
+                    message: _error!,
+                    icon: Icons.error_outline,
+                    color: AppColors.error,
+                    bgColor: AppColors.errorLight,
                   ),
-                  initialValue:
-                      availablePuroks.any((p) => p.id == _selectedPurokId)
-                      ? _selectedPurokId
-                      : null,
-                  items: availablePuroks
-                      .map(
-                        (p) =>
-                            DropdownMenuItem(value: p.id, child: Text(p.name)),
-                      )
-                      .toList(),
-                  onChanged: (id) {
+                  const SizedBox(height: 12),
+                ],
+
+                // Catchment area locked indicator
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? theme.colorScheme.surfaceContainerHigh
+                        : const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Barangay Puyat, Carmen, Cebu (Health Center Catchment)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Separated name fields
+                NameFieldsGroup(
+                  firstNameController: _firstNameController,
+                  middleInitialController: _middleInitialController,
+                  lastNameController: _lastNameController,
+                  suffixController: _suffixController,
+                  sectionTitle: 'Full Name',
+                ),
+                const SizedBox(height: 16),
+
+                // Advance Philippine phone field
+                AdvancePhoneField(
+                  controller: _contactController,
+                  label: 'Contact Number',
+                  isRequired: false,
+                ),
+                const SizedBox(height: 16),
+
+                // 7-Purok Dropdown Field
+                PurokDropdownField(
+                  selectedPurokId: _selectedPurokId,
+                  selectedPurokName: _selectedPurokName,
+                  onChanged: (id, name) {
                     setState(() {
                       _selectedPurokId = id;
-                      _selectedPurokName = availablePuroks
-                          .firstWhere((p) => p.id == id)
-                          .name;
+                      _selectedPurokName = name;
                     });
                   },
                 ),
+                const SizedBox(height: 24),
+
+                PrimaryButton(
+                  label: 'Save Changes',
+                  isLoading: _loading,
+                  onPressed: _save,
+                ),
               ],
-              const SizedBox(height: 24),
-              PrimaryButton(
-                label: 'Save Changes',
-                isLoading: _loading,
-                onPressed: _save,
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1347,3 +1347,743 @@ class _PurokManualInputSelectorState
   }
 }
 
+// =============================================================================
+// ADVANCED FORM & INPUT COMPONENTS
+// =============================================================================
+
+/// Official 7 Puroks of Barangay Puyat, Carmen, Cebu
+class PuyatPuroks {
+  static const List<({String id, String name})> list = [
+    (id: 'purok-brgy-mun-carmen-puyat-1', name: 'Purok 1'),
+    (id: 'purok-brgy-mun-carmen-puyat-2', name: 'Purok 2'),
+    (id: 'purok-brgy-mun-carmen-puyat-3', name: 'Purok 3'),
+    (id: 'purok-brgy-mun-carmen-puyat-4', name: 'Purok 4'),
+    (id: 'purok-brgy-mun-carmen-puyat-5', name: 'Purok 5'),
+    (id: 'purok-brgy-mun-carmen-puyat-6', name: 'Purok 6'),
+    (id: 'purok-brgy-mun-carmen-puyat-7', name: 'Purok 7'),
+  ];
+}
+
+/// Dedicated dropdown for Barangay Puyat's official 7 Puroks without manual add/deduct
+class PurokDropdownField extends StatelessWidget {
+  const PurokDropdownField({
+    super.key,
+    required this.selectedPurokId,
+    this.selectedPurokName,
+    required this.onChanged,
+    this.labelText = 'Purok (Barangay Puyat)',
+    this.isRequired = true,
+  });
+
+  final String? selectedPurokId;
+  final String? selectedPurokName;
+  final void Function(String? purokId, String? purokName) onChanged;
+  final String labelText;
+  final bool isRequired;
+
+  @override
+  Widget build(BuildContext context) {
+    // Find match by id or name
+    final matched = PuyatPuroks.list.where(
+      (p) =>
+          p.id == selectedPurokId ||
+          (selectedPurokName != null &&
+              p.name.toLowerCase() == selectedPurokName!.toLowerCase()),
+    ).firstOrNull;
+
+    final effectiveValue = matched?.id;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              labelText.toUpperCase(),
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: const Text(
+                '7 Official Puroks',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          decoration: InputDecoration(
+            hintText: 'Select Purok (Purok 1 - 7)',
+            prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
+            filled: true,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+          ),
+          initialValue: effectiveValue,
+          items: PuyatPuroks.list
+              .map(
+                (p) => DropdownMenuItem<String>(
+                  value: p.id,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      Text(
+                        p.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (id) {
+            final found = PuyatPuroks.list.where((p) => p.id == id).firstOrNull;
+            onChanged(found?.id, found?.name);
+          },
+          validator: isRequired
+              ? (v) => v == null || v.isEmpty ? 'Please select a Purok' : null
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Separated name input fields: First Name, Middle Initial, Last Name, Suffix
+class NameFieldsGroup extends StatelessWidget {
+  const NameFieldsGroup({
+    super.key,
+    required this.firstNameController,
+    required this.middleInitialController,
+    required this.lastNameController,
+    required this.suffixController,
+    this.sectionTitle = 'Full Name Details',
+    this.showLivePreview = true,
+  });
+
+  final TextEditingController firstNameController;
+  final TextEditingController middleInitialController;
+  final TextEditingController lastNameController;
+  final TextEditingController suffixController;
+  final String sectionTitle;
+  final bool showLivePreview;
+
+  /// Utility to format combined full name string
+  static String formatFullName({
+    required String first,
+    String? middle,
+    required String last,
+    String? suffix,
+  }) {
+    final parts = <String>[];
+    if (first.trim().isNotEmpty) parts.add(first.trim());
+    if (middle != null && middle.trim().isNotEmpty) {
+      final mi = middle.trim().replaceAll('.', '');
+      parts.add('$mi.');
+    }
+    if (last.trim().isNotEmpty) parts.add(last.trim());
+    if (suffix != null && suffix.trim().isNotEmpty) {
+      parts.add(suffix.trim());
+    }
+    return parts.join(' ');
+  }
+
+  /// Utility to parse legacy or combined full name string into parts
+  static ({String first, String middle, String last, String suffix}) parseFullName(
+    String fullName,
+  ) {
+    final raw = fullName.trim();
+    if (raw.isEmpty) {
+      return (first: '', middle: '', last: '', suffix: '');
+    }
+
+    final tokens = raw.split(RegExp(r'\s+'));
+    final knownSuffixes = {'jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv', 'v'};
+
+    String suffix = '';
+    if (tokens.length > 1 &&
+        knownSuffixes.contains(tokens.last.toLowerCase())) {
+      suffix = tokens.removeLast();
+    }
+
+    if (tokens.isEmpty) {
+      return (first: '', middle: '', last: '', suffix: suffix);
+    }
+    if (tokens.length == 1) {
+      return (first: tokens.first, middle: '', last: '', suffix: suffix);
+    }
+    if (tokens.length == 2) {
+      return (first: tokens[0], middle: '', last: tokens[1], suffix: suffix);
+    }
+
+    // Look for a middle initial token (e.g. "P.", "P", "C.", "D")
+    int miIdx = -1;
+    for (int i = 1; i < tokens.length - 1; i++) {
+      if (tokens[i].endsWith('.') ||
+          (tokens[i].length == 1 && RegExp(r'[A-Za-z]').hasMatch(tokens[i]))) {
+        miIdx = i;
+        break;
+      }
+    }
+
+    if (miIdx != -1) {
+      final first = tokens.sublist(0, miIdx).join(' ');
+      final middle = tokens[miIdx].replaceAll('.', '');
+      final last = tokens.sublist(miIdx + 1).join(' ');
+      return (first: first, middle: middle, last: last, suffix: suffix);
+    }
+
+    // If no explicit middle initial found, first token is first, last tokens are last
+    if (tokens.length <= 2) {
+      return (
+        first: tokens.first,
+        middle: '',
+        last: tokens.length > 1 ? tokens.last : '',
+        suffix: suffix,
+      );
+    }
+    return (
+      first: tokens.first,
+      middle: '',
+      last: tokens.sublist(1).join(' '),
+      suffix: suffix,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 4,
+              height: 14,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              sectionTitle.toUpperCase(),
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // Row 1: First Name (flex 2) & Middle Initial (flex 1)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 2,
+              child: AppTextField(
+                label: 'First Name',
+                controller: firstNameController,
+                hint: 'e.g. Maria',
+                prefixIcon: Icons.person_outline_rounded,
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? 'First name required'
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 1,
+              child: AppTextField(
+                label: 'M.I.',
+                controller: middleInitialController,
+                hint: 'e.g. S.',
+                validator: (v) {
+                  if (v != null && v.trim().length > 3) {
+                    return 'Max 2 chars';
+                  }
+                  return null;
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // Row 2: Last Name (flex 2) & Suffix (flex 1)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 2,
+              child: AppTextField(
+                label: 'Last Name',
+                controller: lastNameController,
+                hint: 'e.g. Santos',
+                prefixIcon: Icons.badge_outlined,
+                validator: (v) => v == null || v.trim().isEmpty
+                    ? 'Last name required'
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 1,
+              child: AppTextField(
+                label: 'Suffix',
+                controller: suffixController,
+                hint: 'Jr, III, none',
+              ),
+            ),
+          ],
+        ),
+
+        if (showLivePreview) ...[
+          const SizedBox(height: 8),
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              firstNameController,
+              middleInitialController,
+              lastNameController,
+              suffixController,
+            ]),
+            builder: (context, _) {
+              final formatted = formatFullName(
+                first: firstNameController.text,
+                middle: middleInitialController.text,
+                last: lastNameController.text,
+                suffix: suffixController.text,
+              );
+              if (formatted.isEmpty) return const SizedBox.shrink();
+
+              return Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? theme.colorScheme.surfaceContainerHigh
+                      : AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Full Name: $formatted',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Advanced Philippine Mobile Number Field with 11-digit enforcement
+class AdvancePhoneField extends StatelessWidget {
+  const AdvancePhoneField({
+    super.key,
+    required this.controller,
+    this.label = 'Philippine Mobile Number',
+    this.hint = '09XXXXXXXXX',
+    this.isRequired = true,
+    this.helperText =
+        'Automated SMS appointment reminders will be dispatched to this 11-digit number.',
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final bool isRequired;
+  final String? helperText;
+
+  static final RegExp _phMobileRegex = RegExp(r'^(09|\+639)\d{9}$');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: theme.textTheme.labelLarge,
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: const Text(
+                '🇵🇭 PH 11-Digit',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          keyboardType: TextInputType.phone,
+          maxLength: 11,
+          buildCounter: (context, {required currentLength, required isFocused, maxLength}) =>
+              null, // Hide character counter to keep UI clean
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.phone_android_rounded, size: 20),
+                  const SizedBox(width: 6),
+                  Text(
+                    '+63',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 1,
+                    height: 18,
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                ],
+              ),
+            ),
+            suffixIcon: ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                final text = controller.text.trim();
+                final isValid = _phMobileRegex.hasMatch(text) ||
+                    (text.length == 11 && text.startsWith('09'));
+
+                if (text.isEmpty) return const SizedBox.shrink();
+                return Icon(
+                  isValid
+                      ? Icons.check_circle_rounded
+                      : Icons.error_outline_rounded,
+                  size: 20,
+                  color: isValid ? AppColors.success : AppColors.error,
+                );
+              },
+            ),
+          ),
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) {
+              return isRequired ? 'Contact number is required' : null;
+            }
+            final clean = v.trim();
+            if (!clean.startsWith('09') && !clean.startsWith('+639')) {
+              return 'Mobile number must start with 09 (e.g. 09171234567)';
+            }
+            if (clean.startsWith('09') && clean.length != 11) {
+              return 'Please enter exactly 11 digits (e.g. 09171234567)';
+            }
+            return null;
+          },
+        ),
+        if (helperText != null) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              helperText!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Advanced Email Field with strict real email regex validation
+class AdvanceEmailField extends StatelessWidget {
+  const AdvanceEmailField({
+    super.key,
+    required this.controller,
+    this.label = 'Email Address',
+    this.hint = 'e.g. maria.santos@email.com',
+    this.isRequired = true,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final bool isRequired;
+
+  /// RFC-compliant real email regex with valid domain extension
+  static final RegExp realEmailRegex = RegExp(
+    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTextField(
+      label: label,
+      controller: controller,
+      hint: hint,
+      keyboardType: TextInputType.emailAddress,
+      prefixIcon: Icons.alternate_email_rounded,
+      validator: (v) {
+        if (v == null || v.trim().isEmpty) {
+          return isRequired ? 'Email address is required' : null;
+        }
+        final email = v.trim();
+        if (!realEmailRegex.hasMatch(email)) {
+          return 'Enter a valid real email address (e.g. name@domain.com)';
+        }
+        return null;
+      },
+    );
+  }
+}
+
+/// Advanced Password Field with live strength checklist and visibility toggle
+class AdvancePasswordField extends StatefulWidget {
+  const AdvancePasswordField({
+    super.key,
+    required this.controller,
+    this.label = 'Password',
+    this.hint = 'Create a secure password',
+    this.showStrengthChecklist = true,
+    this.validator,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final bool showStrengthChecklist;
+  final String? Function(String?)? validator;
+
+  @override
+  State<AdvancePasswordField> createState() => _AdvancePasswordFieldState();
+}
+
+class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
+  bool _obscure = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppTextField(
+          label: widget.label,
+          controller: widget.controller,
+          hint: widget.hint,
+          obscureText: _obscure,
+          prefixIcon: Icons.lock_outline_rounded,
+          suffix: IconButton(
+            icon: Icon(
+              _obscure
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+              size: 20,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            onPressed: () => setState(() => _obscure = !_obscure),
+          ),
+          validator: widget.validator ??
+              (v) {
+                if (v == null || v.isEmpty) return 'Password is required';
+                if (v.length < 8) {
+                  return 'Password must be at least 8 characters';
+                }
+                return null;
+              },
+        ),
+        if (widget.showStrengthChecklist) ...[
+          const SizedBox(height: 8),
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) {
+              final text = widget.controller.text;
+              final hasMinLen = text.length >= 8;
+              final hasUpper = text.contains(RegExp(r'[A-Z]'));
+              final hasLower = text.contains(RegExp(r'[a-z]'));
+              final hasNumOrSpecial =
+                  text.contains(RegExp(r'[0-9!@#$%^&*(),.?":{}|<>]'));
+
+              final score = [hasMinLen, hasUpper, hasLower, hasNumOrSpecial]
+                  .where((b) => b)
+                  .length;
+
+              Color strengthColor = AppColors.error;
+              String strengthText = 'Weak';
+              if (score == 3) {
+                strengthColor = AppColors.warning;
+                strengthText = 'Moderate';
+              } else if (score == 4) {
+                strengthColor = AppColors.success;
+                strengthText = 'Strong';
+              }
+
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? theme.colorScheme.surfaceContainerHigh
+                      : theme.colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Password Security: ',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          text.isEmpty ? 'Not set' : strengthText,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: text.isEmpty
+                                ? theme.colorScheme.onSurfaceVariant
+                                : strengthColor,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '$score / 4 Met',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: text.isEmpty ? 0.0 : (score / 4.0),
+                        minHeight: 4,
+                        backgroundColor: theme.colorScheme.outlineVariant,
+                        color: strengthColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        _RuleChip(label: '8+ chars', met: hasMinLen),
+                        _RuleChip(label: '1 Uppercase (A-Z)', met: hasUpper),
+                        _RuleChip(label: '1 Lowercase (a-z)', met: hasLower),
+                        _RuleChip(label: '1 Number / Symbol', met: hasNumOrSpecial),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RuleChip extends StatelessWidget {
+  const _RuleChip({required this.label, required this.met});
+  final String label;
+  final bool met;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 13,
+          color: met ? AppColors.success : Theme.of(context).colorScheme.outline,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: met ? FontWeight.w700 : FontWeight.w500,
+            color: met
+                ? AppColors.success
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+

@@ -9,6 +9,7 @@ import 'config/app_config.dart';
 import 'config/app_theme.dart';
 import 'providers/providers.dart';
 import 'router/app_router.dart';
+import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 import 'widgets/realtime_notification_overlay.dart';
 
@@ -62,6 +63,11 @@ Future<void> main() async {
     );
   } catch (_) {}
 
+  // Load offline persisted data
+  try {
+    await DataRepository().loadPersistedData();
+  } catch (_) {}
+
   runApp(
     ProviderScope(
       overrides: [initialThemeModeProvider.overrideWithValue(initialThemeMode)],
@@ -75,6 +81,9 @@ class PaketCareApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Listen to realtime data changes and auto-invalidate providers
+    ref.watch(realtimeDataSyncObserverProvider);
+
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(

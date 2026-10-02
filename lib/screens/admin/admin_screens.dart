@@ -9,6 +9,7 @@ import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/csv_exporter.dart';
+import '../../services/pdf_report_generator.dart';
 import '../../widgets/admin_dialogs.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/layout_widgets.dart';
@@ -2748,6 +2749,34 @@ class AdminReportsScreen extends ConsumerWidget {
           const SectionHeader(
             title: 'Standard Clinical Reports',
             subtitle: 'Pre-formatted regulatory reports',
+          ),
+
+          _AdminReportCard(
+            title: 'Barangay Puyat Official PDF Report',
+            description:
+                'Executive modern A4 layout with 7-Purok breakdown, surveillance line-list, and official RHU signatures.',
+            icon: Icons.picture_as_pdf_rounded,
+            color: const Color(0xFF1E3A8A),
+            format: 'Executive PDF',
+            onTap: () {
+              final stats = ref.read(coverageStatsProvider).value;
+              final user = ref.read(authStateProvider).value;
+              final children = ref.read(
+                childrenProvider(
+                  ChildFilter(barangayId: LocationData.defaultBarangayId),
+                ),
+              ).value;
+              final defaulters = ref
+                  .read(defaultersProvider(LocationData.defaultBarangayId))
+                  .value;
+              PdfReportGenerator.exportPuyatImmunizationReport(
+                context,
+                stats: stats,
+                children: children,
+                defaulters: defaulters,
+                generatedByName: user?.fullName,
+              );
+            },
           ),
 
           _AdminReportCard(

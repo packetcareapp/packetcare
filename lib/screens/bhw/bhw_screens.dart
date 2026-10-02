@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
+import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
+import '../../services/pdf_report_generator.dart';
 import '../../services/sms_service.dart';
 import '../../widgets/admin_dialogs.dart';
 import '../../widgets/common_widgets.dart';
@@ -49,16 +52,29 @@ class BhwShell extends StatelessWidget {
   }
 }
 
-class BhwDashboardScreen extends ConsumerWidget {
+class BhwDashboardScreen extends ConsumerStatefulWidget {
   const BhwDashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BhwDashboardScreen> createState() => _BhwDashboardScreenState();
+}
+
+class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
+  String? _selectedPurokId;
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
     if (user == null) return const LoadingView();
 
+    final effectiveBarangayId =
+        (user.barangayId != null && user.barangayId!.isNotEmpty)
+            ? user.barangayId!
+            : LocationData.defaultBarangayId;
+    final effectiveBarangayName = user.barangayName ?? 'Barangay Puyat';
+
     final children = ref.watch(
-      childrenProvider(ChildFilter(barangayId: user.barangayId)),
+      childrenProvider(ChildFilter(barangayId: effectiveBarangayId)),
     );
     final syncStatus = ref.watch(syncStatusProvider);
 
@@ -66,32 +82,46 @@ class BhwDashboardScreen extends ConsumerWidget {
       loading: () => const LoadingView(),
       error: (_, _) => ErrorView(message: 'Failed to load data'),
       data: (list) {
-        final dueCount = list
+        // Dynamic purok filtering
+        final filteredList = _selectedPurokId == null
+            ? list
+            : list.where((c) => c.purokId == _selectedPurokId).toList();
+
+        final dueCount = filteredList
             .where((c) => c.overallStatus == VaccineStatus.due)
             .length;
-        final overdueCount = list
+        final overdueCount = filteredList
             .where((c) => c.overallStatus == VaccineStatus.overdue)
             .length;
-        final completedCount = list
+        final completedCount = filteredList
             .where((c) => c.overallStatus == VaccineStatus.completed)
             .length;
-        final ficPercentage = list.isEmpty
+        final ficPercentage = filteredList.isEmpty
             ? 0.0
-            : (completedCount / list.length) * 100;
-        final needsAttention = list
+            : (completedCount / filteredList.length) * 100;
+        final needsAttention = filteredList
             .where((c) =>
                 c.overallStatus == VaccineStatus.overdue ||
                 c.overallStatus == VaccineStatus.due)
             .toList();
 
+        final availablePuroks =
+            LocationData.puroksForBarangay(effectiveBarangayId);
+
         return HeroScrollPage(
-          onRefresh: () async => ref.invalidate(
-            childrenProvider(ChildFilter(barangayId: user.barangayId)),
-          ),
+          onRefresh: () async {
+            await ref.read(dataRepositoryProvider).loadPersistedData();
+            ref.invalidate(
+              childrenProvider(ChildFilter(barangayId: effectiveBarangayId)),
+            );
+            ref.invalidate(defaultersProvider(effectiveBarangayId));
+            ref.invalidate(coverageStatsProvider);
+            ref.invalidate(syncStatusProvider);
+            ref.invalidate(puroksProvider(effectiveBarangayId));
+          },
           hero: ScreenHero(
             title: 'Hello, ${user.fullName.split(' ').first}',
-            subtitle:
-                '${user.barangayName ?? 'Barangay Puyat'} · Community Health Post',
+            subtitle: '$effectiveBarangayName · Community Health Post',
             badge: 'FIELDWORK COMPANION',
             trailing: IconButton(
               icon: const Icon(Icons.sync, color: Colors.white),
@@ -101,8 +131,8 @@ class BhwDashboardScreen extends ConsumerWidget {
             bottom: StatsBand(
               items: [
                 StatItem(
-                  value: '${list.length}',
-                  label: 'Residents',
+                  value: '${filteredList.length}',
+                  label: _selectedPurokId == null ? 'Residents' : 'In Purok',
                   icon: Icons.people_outline,
                 ),
                 StatItem(
@@ -129,6 +159,17 @@ class BhwDashboardScreen extends ConsumerWidget {
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
+            _BhwPurokFilterBar(
+              puroks: availablePuroks,
+              selectedPurokId: _selectedPurokId,
+              totalChildrenCount: list.length,
+              childCountForPurok: (pId) =>
+                  list.where((c) => c.purokId == pId).length,
+              onSelect: (pId) {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedPurokId = pId);
+              },
+            ),
             _BhwBentoRadar(
               overdueCount: overdueCount,
               dueCount: dueCount,
@@ -138,14 +179,16 @@ class BhwDashboardScreen extends ConsumerWidget {
             ),
             const _BhwQuickActionsBar(),
             SectionHeader(
-              title: 'Needs attention today',
+              title: _selectedPurokId == null
+                  ? 'Needs attention today'
+                  : 'Needs attention (${availablePuroks.firstWhere((p) => p.id == _selectedPurokId, orElse: () => availablePuroks.first).name})',
               subtitle: 'Urgent follow-ups & scheduled visits',
               actionLabel: 'View All (${needsAttention.length})',
               onAction: () => context.push('/bhw/children'),
             ),
             if (needsAttention.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(
+              Padding(
+                padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.pageHorizontal,
                   vertical: 8,
                 ),
@@ -153,12 +196,14 @@ class BhwDashboardScreen extends ConsumerWidget {
                   accentColor: AppColors.success,
                   child: Row(
                     children: [
-                      Icon(Icons.check_circle_outline, color: AppColors.success),
-                      SizedBox(width: 12),
+                      const Icon(Icons.check_circle_outline, color: AppColors.success),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'All residents are up to date! No pending defaulters in your jurisdiction.',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                          _selectedPurokId == null
+                              ? 'All residents are up to date! No pending defaulters in your jurisdiction.'
+                              : 'No pending visits or defaulters in this purok.',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -200,6 +245,149 @@ class BhwDashboardScreen extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _BhwPurokFilterBar extends StatelessWidget {
+  const _BhwPurokFilterBar({
+    required this.puroks,
+    required this.selectedPurokId,
+    required this.totalChildrenCount,
+    required this.childCountForPurok,
+    required this.onSelect,
+  });
+
+  final List<Purok> puroks;
+  final String? selectedPurokId;
+  final int totalChildrenCount;
+  final int Function(String purokId) childCountForPurok;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+        children: [
+          _buildChip(
+            context,
+            label: 'All Puroks (${puroks.length})',
+            count: totalChildrenCount,
+            isSelected: selectedPurokId == null,
+            onTap: () => onSelect(null),
+            isDark: isDark,
+            theme: theme,
+          ),
+          const SizedBox(width: 8),
+          ...puroks.map((purok) {
+            final count = childCountForPurok(purok.id);
+            final isSelected = selectedPurokId == purok.id;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _buildChip(
+                context,
+                label: purok.name,
+                count: count,
+                isSelected: isSelected,
+                onTap: () => onSelect(isSelected ? null : purok.id),
+                isDark: isDark,
+                theme: theme,
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip(
+    BuildContext context, {
+    required String label,
+    required int count,
+    required bool isSelected,
+    required VoidCallback onTap,
+    required bool isDark,
+    required ThemeData theme,
+  }) {
+    final bgColor = isSelected
+        ? AppColors.primary
+        : (isDark
+            ? theme.colorScheme.surfaceContainerHigh
+            : theme.colorScheme.surfaceContainerLow);
+    final textColor = isSelected ? Colors.white : theme.colorScheme.onSurface;
+    final badgeBg = isSelected
+        ? Colors.white.withValues(alpha: 0.22)
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.1)
+            : theme.colorScheme.outlineVariant);
+    final badgeTextColor =
+        isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.primary
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
+              width: 1.2,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: badgeTextColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -939,28 +1127,100 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
   }
 
   void _showFilter() {
+    final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            title: const Text('All Statuses'),
-            onTap: () {
-              setState(() => _statusFilter = null);
-              Navigator.pop(ctx);
-            },
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            16 + MediaQuery.of(ctx).padding.bottom,
           ),
-          ...VaccineStatus.values.map(
-            (s) => ListTile(
-              title: Text(s.label),
-              onTap: () {
-                setState(() => _statusFilter = s);
-                Navigator.pop(ctx);
-              },
-            ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
-        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4.5,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Filter by Status',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (_statusFilter != null)
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _statusFilter = null);
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Reset'),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: Icon(
+                  Icons.all_inclusive_rounded,
+                  color: _statusFilter == null
+                      ? AppColors.primary
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+                title: const Text('All Statuses'),
+                trailing: _statusFilter == null
+                    ? const Icon(Icons.check, color: AppColors.primary)
+                    : null,
+                onTap: () {
+                  setState(() => _statusFilter = null);
+                  Navigator.pop(ctx);
+                },
+              ),
+              ...VaccineStatus.values.map(
+                (s) => ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  leading: StatusChip(status: s, compact: true),
+                  title: Text(s.label),
+                  trailing: _statusFilter == s
+                      ? const Icon(Icons.check, color: AppColors.primary)
+                      : null,
+                  onTap: () {
+                    setState(() => _statusFilter = s);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1711,20 +1971,41 @@ class UpdateRecordScreen extends ConsumerWidget {
     Child child,
     ImmunizationSchedule s,
   ) {
+    final theme = Theme.of(context);
     if (s.status == VaccineStatus.completed) {
       showModalBottomSheet(
         context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
         builder: (ctx) => SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              16 + MediaQuery.of(ctx).padding.bottom,
+            ),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
                 Text(
                   s.vaccineName ?? 'Vaccine Dose',
                   style: const TextStyle(
@@ -1735,10 +2016,13 @@ class UpdateRecordScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Given on: ${s.dateGiven != null ? DateFormat.yMMMd().format(s.dateGiven!) : "Recorded"}${s.remarks != null && s.remarks!.isNotEmpty ? "\nRemarks: ${s.remarks}" : ""}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
                 ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   leading: const Icon(
                     Icons.edit_calendar_outlined,
                     color: AppColors.primary,
@@ -1750,6 +2034,9 @@ class UpdateRecordScreen extends ConsumerWidget {
                   },
                 ),
                 ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   leading: const Icon(
                     Icons.undo_outlined,
                     color: AppColors.error,
@@ -1771,17 +2058,37 @@ class UpdateRecordScreen extends ConsumerWidget {
     } else {
       showModalBottomSheet(
         context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
         builder: (ctx) => SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              16 + MediaQuery.of(ctx).padding.bottom,
+            ),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
                 Text(
                   s.vaccineName ?? 'Vaccine Dose',
                   style: const TextStyle(
@@ -1792,10 +2099,13 @@ class UpdateRecordScreen extends ConsumerWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Scheduled: ${DateFormat.yMMMd().format(s.scheduledDate)} · Status: ${s.status.label}',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
                 ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   leading: const Icon(
                     Icons.vaccines_outlined,
                     color: AppColors.success,
@@ -1809,6 +2119,9 @@ class UpdateRecordScreen extends ConsumerWidget {
                   },
                 ),
                 ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   leading: const Icon(
                     Icons.calendar_month_outlined,
                     color: AppColors.primary,
@@ -2759,23 +3072,110 @@ class BhwReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
     final stats = ref.watch(coverageStatsProvider);
+    final children = ref.watch(
+      childrenProvider(ChildFilter(barangayId: LocationData.defaultBarangayId)),
+    ).value;
+    final defaulters = ref.watch(defaultersProvider(LocationData.defaultBarangayId)).value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: AppBar(
+        title: const Text('Barangay Puyat Reports'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_rounded),
+            tooltip: 'Export Modern PDF',
+            onPressed: () {
+              PdfReportGenerator.exportPuyatImmunizationReport(
+                context,
+                stats: stats.value,
+                children: children,
+                defaulters: defaulters,
+                generatedByName: user?.fullName,
+              );
+            },
+          ),
+        ],
+      ),
       body: stats.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(message: e.toString()),
         data: (s) => ListView(
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            const SectionHeader(title: 'Summary'),
+            // Executive Header Card
+            Container(
+              margin: const EdgeInsets.all(AppSpacing.pageHorizontal),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: AppColors.heroGradient,
+                borderRadius: BorderRadius.circular(AppRadius.xl),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: const Text(
+                          'BARANGAY PUYAT HEALTH STATION',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      const Icon(
+                        Icons.verified_rounded,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Monthly Immunization & Catchment Surveillance',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Municipality of Carmen · 7 Puroks Official Catchment',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SectionHeader(
+              title: 'Immunization Performance Overview',
+              subtitle: 'Current cohort metrics for Barangay Puyat',
+            ),
             StatRow(
               label: 'Total Registered Children',
               value: '${s.totalChildren}',
             ),
             const AppDivider(),
             StatRow(
-              label: 'Completed Vaccinations',
-              value: '${s.completed}',
+              label: 'Fully Immunized Children (FIC)',
+              value:
+                  '${s.completed} (${s.coveragePercent.toStringAsFixed(1)}%)',
               valueColor: AppColors.success,
             ),
             const AppDivider(),
@@ -2786,23 +3186,49 @@ class BhwReportsScreen extends ConsumerWidget {
             ),
             const AppDivider(),
             StatRow(
-              label: 'Overdue Vaccinations',
+              label: 'Overdue / Defaulters',
               value: '${s.overdue}',
               valueColor: AppColors.error,
             ),
-            const SectionHeader(title: 'Barangay Summary'),
-            ListRow(
-              title: user?.barangayName ?? 'Barangay',
-              subtitle: 'Coverage: ${s.coveragePercent.toStringAsFixed(1)}%',
-              showDivider: true,
+            const AppDivider(),
+            StatRow(
+              label: 'National DOH FIC Target',
+              value: '95.0%',
+              valueColor: AppColors.primary,
             ),
+
+            const SizedBox(height: 12),
+            const SectionHeader(
+              title: 'Official Executive Export',
+              subtitle:
+                  'Modern high-resolution PDF format with official credentials',
+            ),
+
             Padding(
-              padding: const EdgeInsets.all(20),
-              child: PrimaryButton(
-                label: 'Generate Report',
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.pageHorizontal,
+                vertical: 8,
+              ),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 20),
+                label: const Text(
+                  'Export Modern PDF Report',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size(double.infinity, 52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                ),
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Report generated')),
+                  PdfReportGenerator.exportPuyatImmunizationReport(
+                    context,
+                    stats: s,
+                    children: children,
+                    defaulters: defaulters,
+                    generatedByName: user?.fullName,
                   );
                 },
               ),

@@ -20,7 +20,6 @@ class AppNavShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark
@@ -46,14 +45,12 @@ class AppNavShell extends StatelessWidget {
         body: navigationShell,
         bottomNavigationBar: Container(
           color: theme.scaffoldBackgroundColor,
-          padding: EdgeInsets.fromLTRB(
-            16,
-            0,
-            16,
-            bottomInset > 0 ? 8 : 12,
-          ),
-          child: Container(
-            height: 66,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: Container(
+                height: 66,
             decoration: BoxDecoration(
               color: isDark
                   ? const Color(0xFF131F33).withValues(alpha: 0.95)
@@ -96,11 +93,13 @@ class AppNavShell extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 class _ModernNavBarItem extends StatelessWidget {
@@ -1084,7 +1083,7 @@ class ProgressRing extends StatelessWidget {
             height: size,
             child: CircularProgressIndicator(
               value: progress.clamp(0, 100) / 100,
-              strokeWidth: 8,
+              strokeWidth: (size * 0.1).clamp(3.0, 8.0),
               backgroundColor: scheme.outlineVariant,
               color: AppColors.primary,
               strokeCap: StrokeCap.round,
@@ -1096,12 +1095,12 @@ class ProgressRing extends StatelessWidget {
               Text(
                 '${progress.clamp(0, 100).toStringAsFixed(0)}%',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: (size * 0.28).clamp(11.0, 22.0),
                   fontWeight: FontWeight.w800,
                   color: scheme.onSurface,
                 ),
               ),
-              if (label != null)
+              if (label != null && size >= 70)
                 Text(label!, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -1357,7 +1356,7 @@ class HeroScrollPage extends StatelessWidget {
                       children: [
                         const SizedBox(height: 8),
                         ...children,
-                        SizedBox(height: 32 + bottomInset),
+                        SizedBox(height: 88 + bottomInset),
                       ],
                     ),
                   ),
