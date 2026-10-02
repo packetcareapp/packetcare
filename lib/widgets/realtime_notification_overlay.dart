@@ -218,79 +218,79 @@ class _RealtimeNotificationOverlayState
       children: [
         widget.child,
 
-        // Connectivity Status Banner / Pill at top of all views
-        if (showConnectivityHeader)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 540),
-                    child: ConnectivityBannerCard(
-                      isOnline: _isOnline,
-                      isCollapsed: _collapsedOfflinePill,
-                      onToggleCollapse: () {
-                        setState(() {
-                          _collapsedOfflinePill = !_collapsedOfflinePill;
-                        });
-                      },
-                      onDismissOnlineBanner: () {
-                        setState(() {
-                          _showOnlineRestoredBanner = false;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-        // Realtime Push Notification heads-up banner
-        if (notif != null)
-          Positioned(
-            top: (showConnectivityHeader && !_collapsedOfflinePill) ? 68 : 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: GestureDetector(
-                          onVerticalDragUpdate: (details) {
-                            if (details.primaryDelta != null &&
-                                details.primaryDelta! < -4) {
-                              _dismissBanner();
-                            }
-                          },
-                          onTap: _handleBannerTap,
-                          child: _NotificationBannerCard(
-                            notification: notif,
-                            dismissProgress: _dismissProgress,
-                            onClose: _dismissBanner,
+              // Connectivity Status Banner / Pill at top of all views
+              if (showConnectivityHeader)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 540),
+                          child: ConnectivityBannerCard(
+                            isOnline: _isOnline,
+                            isCollapsed: _collapsedOfflinePill,
+                            onToggleCollapse: () {
+                              setState(() {
+                                _collapsedOfflinePill = !_collapsedOfflinePill;
+                              });
+                            },
+                            onDismissOnlineBanner: () {
+                              setState(() {
+                                _showOnlineRestoredBanner = false;
+                              });
+                            },
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-      ],
-    );
+
+              // Realtime Push Notification heads-up banner
+              if (notif != null)
+                Positioned(
+                  top: (showConnectivityHeader && !_collapsedOfflinePill) ? 68 : 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: SlideTransition(
+                            position: _slideAnimation,
+                            child: FadeTransition(
+                              opacity: _fadeAnimation,
+                              child: GestureDetector(
+                                onVerticalDragUpdate: (details) {
+                                  if (details.primaryDelta != null &&
+                                      details.primaryDelta! < -4) {
+                                    _dismissBanner();
+                                  }
+                                },
+                                onTap: _handleBannerTap,
+                                child: _NotificationBannerCard(
+                                  notification: notif,
+                                  dismissProgress: _dismissProgress,
+                                  onClose: _dismissBanner,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
   }
 }
 
@@ -476,32 +476,43 @@ class _NotificationBannerCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   // Close button
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: Overlay(
+                      initialEntries: [
+                        OverlayEntry(
+                          builder: (context) => IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            tooltip: 'Dismiss notification',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            splashRadius: 18,
+                            color: isDark ? Colors.white54 : Colors.black45,
+                            onPressed: onClose,
+                          ),
+                        ),
+                      ],
                     ),
-                    splashRadius: 18,
-                    color: isDark ? Colors.white54 : Colors.black45,
-                    onPressed: onClose,
-                    tooltip: 'Dismiss notification',
                   ),
                 ],
               ),
             ),
             // Progress bar indicator
-            Container(
-              height: 2.5,
-              width: double.infinity,
-              color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: dismissProgress,
-                child: Container(
-                  color: accent,
-                ),
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(18),
+              ),
+              child: LinearProgressIndicator(
+                value: dismissProgress,
+                minHeight: 2.5,
+                backgroundColor: isDark
+                    ? Colors.white10
+                    : Colors.black.withValues(alpha: 0.05),
+                valueColor: AlwaysStoppedAnimation<Color>(accent),
               ),
             ),
           ],

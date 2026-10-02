@@ -82,13 +82,15 @@ class AppNavShell extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   for (int i = 0; i < items.length; i++)
-                    _ModernNavBarItem(
-                      item: items[i],
-                      isSelected: navigationShell.currentIndex == i,
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        navigationShell.goBranch(i);
-                      },
+                    Expanded(
+                      child: _ModernNavBarItem(
+                        item: items[i],
+                        isSelected: navigationShell.currentIndex == i,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          navigationShell.goBranch(i);
+                        },
+                      ),
                     ),
                 ],
               ),
@@ -123,10 +125,9 @@ class _ModernNavBarItem extends StatelessWidget {
         ? const Color(0xFF8EA0BA)
         : const Color(0xFF64748B);
 
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(22),
           splashColor: AppColors.primary.withValues(alpha: 0.12),
@@ -184,8 +185,7 @@ class _ModernNavBarItem extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -1244,15 +1244,18 @@ class ShellTabPage extends StatelessWidget {
     return ColoredBox(
       key: const Key('shell-tab-page-background'),
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header != null)
-            header!
-          else
-            const SafeArea(bottom: false, child: SizedBox.shrink()),
-          Expanded(child: body),
-        ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (header != null)
+              header!
+            else
+              const SafeArea(bottom: false, child: SizedBox.shrink()),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
@@ -1627,26 +1630,21 @@ class StepProgressHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          children: List.generate(totalSteps, (i) {
-            final active = i <= currentStep;
-            return Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: active ? activeColor : inactiveColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+          children: [
+            for (int i = 0; i < totalSteps; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: i <= currentStep ? activeColor : inactiveColor,
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  if (i < totalSteps - 1) const SizedBox(width: 6),
-                ],
+                ),
               ),
-            );
-          }),
+            ],
+          ],
         ),
         const SizedBox(height: 12),
         Text(
