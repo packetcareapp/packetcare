@@ -899,6 +899,7 @@ class _BhwTriageCard extends StatelessWidget {
                   child.contactNumber!.trim().isNotEmpty) ...[
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
@@ -919,6 +920,7 @@ class _BhwTriageCard extends StatelessWidget {
               ],
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 34),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
@@ -929,6 +931,7 @@ class _BhwTriageCard extends StatelessWidget {
               const Spacer(),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 34),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   backgroundColor: AppColors.success,
@@ -3017,6 +3020,7 @@ class _DefaulterActionCard extends StatelessWidget {
                   children: [
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 6,
@@ -3030,6 +3034,7 @@ class _DefaulterActionCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 6,
@@ -3046,6 +3051,7 @@ class _DefaulterActionCard extends StatelessWidget {
                     const Spacer(),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 6,

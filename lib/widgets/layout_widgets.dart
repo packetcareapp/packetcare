@@ -267,6 +267,7 @@ class ScreenHero extends StatelessWidget {
                   22,
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
