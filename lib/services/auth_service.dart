@@ -44,20 +44,36 @@ class AuthService {
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
   Future<bool> isOnboardingComplete() async {
-    final prefs = await _prefs;
-    return prefs.getBool(AppConstants.onboardingCompleteKey) ?? false;
+    try {
+      final prefs = await _prefs.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => SharedPreferences.getInstance(),
+      );
+      return prefs.getBool(AppConstants.onboardingCompleteKey) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> setOnboardingComplete() async {
-    final prefs = await _prefs;
-    await prefs.setBool(AppConstants.onboardingCompleteKey, true);
+    try {
+      final prefs = await _prefs;
+      await prefs.setBool(AppConstants.onboardingCompleteKey, true);
+    } catch (_) {}
   }
 
   Future<AppUser?> getCurrentUser() async {
-    final prefs = await _prefs;
-    final json = prefs.getString(AppConstants.currentUserKey);
-    if (json == null) return null;
-    return AppUser.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    try {
+      final prefs = await _prefs.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => SharedPreferences.getInstance(),
+      );
+      final json = prefs.getString(AppConstants.currentUserKey);
+      if (json == null) return null;
+      return AppUser.fromJson(jsonDecode(json) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _saveUser(AppUser user) async {

@@ -1,58 +1,81 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/app_theme.dart';
 import '../config/constants.dart';
+import '../models/models.dart';
 import '../providers/providers.dart';
 import '../screens/admin/admin_screens.dart';
 import '../screens/auth/auth_screens.dart';
 import '../screens/bhw/bhw_screens.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/parent/parent_screens.dart';
+import '../widgets/common_widgets.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+  final notifier = _RouterNotifier(ref);
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
+    refreshListenable: notifier,
     initialLocation: '/splash',
     redirect: (context, state) async {
       final location = state.matchedLocation;
-      final isAuthRoute =
-          location == '/login' ||
-          location == '/register' ||
-          location == '/forgot-password' ||
-          location == '/onboarding' ||
-          location == '/splash';
+      final authState = ref.read(authStateProvider);
 
-      if (location == '/splash') return null;
-
-      final onboardingComplete = await ref
-          .read(authServiceProvider)
-          .isOnboardingComplete();
-      if (!onboardingComplete && location != '/onboarding') {
-        return '/onboarding';
+      // 1. While auth state is initializing from storage, keep on /splash
+      if (authState.isLoading) {
+        return location == '/splash' ? null : '/splash';
       }
 
-      return authState.when(
-        loading: () => location == '/splash' ? null : '/splash',
-        error: (_, _) => isAuthRoute ? null : '/login',
-        data: (user) {
-          if (user == null) {
-            if (isAuthRoute || location == '/onboarding') return null;
-            return '/login';
-          }
-          if (isAuthRoute ||
-              location == '/onboarding' ||
-              location == '/splash') {
-            return _homeForRole(user.role);
-          }
-          return _guardRoleRoute(user.role, location);
-        },
-      );
+      // 2. Read onboarding completion status safely
+      bool onboardingComplete = false;
+      try {
+        onboardingComplete = await ref
+            .read(authServiceProvider)
+            .isOnboardingComplete()
+            .timeout(const Duration(seconds: 1), onTimeout: () => false);
+      } catch (_) {
+        onboardingComplete = false;
+      }
+
+      // 3. If first-time user hasn't finished onboarding, route to /onboarding
+      if (!onboardingComplete) {
+        return location == '/onboarding' ? null : '/onboarding';
+      }
+
+      // 4. Onboarding is complete: route based on user authentication
+      final user = authState.valueOrNull;
+
+      if (user == null) {
+        final isAuthAllowed =
+            location == '/login' ||
+            location == '/register' ||
+            location == '/forgot-password';
+
+        if (isAuthAllowed) return null;
+        return '/login';
+      }
+
+      // 5. User is authenticated: redirect entry routes to role home
+      final isEntryOrAuthRoute =
+          location == '/splash' ||
+          location == '/onboarding' ||
+          location == '/login' ||
+          location == '/register' ||
+          location == '/forgot-password';
+
+      if (isEntryOrAuthRoute) {
+        return _homeForRole(user.role);
+      }
+
+      return _guardRoleRoute(user.role, location);
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
@@ -292,6 +315,17 @@ String? _guardRoleRoute(UserRole role, String location) {
   return null;
 }
 
+class _RouterNotifier extends ChangeNotifier {
+  final Ref _ref;
+
+  _RouterNotifier(this._ref) {
+    _ref.listen<AsyncValue<AppUser?>>(
+      authStateProvider,
+      (_, _) => notifyListeners(),
+    );
+  }
+}
+
 class _SplashScreen extends ConsumerStatefulWidget {
   const _SplashScreen();
 
@@ -300,40 +334,86 @@ class _SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<_SplashScreen> {
+  Timer? _safetyTimer;
+
   @override
   void initState() {
     super.initState();
-    _resolve();
+    // Fallback timer: if router redirect hasn't navigated after 1000ms, force transition
+    _safetyTimer = Timer(const Duration(milliseconds: 1000), () {
+      if (mounted) _fallbackNavigate();
+    });
   }
 
-  Future<void> _resolve() async {
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
+  @override
+  void dispose() {
+    _safetyTimer?.cancel();
+    super.dispose();
+  }
 
-    final onboardingComplete = await ref
-        .read(authServiceProvider)
-        .isOnboardingComplete();
-    if (!mounted) return;
-    if (!onboardingComplete) {
-      context.go('/onboarding');
-      return;
-    }
+  Future<void> _fallbackNavigate() async {
+    try {
+      final onboardingComplete = await ref
+          .read(authServiceProvider)
+          .isOnboardingComplete()
+          .timeout(const Duration(seconds: 1), onTimeout: () => false);
 
-    final user = ref.read(authStateProvider).valueOrNull;
-    if (user == null) {
-      context.go('/login');
-    } else {
-      context.go(_homeForRole(user.role));
+      if (!mounted) return;
+      if (!onboardingComplete) {
+        context.go('/onboarding');
+        return;
+      }
+
+      final user = ref.read(authStateProvider).valueOrNull;
+      if (user == null) {
+        context.go('/login');
+      } else {
+        context.go(_homeForRole(user.role));
+      }
+    } catch (_) {
+      if (mounted) context.go('/onboarding');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            PacketCareLogo(
+              size: 76,
+              title: 'PACKET CARE',
+              subtitle: 'Maternal & Child Health Care',
+              variant: PacketCareLogoVariant.vertical,
+              isDarkBackground: isDark,
+            ),
+            const SizedBox(height: 36),
+            SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isDark ? AppColors.primary : AppColors.primaryDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
 Future<void> markOnboardingComplete() async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool(AppConstants.onboardingCompleteKey, true);
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(AppConstants.onboardingCompleteKey, true);
+  } catch (_) {}
 }

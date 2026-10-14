@@ -143,13 +143,16 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
   Future<void> _init() async {
     try {
-      final user = await _auth.getCurrentUser();
+      final user = await _auth.getCurrentUser().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => null,
+      );
       if (user != null) {
         NotificationService.subscribeToUser(user.id);
       }
       state = AsyncValue.data(user);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
+    } catch (_) {
+      state = const AsyncValue.data(null);
     }
   }
 

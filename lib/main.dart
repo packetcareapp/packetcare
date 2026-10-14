@@ -36,8 +36,17 @@ Future<void> main() async {
     );
   }
 
-  // Initialize push notification services safely
-  await NotificationService.initialize();
+  // Initialize push notification services safely with timeout
+  try {
+    await NotificationService.initialize().timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {
+        debugPrint('NotificationService init timed out, continuing launch.');
+      },
+    );
+  } catch (e) {
+    debugPrint('NotificationService init error: $e');
+  }
 
   // Wire global notification tap navigation
   NotificationService.onNotificationTap = (notif) {
@@ -63,9 +72,12 @@ Future<void> main() async {
     );
   } catch (_) {}
 
-  // Load offline persisted data
+  // Load offline persisted data safely with timeout
   try {
-    await DataRepository().loadPersistedData();
+    await DataRepository().loadPersistedData().timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => false,
+    );
   } catch (_) {}
 
   runApp(
