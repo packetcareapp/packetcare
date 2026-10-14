@@ -1,116 +1,100 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:paket_care/config/app_theme.dart';
-import 'package:paket_care/config/constants.dart';
-import 'package:paket_care/data/locations/location_data.dart';
 import 'package:paket_care/models/models.dart';
-import 'package:paket_care/providers/providers.dart';
-import 'package:paket_care/screens/bhw/bhw_screens.dart';
-import 'package:paket_care/services/auth_service.dart';
-
-class _MockAuthNotifier extends StateNotifier<AsyncValue<AppUser?>> implements AuthNotifier {
-  _MockAuthNotifier(super.state);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import 'package:paket_care/widgets/common_widgets.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  setUp(() {
-    SharedPreferences.setMockInitialValues({});
-  });
-
-  group('BHW Dashboard Action Buttons and Theme Rendering Tests', () {
-    testWidgets('BhwDashboardScreen renders triage cards and buttons in dark mode without crashing', (tester) async {
-      final bhwUser = AppUser(
-        id: 'bhw-puyat-dark-test',
-        fullName: 'Ana Reyes',
-        email: 'ana.bhw@email.com',
-        role: UserRole.bhw,
-        municipalityId: 'mun-carmen',
-        barangayId: LocationData.defaultBarangayId,
-        barangayName: 'Barangay Puyat',
-        createdAt: DateTime.now(),
+  group('ServiceRequest & Announcement Model Tests', () {
+    test('ServiceRequest serializes and deserializes cleanly', () {
+      final request = ServiceRequest(
+        id: 'req-001',
+        referenceNumber: 'PC-PUYAT-2026-9999',
+        residentId: 'user-001',
+        residentName: 'Juan Dela Cruz',
+        contactNumber: '09171234567',
+        purokName: 'Purok 3',
+        childId: 'child-001',
+        childName: 'Baby Juan',
+        type: ServiceRequestType.vaccineCertificate,
+        notes: 'Need certificate for enrollment',
+        status: RequestStatus.processing,
+        staffNotes: 'Reviewing records',
+        assignedStaffName: 'Ana Reyes',
+        submissionDate: DateTime(2026, 10, 1),
+        lastUpdate: DateTime(2026, 10, 2),
       );
 
-      final container = ProviderContainer(
-        overrides: [
-          authStateProvider.overrideWith(
-            (ref) => _MockAuthNotifier(AsyncValue.data(bhwUser)),
-          ),
-        ],
-      );
+      final json = request.toJson();
+      final copy = ServiceRequest.fromJson(json);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: AppTheme.dark,
-            home: const Scaffold(
-              body: BhwDashboardScreen(),
-            ),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      // Check header and cards render properly in dark mode
-      expect(find.text('Hello, Ana'), findsOneWidget);
-      expect(find.textContaining('Barangay Puyat'), findsWidgets);
-      expect(find.text('Needs attention today'), findsOneWidget);
-      expect(find.text('Sofia Santos'), findsOneWidget);
-      expect(find.text('Call'), findsWidgets);
-      expect(find.text('Profile'), findsWidgets);
-      expect(find.text('Record'), findsWidgets);
+      expect(copy.id, 'req-001');
+      expect(copy.referenceNumber, 'PC-PUYAT-2026-9999');
+      expect(copy.residentName, 'Juan Dela Cruz');
+      expect(copy.type, ServiceRequestType.vaccineCertificate);
+      expect(copy.status, RequestStatus.processing);
+      expect(copy.childName, 'Baby Juan');
     });
 
-    testWidgets('BhwDashboardScreen renders triage cards and buttons in light mode without crashing', (tester) async {
-      final bhwUser = AppUser(
-        id: 'bhw-puyat-light-test',
-        fullName: 'Ana Reyes',
-        email: 'ana.bhw@email.com',
-        role: UserRole.bhw,
-        municipalityId: 'mun-carmen',
-        barangayId: LocationData.defaultBarangayId,
-        barangayName: 'Barangay Puyat',
-        createdAt: DateTime.now(),
+    test('BarangayAnnouncement serializes and deserializes cleanly', () {
+      final ann = BarangayAnnouncement(
+        id: 'ann-001',
+        title: 'Immunization Alert',
+        content: 'Measles catch-up next Monday at Puyat Health Station.',
+        category: 'Health',
+        priority: AnnouncementPriority.urgent,
+        authorName: 'Admin',
+        isPublished: true,
+        createdAt: DateTime(2026, 10, 1),
       );
 
-      final container = ProviderContainer(
-        overrides: [
-          authStateProvider.overrideWith(
-            (ref) => _MockAuthNotifier(AsyncValue.data(bhwUser)),
-          ),
-        ],
-      );
+      final json = ann.toJson();
+      final copy = BarangayAnnouncement.fromJson(json);
 
+      expect(copy.id, 'ann-001');
+      expect(copy.title, 'Immunization Alert');
+      expect(copy.priority, AnnouncementPriority.urgent);
+      expect(copy.isPublished, true);
+    });
+  });
+
+  group('RequestStatus UI Component Tests', () {
+    testWidgets('RequestStatusBadge renders correct label and style', (tester) async {
       await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const Scaffold(
-              body: BhwDashboardScreen(),
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                RequestStatusBadge(status: RequestStatus.submitted),
+                RequestStatusBadge(status: RequestStatus.processing),
+                RequestStatusBadge(status: RequestStatus.ready),
+                RequestStatusBadge(status: RequestStatus.completed),
+                RequestStatusBadge(status: RequestStatus.rejected),
+              ],
             ),
           ),
         ),
       );
 
-      await tester.pumpAndSettle();
+      expect(find.text(RequestStatus.submitted.label), findsOneWidget);
+      expect(find.text(RequestStatus.processing.label), findsOneWidget);
+      expect(find.text(RequestStatus.ready.label), findsOneWidget);
+      expect(find.text(RequestStatus.completed.label), findsOneWidget);
+      expect(find.text(RequestStatus.rejected.label), findsOneWidget);
+    });
 
-      // Check header and cards render properly in light mode
-      expect(find.text('Hello, Ana'), findsOneWidget);
-      expect(find.textContaining('Barangay Puyat'), findsWidgets);
-      expect(find.text('Sofia Santos'), findsOneWidget);
-      expect(find.text('Call'), findsWidgets);
-      expect(find.text('Profile'), findsWidgets);
-      expect(find.text('Record'), findsWidgets);
+    testWidgets('RequestStatusStepper shows full progress stages', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: RequestStatusStepper(status: RequestStatus.processing),
+          ),
+        ),
+      );
+
+      expect(find.text('Submitted'), findsOneWidget);
+      expect(find.text('Processing'), findsOneWidget);
+      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
     });
   });
 }

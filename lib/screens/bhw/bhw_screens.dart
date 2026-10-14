@@ -121,8 +121,8 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
           },
           hero: ScreenHero(
             title: 'Hello, ${user.fullName.split(' ').first}',
-            subtitle: '$effectiveBarangayName · Community Health Post',
-            badge: 'FIELDWORK COMPANION',
+            subtitle: '$effectiveBarangayName Health Post',
+            badge: 'BHW',
             trailing: IconButton(
               icon: const Icon(Icons.sync, color: Colors.white),
               tooltip: 'Sync Hub',
@@ -134,18 +134,21 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                   value: '${filteredList.length}',
                   label: _selectedPurokId == null ? 'Residents' : 'In Purok',
                   icon: Icons.people_outline,
+                  onTap: () => context.push('/bhw/children'),
                 ),
                 StatItem(
                   value: '$dueCount',
                   label: 'Due today',
                   color: AppColors.warning,
                   icon: Icons.schedule,
+                  onTap: () => context.push('/bhw/children'),
                 ),
                 StatItem(
                   value: '$overdueCount',
                   label: 'Defaulters',
                   color: AppColors.error,
                   icon: Icons.warning_amber,
+                  onTap: () => context.push('/bhw/defaulters'),
                 ),
               ],
             ),
@@ -170,20 +173,33 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                 setState(() => _selectedPurokId = pId);
               },
             ),
-            _BhwBentoRadar(
-              overdueCount: overdueCount,
-              dueCount: dueCount,
-              ficPercentage: ficPercentage,
-              onDefaultersTap: () => context.push('/bhw/defaulters'),
-              onDueTap: () => context.push('/bhw/children'),
+            Material(
+              color: Colors.transparent,
+              child: ExpansionTile(
+                title: const Text('Coverage details'),
+                tilePadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                ),
+                children: [
+                  _BhwBentoRadar(
+                    overdueCount: overdueCount,
+                    dueCount: dueCount,
+                    ficPercentage: ficPercentage,
+                    onDefaultersTap: () => context.push('/bhw/defaulters'),
+                    onDueTap: () => context.push('/bhw/children'),
+                  ),
+                ],
+              ),
             ),
             const _BhwQuickActionsBar(),
+            _BhwCommunityRequestsTriageSection(
+              currentStaffName: user.fullName,
+            ),
             SectionHeader(
               title: _selectedPurokId == null
-                  ? 'Needs attention today'
-                  : 'Needs attention (${availablePuroks.firstWhere((p) => p.id == _selectedPurokId, orElse: () => availablePuroks.first).name})',
-              subtitle: 'Urgent follow-ups & scheduled visits',
-              actionLabel: 'View All (${needsAttention.length})',
+                  ? 'Needs attention'
+                  : 'Needs attention · ${availablePuroks.firstWhere((p) => p.id == _selectedPurokId, orElse: () => availablePuroks.first).name}',
+              actionLabel: 'View all (${needsAttention.length})',
               onAction: () => context.push('/bhw/children'),
             ),
             if (needsAttention.isEmpty)
@@ -200,9 +216,7 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          _selectedPurokId == null
-                              ? 'All residents are up to date! No pending defaulters in your jurisdiction.'
-                              : 'No pending visits or defaulters in this purok.',
+                          'All residents are up to date.',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -211,37 +225,9 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                 ),
               )
             else
-              ...needsAttention.take(4).map(
+              ...needsAttention.take(3).map(
                     (child) => _BhwTriageCard(child: child),
                   ),
-            const SectionHeader(title: 'Fieldwork tools'),
-            ActionGrid(
-              actions: [
-                ActionGridItem(
-                  icon: Icons.person_add_outlined,
-                  label: 'Register infant',
-                  onTap: () => context.push('/bhw/register-child'),
-                ),
-                ActionGridItem(
-                  icon: Icons.vaccines_outlined,
-                  label: 'Record vaccination',
-                  onTap: () => context.push('/bhw/record-vaccination'),
-                  color: AppColors.success,
-                ),
-                ActionGridItem(
-                  icon: Icons.campaign_outlined,
-                  label: 'Defaulter alert SMS',
-                  onTap: () => context.push('/bhw/defaulters'),
-                  color: AppColors.warning,
-                ),
-                ActionGridItem(
-                  icon: Icons.sync,
-                  label: 'Offline sync hub',
-                  onTap: () => context.push('/bhw/sync'),
-                  color: AppColors.info,
-                ),
-              ],
-            ),
           ],
         );
       },
@@ -1508,7 +1494,7 @@ class _RecordVaccinationScreenState
     if (_selectedScheduleIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select at least one vaccine dose to record'),
+          content: Text('Select a vaccine dose'),
         ),
       );
       return;
@@ -1578,7 +1564,7 @@ class _RecordVaccinationScreenState
     ref.invalidate(schedulesProvider(_child!.id));
     ref.invalidate(childrenProvider);
     ref.invalidate(coverageStatsProvider);
-    ref.invalidate(_bhwChildProvider(_child!.id));
+    ref.invalidate(childProvider(_child!.id));
     ref.invalidate(defaultersProvider(null));
     if (user.barangayId != null) {
       ref.invalidate(defaultersProvider(user.barangayId));
@@ -1926,7 +1912,7 @@ class _RecordVaccinationScreenState
                       label: 'Clinical Remarks / Notes',
                       controller: _remarksController,
                       maxLines: 2,
-                      hint: 'e.g. Well tolerated, right deltoid, batch #...',
+                      hint: 'Remarks or batch number',
                     ),
                     const SizedBox(height: 24),
                     PrimaryButton(
@@ -2031,7 +2017,7 @@ class UpdateRecordScreen extends ConsumerWidget {
                       Icons.edit_calendar_outlined,
                       color: AppColors.primary,
                     ),
-                    title: const Text('Edit Date Given / Remarks'),
+                    title: const Text('Edit Dose'),
                     onTap: () {
                       Navigator.pop(ctx);
                       _showEditDoseDialog(context, ref, child, s);
@@ -2045,7 +2031,7 @@ class UpdateRecordScreen extends ConsumerWidget {
                       Icons.undo_outlined,
                       color: AppColors.error,
                     ),
-                    title: const Text('Revert Dose (Mark Unadministered)'),
+                    title: const Text('Mark Dose Not Given'),
                     subtitle: const Text(
                       'Reverts dose back to pending / overdue',
                     ),
@@ -2115,7 +2101,7 @@ class UpdateRecordScreen extends ConsumerWidget {
                       Icons.vaccines_outlined,
                       color: AppColors.success,
                     ),
-                    title: const Text('Record Vaccination Now'),
+                    title: const Text('Record Dose'),
                     onTap: () {
                       Navigator.pop(ctx);
                       context.push(
@@ -2131,7 +2117,7 @@ class UpdateRecordScreen extends ConsumerWidget {
                       Icons.calendar_month_outlined,
                       color: AppColors.primary,
                     ),
-                    title: const Text('Reschedule Dose Date'),
+                    title: const Text('Reschedule Dose'),
                     onTap: () async {
                       Navigator.pop(ctx);
                       final picked = await showDatePicker(
@@ -2333,11 +2319,11 @@ class UpdateRecordScreen extends ConsumerWidget {
                 ref.invalidate(schedulesProvider(child.id));
                 ref.invalidate(childrenProvider);
                 ref.invalidate(coverageStatsProvider);
-                ref.invalidate(_bhwChildProvider(child.id));
+                ref.invalidate(childProvider(child.id));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Vaccination record reverted (${reason.isNotEmpty ? reason : "Reverted"})'),
+                      content: Text('Dose reverted (${reason.isNotEmpty ? reason : "Reverted"})'),
                     ),
                   );
                 }
@@ -2352,7 +2338,7 @@ class UpdateRecordScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final childAsync = ref.watch(_bhwChildProvider(childId));
+    final childAsync = ref.watch(childProvider(childId));
     final schedules = ref.watch(schedulesProvider(childId));
 
     return Scaffold(
@@ -2396,10 +2382,6 @@ class UpdateRecordScreen extends ConsumerWidget {
     );
   }
 }
-
-final _bhwChildProvider = FutureProvider.family<Child?, String>((ref, id) {
-  return ref.read(dataRepositoryProvider).getChild(id);
-});
 
 class DefaulterListScreen extends ConsumerStatefulWidget {
   const DefaulterListScreen({super.key});
@@ -2445,7 +2427,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
         childId: d.child.id,
         title: 'Overdue Alert: ${d.child.fullName}',
         message:
-            '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
+            '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Visit Barangay Puyat Health Center.',
         type: NotificationType.overdue,
       );
     }
@@ -2561,8 +2543,8 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           ],
         ),
         content: Text(
-          'Broadcast reminders to ${contactable.length} defaulter families with valid phone numbers?\n\n'
-          '${list.length - contactable.length} children do not have contact numbers on file and will require home visits.',
+          'Send reminders to ${contactable.length} families?\n\n'
+          '${list.length - contactable.length} children lack phone numbers; arrange home visits.',
           style: const TextStyle(fontSize: 14),
         ),
         actions: [
@@ -2572,7 +2554,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           ),
           FilledButton.icon(
             icon: const Icon(Icons.send, size: 16),
-            label: Text('Send to ${contactable.length} Families'),
+            label: Text('Remind ${contactable.length} families'),
             onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -2615,7 +2597,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Broadcast complete: $successCount reminders dispatched'
+          'Sent $successCount reminders'
           '${failedCount > 0 ? " ($failedCount failed)" : ""}',
         ),
         backgroundColor: successCount > 0 ? AppColors.success : AppColors.error,
@@ -2659,7 +2641,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
         data: (list) {
           if (list.isEmpty) {
             return const EmptyState(
-              message: 'No defaulters found! All children are on track. 🎉',
+              message: 'No defaulters. All up to date! 🎉',
             );
           }
 
@@ -2695,7 +2677,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                     child: TextField(
                       controller: _searchController,
                       decoration: InputDecoration(
-                        hintText: 'Search resident, vaccine, or purok...',
+                        hintText: 'Search residents, vaccines, puroks...',
                         prefixIcon: const Icon(Icons.search, size: 20),
                         suffixIcon: query.isNotEmpty
                             ? IconButton(
@@ -3088,7 +3070,7 @@ class BhwReportsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Barangay Puyat Reports'),
+        title: const Text('Reports'),
         actions: [
           IconButton(
             icon: const Icon(Icons.picture_as_pdf_rounded),
@@ -3173,8 +3155,8 @@ class BhwReportsScreen extends ConsumerWidget {
             ),
 
             const SectionHeader(
-              title: 'Immunization Performance Overview',
-              subtitle: 'Current cohort metrics for Barangay Puyat',
+              title: 'Immunization Summary',
+              subtitle: 'Barangay Puyat',
             ),
             StatRow(
               label: 'Total Registered Children',
@@ -3419,7 +3401,7 @@ class BhwProfileScreen extends ConsumerWidget {
                     icon: Icons.assessment_outlined,
                     color: AppColors.primary,
                     label: 'Barangay Reports',
-                    subtitle: 'Immunization coverage statistics and reports',
+                    subtitle: 'Coverage & reports',
                     onTap: () => context.push('/bhw/reports'),
                   ),
                 ],
@@ -3431,7 +3413,7 @@ class BhwProfileScreen extends ConsumerWidget {
                     icon: Icons.logout,
                     color: AppColors.error,
                     label: 'Log Out',
-                    subtitle: 'Sign out of this field worker account',
+                    subtitle: 'Sign out',
                     onTap: () async {
                       await ref.read(authStateProvider.notifier).logout();
                       if (context.mounted) context.go('/login');
@@ -3492,7 +3474,7 @@ class BhwChildDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final childAsync = ref.watch(_bhwChildProvider(childId));
+    final childAsync = ref.watch(childProvider(childId));
     return Scaffold(
       appBar: AppBar(
         title: const Text('Child Record'),
@@ -3571,6 +3553,731 @@ class BhwChildDetailsScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// BHW COMMUNITY SERVICE REQUESTS TRIAGE COMPONENTS
+// =============================================================================
+
+class _BhwCommunityRequestsTriageSection extends ConsumerWidget {
+  const _BhwCommunityRequestsTriageSection({
+    required this.currentStaffName,
+  });
+
+  final String currentStaffName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestsAsync = ref.watch(
+      serviceRequestsProvider(const ServiceRequestFilter()),
+    );
+
+    return requestsAsync.when(
+      data: (requests) {
+        final pending = requests
+            .where(
+              (r) =>
+                  r.status == RequestStatus.submitted ||
+                  r.status == RequestStatus.processing,
+            )
+            .toList();
+
+        if (pending.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeader(
+              title: 'Requests',
+              actionLabel: 'View all (${pending.length})',
+              onAction: () => _showAllRequestsTriageSheet(
+                context,
+                ref,
+                currentStaffName,
+              ),
+            ),
+            ...pending.take(2).map(
+                    (req) => _BhwRequestTriageCard(
+                      request: req,
+                      currentStaffName: currentStaffName,
+                    ),
+                  ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _BhwRequestTriageCard extends ConsumerStatefulWidget {
+  const _BhwRequestTriageCard({
+    required this.request,
+    required this.currentStaffName,
+  });
+
+  final ServiceRequest request;
+  final String currentStaffName;
+
+  @override
+  ConsumerState<_BhwRequestTriageCard> createState() =>
+      _BhwRequestTriageCardState();
+}
+
+class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
+  bool _isProcessing = false;
+
+  IconData _iconForType(ServiceRequestType type) {
+    switch (type) {
+      case ServiceRequestType.vaccineCertificate:
+        return Icons.verified_user_outlined;
+      case ServiceRequestType.clinicAppointment:
+        return Icons.medical_services_outlined;
+      case ServiceRequestType.homeVisit:
+        return Icons.home_repair_service_outlined;
+      case ServiceRequestType.supplyMedicine:
+        return Icons.medication_outlined;
+      case ServiceRequestType.recordCorrection:
+        return Icons.edit_document;
+      case ServiceRequestType.generalInquiry:
+        return Icons.help_outline;
+    }
+  }
+
+  Future<void> _quickAdvanceStatus() async {
+    final nextStatus = widget.request.status == RequestStatus.submitted
+        ? RequestStatus.processing
+        : RequestStatus.ready;
+
+    final note = nextStatus == RequestStatus.processing
+        ? 'Assigned to ${widget.currentStaffName}. Processing records.'
+        : 'Certificate / Request prepared and ready for pickup at Barangay Puyat Health Station.';
+
+    setState(() => _isProcessing = true);
+    try {
+      await ref.read(dataRepositoryProvider).updateServiceRequestStatus(
+            requestId: widget.request.id,
+            newStatus: nextStatus,
+            staffNotes: note,
+            assignedStaffName: widget.currentStaffName,
+          );
+      ref.invalidate(serviceRequestsProvider);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Request updated to ${nextStatus.label}. Resident has been notified.',
+            ),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update status: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final req = widget.request;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.pageHorizontal,
+        vertical: 6,
+      ),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF132238) : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: req.status == RequestStatus.submitted
+              ? AppColors.info.withValues(alpha: 0.5)
+              : (isDark
+                  ? const Color(0xFF263C5D)
+                  : AppColors.primaryMuted.withValues(alpha: 0.8)),
+          width: req.status == RequestStatus.submitted ? 1.5 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  _iconForType(req.type),
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      req.type.label,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Ref: ${req.referenceNumber} · ${DateFormat('MMM d, h:mm a').format(req.submissionDate)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              RequestStatusBadge(status: req.status),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.person, size: 14, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Text(
+                '${req.residentName} (${req.purokName ?? "Purok"})',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              if (req.contactNumber != null && req.contactNumber!.isNotEmpty) ...[
+                InkWell(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: req.contactNumber!));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Contact copied: ${req.contactNumber}'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.phone,
+                          size: 11,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          req.contactNumber!,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (req.childName != null && req.childName!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.child_care,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Child: ${req.childName}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF162840)
+                  : theme.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              req.notes,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (req.status == RequestStatus.submitted) ...[
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'Start Processing',
+                    isLoading: _isProcessing,
+                    onPressed: _quickAdvanceStatus,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ] else if (req.status == RequestStatus.processing) ...[
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'Mark Ready',
+                    isLoading: _isProcessing,
+                    onPressed: _quickAdvanceStatus,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: SecondaryButton(
+                  label: 'Triage / Update',
+                  onPressed: () => _showUpdateRequestSheet(
+                    context,
+                    ref,
+                    req,
+                    widget.currentStaffName,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showUpdateRequestSheet(
+  BuildContext context,
+  WidgetRef ref,
+  ServiceRequest req,
+  String currentStaffName,
+) {
+  showModalBottomSheet(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _BhwUpdateRequestSheet(
+      request: req,
+      currentStaffName: currentStaffName,
+    ),
+  );
+}
+
+class _BhwUpdateRequestSheet extends ConsumerStatefulWidget {
+  const _BhwUpdateRequestSheet({
+    required this.request,
+    required this.currentStaffName,
+  });
+
+  final ServiceRequest request;
+  final String currentStaffName;
+
+  @override
+  ConsumerState<_BhwUpdateRequestSheet> createState() =>
+      _BhwUpdateRequestSheetState();
+}
+
+class _BhwUpdateRequestSheetState
+    extends ConsumerState<_BhwUpdateRequestSheet> {
+  late RequestStatus _status;
+  late final TextEditingController _staffNotesController;
+  late final TextEditingController _rejectionReasonController;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.request.status;
+    _staffNotesController =
+        TextEditingController(text: widget.request.staffNotes ?? '');
+    _rejectionReasonController =
+        TextEditingController(text: widget.request.rejectionReason ?? '');
+  }
+
+  @override
+  void dispose() {
+    _staffNotesController.dispose();
+    _rejectionReasonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(dataRepositoryProvider).updateServiceRequestStatus(
+            requestId: widget.request.id,
+            newStatus: _status,
+            staffNotes: _staffNotesController.text.trim(),
+            rejectionReason: _status == RequestStatus.rejected
+                ? _rejectionReasonController.text.trim()
+                : null,
+            assignedStaffName: widget.currentStaffName,
+          );
+      ref.invalidate(serviceRequestsProvider);
+
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Request updated to ${_status.label} and resident notified.',
+            ),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
+      ),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Triage Service Request',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Ref: ${widget.request.referenceNumber}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'UPDATE STATUS',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: RequestStatus.values.map((s) {
+                  final selected = _status == s;
+                  return ChoiceChip(
+                    label: Text(s.label),
+                    selected: selected,
+                    selectedColor: isDark
+                        ? AppColors.primary.withValues(alpha: 0.35)
+                        : AppColors.primaryLight,
+                    onSelected: (_) => setState(() => _status = s),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'STAFF NOTES / INSTRUCTIONS FOR RESIDENT',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _staffNotesController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText:
+                      'e.g. Stamped immunization record ready. Please present baby booklet upon pickup.',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  contentPadding: const EdgeInsets.all(12),
+                ),
+              ),
+              if (_status == RequestStatus.rejected) ...[
+                const SizedBox(height: 16),
+                const Text(
+                  'REASON FOR REJECTION / ATTENTION',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _rejectionReasonController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    hintText:
+                        'e.g. Incomplete records, please bring child to Health Station.',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    contentPadding: const EdgeInsets.all(12),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Save & Notify Resident',
+                isLoading: _isSaving,
+                onPressed: _save,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _showAllRequestsTriageSheet(
+  BuildContext context,
+  WidgetRef ref,
+  String currentStaffName,
+) {
+  showModalBottomSheet(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _AllRequestsTriageSheetContent(
+      currentStaffName: currentStaffName,
+    ),
+  );
+}
+
+class _AllRequestsTriageSheetContent extends ConsumerStatefulWidget {
+  const _AllRequestsTriageSheetContent({
+    required this.currentStaffName,
+  });
+
+  final String currentStaffName;
+
+  @override
+  ConsumerState<_AllRequestsTriageSheetContent> createState() =>
+      _AllRequestsTriageSheetContentState();
+}
+
+class _AllRequestsTriageSheetContentState
+    extends ConsumerState<_AllRequestsTriageSheetContent> {
+  RequestStatus? _statusFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final requestsAsync = ref.watch(
+      serviceRequestsProvider(const ServiceRequestFilter()),
+    );
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Community Service Requests',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('All'),
+                          selected: _statusFilter == null,
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = null),
+                        ),
+                        const SizedBox(width: 6),
+                        ...RequestStatus.values.map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: FilterChip(
+                              label: Text(s.label),
+                              selected: _statusFilter == s,
+                              onSelected: (_) => setState(
+                                () => _statusFilter =
+                                    _statusFilter == s ? null : s,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: requestsAsync.when(
+                loading: () => const LoadingView(),
+                error: (e, _) => ErrorView(message: e.toString()),
+                data: (list) {
+                  final filtered = _statusFilter == null
+                      ? list
+                      : list.where((r) => r.status == _statusFilter).toList();
+
+                  if (filtered.isEmpty) {
+                    return const Center(
+                      child: Text('No requests match the selected filter.'),
+                    );
+                  }
+
+                  return ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (ctx, i) => _BhwRequestTriageCard(
+                      request: filtered[i],
+                      currentStaffName: widget.currentStaffName,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

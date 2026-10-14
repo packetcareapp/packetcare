@@ -476,26 +476,24 @@ class _NotificationBannerCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   // Close button
-                  SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: Overlay(
-                      initialEntries: [
-                        OverlayEntry(
-                          builder: (context) => IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            tooltip: 'Dismiss notification',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
-                            ),
-                            splashRadius: 18,
-                            color: isDark ? Colors.white54 : Colors.black45,
-                            onPressed: onClose,
+                  Tooltip(
+                    message: 'Dismiss notification',
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: onClose,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.close,
+                            size: 18,
+                            color: isDark ? Colors.white60 : Colors.black45,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -604,13 +602,22 @@ class ConnectivityBannerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 16),
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints(minWidth: 24, minHeight: 24),
-                color: isDark ? Colors.white70 : AppColors.success,
-                onPressed: onDismissOnlineBanner,
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: onDismissOnlineBanner,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.close,
+                      size: 16,
+                      color: isDark ? Colors.white70 : AppColors.success,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

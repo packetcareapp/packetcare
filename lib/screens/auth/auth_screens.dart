@@ -124,8 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     return AuthLayout(
       title: 'Welcome Back',
-      subtitle:
-          'Sign in to access maternal and infant immunization records, catchment surveillance, and clinical schedules.',
+      subtitle: 'Sign in to manage vaccine records.',
       child: Form(
         key: _formKey,
         child: Column(
@@ -155,7 +154,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '1-Tap Demo Role Switcher',
+                  'Try a demo account',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -164,7 +163,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Select any role to test clinical features and role permissions:',
+              'Choose a role to fill demo details.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -231,7 +230,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Auto-filled: $_selectedDemoRole Credentials (password123)',
+                      'Demo credentials ready (password123)',
                       style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -251,17 +250,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             AppTextField(
               label: 'Email or Username',
               controller: _emailController,
-              hint: 'Enter your registered email or username',
+              hint: 'Email or username',
               prefixIcon: Icons.alternate_email_rounded,
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
-                  return 'Please enter your email or username';
+                  return 'Enter your email or username';
                 }
                 final text = v.trim();
                 if (text.contains('@') &&
                     !AdvanceEmailField.realEmailRegex.hasMatch(text)) {
-                  return 'Please enter a valid real email address (e.g. maria@email.com)';
+                  return 'Enter a valid email address';
                 }
                 return null;
               },
@@ -272,7 +271,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             AppTextField(
               label: 'Password',
               controller: _passwordController,
-              hint: 'Enter your account password',
+              hint: 'Password',
               obscureText: _obscurePassword,
               prefixIcon: Icons.lock_outline_rounded,
               suffix: IconButton(
@@ -286,7 +285,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
               validator: (v) => v == null || v.isEmpty
-                  ? 'Please enter your password'
+                  ? 'Enter your password'
                   : null,
             ),
             const SizedBox(height: 12),
@@ -572,7 +571,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Please enter a valid 11-digit Philippine mobile number (e.g. 09171234567)',
+                'Enter a valid 11-digit mobile number',
               ),
             ),
           );
@@ -600,7 +599,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (_passwordController.text.length < 8) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Password must be at least 8 characters long'),
+              content: Text('Password must be at least 8 characters'),
             ),
           );
           return false;
@@ -616,7 +615,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (_purokId == null || _purokId!.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Please select your Purok in Barangay Puyat'),
+              content: Text('Select your Purok'),
             ),
           );
           return false;
@@ -802,7 +801,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     Expanded(
                       flex: 2,
                       child: PrimaryButton(
-                        label: _step == 3 ? 'Complete Registration' : 'Continue',
+                        label: _step == 3 ? 'Create Account' : 'Continue',
                         onPressed: _isLoading ? null : _next,
                         isLoading: _isLoading && _step == 3,
                       ),
@@ -1013,7 +1012,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'This application is exclusively designated for Barangay Puyat, Municipality of Carmen, Cebu. Please select your official Purok.',
+            'This application is exclusively designated for Barangay Puyat, Municipality of Carmen, Surigao del Sur. Please select your official Purok.',
             style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -1088,7 +1087,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Municipality of Carmen · Province of Cebu',
+                        'Municipality of Carmen · Province of Surigao del Sur',
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,

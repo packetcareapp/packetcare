@@ -94,8 +94,14 @@ class PaketCareApp extends ConsumerWidget {
       themeMode: ref.watch(themeModeProvider),
       routerConfig: router,
       builder: (context, child) {
-        return RealtimeNotificationOverlay(
-          child: child ?? const SizedBox.shrink(),
+        return Overlay(
+          initialEntries: [
+            OverlayEntry(
+              builder: (context) => RealtimeNotificationOverlay(
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ],
         );
       },
       scrollBehavior: const ScrollBehavior().copyWith(

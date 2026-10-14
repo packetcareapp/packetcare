@@ -762,3 +762,255 @@ class CoverageStats {
     required this.coveragePercent,
   });
 }
+
+enum ServiceRequestType {
+  vaccineCertificate('Immunization Certificate'),
+  clinicAppointment('Clinic Visit Appointment'),
+  homeVisit('BHW Home Visit Request'),
+  recordCorrection('Record Correction / Update'),
+  generalInquiry('Health Consultation'),
+  supplyMedicine('Medicine & Vitamin Supply');
+
+  final String label;
+  const ServiceRequestType(this.label);
+
+  static ServiceRequestType fromString(String? val) {
+    return ServiceRequestType.values.firstWhere(
+      (e) =>
+          e.name.toLowerCase() == (val ?? '').toLowerCase() ||
+          e.label.toLowerCase() == (val ?? '').toLowerCase(),
+      orElse: () => ServiceRequestType.clinicAppointment,
+    );
+  }
+}
+
+enum RequestStatus {
+  submitted('Submitted'),
+  processing('Processing'),
+  ready('Ready for Pickup'),
+  completed('Completed'),
+  rejected('Rejected');
+
+  final String label;
+  const RequestStatus(this.label);
+
+  static RequestStatus fromString(String? val) {
+    return RequestStatus.values.firstWhere(
+      (e) =>
+          e.name.toLowerCase() == (val ?? '').toLowerCase() ||
+          e.label.toLowerCase() == (val ?? '').toLowerCase(),
+      orElse: () => RequestStatus.submitted,
+    );
+  }
+}
+
+class ServiceRequest {
+  final String id;
+  final String referenceNumber;
+  final String residentId;
+  final String residentName;
+  final String? contactNumber;
+  final String? purokName;
+  final String? childId;
+  final String? childName;
+  final ServiceRequestType type;
+  final String notes;
+  final RequestStatus status;
+  final String? staffNotes;
+  final String? rejectionReason;
+  final String? assignedStaffName;
+  final DateTime submissionDate;
+  final DateTime lastUpdate;
+
+  const ServiceRequest({
+    required this.id,
+    required this.referenceNumber,
+    required this.residentId,
+    required this.residentName,
+    this.contactNumber,
+    this.purokName,
+    this.childId,
+    this.childName,
+    required this.type,
+    required this.notes,
+    this.status = RequestStatus.submitted,
+    this.staffNotes,
+    this.rejectionReason,
+    this.assignedStaffName,
+    required this.submissionDate,
+    required this.lastUpdate,
+  });
+
+  factory ServiceRequest.fromJson(Map<String, dynamic> json) => ServiceRequest(
+        id: json['id'] as String,
+        referenceNumber: json['reference_number'] as String? ??
+            json['referenceNumber'] as String? ??
+            'PC-${json['id']}',
+        residentId:
+            json['resident_id'] as String? ?? json['residentId'] as String,
+        residentName:
+            json['resident_name'] as String? ?? json['residentName'] as String,
+        contactNumber: json['contact_number'] as String? ??
+            json['contactNumber'] as String?,
+        purokName:
+            json['purok_name'] as String? ?? json['purokName'] as String?,
+        childId: json['child_id'] as String? ?? json['childId'] as String?,
+        childName: json['child_name'] as String? ?? json['childName'] as String?,
+        type: ServiceRequestType.fromString(json['type'] as String?),
+        notes: json['notes'] as String? ?? '',
+        status: RequestStatus.fromString(json['status'] as String?),
+        staffNotes:
+            json['staff_notes'] as String? ?? json['staffNotes'] as String?,
+        rejectionReason: json['rejection_reason'] as String? ??
+            json['rejectionReason'] as String?,
+        assignedStaffName: json['assigned_staff_name'] as String? ??
+            json['assignedStaffName'] as String?,
+        submissionDate: DateTime.tryParse(
+                json['submission_date']?.toString() ?? '') ??
+            DateTime.now(),
+        lastUpdate:
+            DateTime.tryParse(json['last_update']?.toString() ?? '') ??
+                DateTime.now(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'reference_number': referenceNumber,
+        'resident_id': residentId,
+        'resident_name': residentName,
+        'contact_number': contactNumber,
+        'purok_name': purokName,
+        'child_id': childId,
+        'child_name': childName,
+        'type': type.name,
+        'notes': notes,
+        'status': status.name,
+        'staff_notes': staffNotes,
+        'rejection_reason': rejectionReason,
+        'assigned_staff_name': assignedStaffName,
+        'submission_date': submissionDate.toIso8601String(),
+        'last_update': lastUpdate.toIso8601String(),
+      };
+
+  ServiceRequest copyWith({
+    String? id,
+    String? referenceNumber,
+    String? residentId,
+    String? residentName,
+    String? contactNumber,
+    String? purokName,
+    String? childId,
+    String? childName,
+    ServiceRequestType? type,
+    String? notes,
+    RequestStatus? status,
+    String? staffNotes,
+    String? rejectionReason,
+    String? assignedStaffName,
+    DateTime? submissionDate,
+    DateTime? lastUpdate,
+  }) =>
+      ServiceRequest(
+        id: id ?? this.id,
+        referenceNumber: referenceNumber ?? this.referenceNumber,
+        residentId: residentId ?? this.residentId,
+        residentName: residentName ?? this.residentName,
+        contactNumber: contactNumber ?? this.contactNumber,
+        purokName: purokName ?? this.purokName,
+        childId: childId ?? this.childId,
+        childName: childName ?? this.childName,
+        type: type ?? this.type,
+        notes: notes ?? this.notes,
+        status: status ?? this.status,
+        staffNotes: staffNotes ?? this.staffNotes,
+        rejectionReason: rejectionReason ?? this.rejectionReason,
+        assignedStaffName: assignedStaffName ?? this.assignedStaffName,
+        submissionDate: submissionDate ?? this.submissionDate,
+        lastUpdate: lastUpdate ?? this.lastUpdate,
+      );
+}
+
+enum AnnouncementPriority { normal, urgent, emergency }
+
+class BarangayAnnouncement {
+  final String id;
+  final String title;
+  final String content;
+  final String category;
+  final AnnouncementPriority priority;
+  final String authorName;
+  final bool isPublished;
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  const BarangayAnnouncement({
+    required this.id,
+    required this.title,
+    required this.content,
+    required this.category,
+    this.priority = AnnouncementPriority.normal,
+    required this.authorName,
+    this.isPublished = true,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  factory BarangayAnnouncement.fromJson(Map<String, dynamic> json) =>
+      BarangayAnnouncement(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        content: json['content'] as String,
+        category: json['category'] as String? ?? 'General Notice',
+        priority: AnnouncementPriority.values.firstWhere(
+          (p) => p.name == json['priority'],
+          orElse: () => AnnouncementPriority.normal,
+        ),
+        authorName: json['author_name'] as String? ??
+            json['authorName'] as String? ??
+            'Barangay Puyat Council',
+        isPublished:
+            json['is_published'] as bool? ?? json['isPublished'] as bool? ?? true,
+        createdAt:
+            DateTime.tryParse(json['created_at']?.toString() ?? '') ??
+                DateTime.now(),
+        updatedAt: json['updated_at'] != null
+            ? DateTime.tryParse(json['updated_at'].toString())
+            : null,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'content': content,
+        'category': category,
+        'priority': priority.name,
+        'author_name': authorName,
+        'is_published': isPublished,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt?.toIso8601String(),
+      };
+
+  BarangayAnnouncement copyWith({
+    String? id,
+    String? title,
+    String? content,
+    String? category,
+    AnnouncementPriority? priority,
+    String? authorName,
+    bool? isPublished,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) =>
+      BarangayAnnouncement(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        content: content ?? this.content,
+        category: category ?? this.category,
+        priority: priority ?? this.priority,
+        authorName: authorName ?? this.authorName,
+        isPublished: isPublished ?? this.isPublished,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+

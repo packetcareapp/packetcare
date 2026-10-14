@@ -21,6 +21,8 @@ enum DataChangeType {
   notification,
   purok,
   user,
+  request,
+  announcement,
   all,
 }
 
@@ -32,7 +34,8 @@ class DataChangeEvent {
   DataChangeEvent(this.type, [this.id]) : timestamp = DateTime.now();
 
   @override
-  String toString() => 'DataChangeEvent(type: $type, id: $id, timestamp: $timestamp)';
+  String toString() =>
+      'DataChangeEvent(type: $type, id: $id, timestamp: $timestamp)';
 }
 
 class AuthService {
@@ -85,9 +88,12 @@ class AuthService {
           (u) =>
               (u.email?.toLowerCase() == q) ||
               (u.username?.toLowerCase() == q) ||
-              (u.role == UserRole.admin && (q == 'admin' || q.contains('admin'))) ||
-              (u.role == UserRole.bhw && (q == 'bhw' || q == 'ana' || q.contains('bhw'))) ||
-              (u.role == UserRole.parent && (q == 'parent' || q == 'maria' || q.contains('parent'))),
+              (u.role == UserRole.admin &&
+                  (q == 'admin' || q.contains('admin'))) ||
+              (u.role == UserRole.bhw &&
+                  (q == 'bhw' || q == 'ana' || q.contains('bhw'))) ||
+              (u.role == UserRole.parent &&
+                  (q == 'parent' || q == 'maria' || q.contains('parent'))),
         );
         if (password != MockData.demoPassword) {
           throw Exception('Invalid email/username or password');
@@ -253,10 +259,15 @@ class DataRepository {
 
   // Storage keys for persistent local storage
   static const String _persistedChildrenKey = 'paketcare_persisted_children_v1';
-  static const String _persistedSchedulesKey = 'paketcare_persisted_schedules_v1';
+  static const String _persistedSchedulesKey =
+      'paketcare_persisted_schedules_v1';
   static const String _persistedRecordsKey = 'paketcare_persisted_records_v1';
-  static const String _persistedNotificationsKey = 'paketcare_persisted_notifications_v1';
-  static const String _persistedCustomPuroksKey = 'paketcare_persisted_puroks_v1';
+  static const String _persistedNotificationsKey =
+      'paketcare_persisted_notifications_v1';
+
+  static const String _persistedRequestsKey = 'paketcare_persisted_requests_v1';
+  static const String _persistedAnnouncementsKey =
+      'paketcare_persisted_announcements_v1';
 
   static bool _hasLoadedPersistedData = false;
   static RealtimeChannel? _supabaseRealtimeChannel;
@@ -301,9 +312,7 @@ class DataRepository {
         MockData.records.clear();
         for (final item in decoded) {
           MockData.records.add(
-            ImmunizationRecord.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
+            ImmunizationRecord.fromJson(Map<String, dynamic>.from(item as Map)),
           );
         }
       }
@@ -315,22 +324,35 @@ class DataRepository {
         MockData.notifications.clear();
         for (final item in decoded) {
           MockData.notifications.add(
-            AppNotification.fromJson(
-              Map<String, dynamic>.from(item as Map),
-            ),
+            AppNotification.fromJson(Map<String, dynamic>.from(item as Map)),
           );
         }
       }
 
-      // 5. Custom Puroks
-      final rawPuroks = prefs.getString(_persistedCustomPuroksKey);
-      if (rawPuroks != null && rawPuroks.isNotEmpty) {
-        final decoded = jsonDecode(rawPuroks) as List<dynamic>;
+      // 5. Custom Puroks — puroks are fixed to 7 for Barangay Puyat; skip restore.
+
+      // 6. Service Requests
+      final rawRequests = prefs.getString(_persistedRequestsKey);
+      if (rawRequests != null && rawRequests.isNotEmpty) {
+        final decoded = jsonDecode(rawRequests) as List<dynamic>;
+        MockData.serviceRequests.clear();
         for (final item in decoded) {
-          final p = Purok.fromJson(Map<String, dynamic>.from(item as Map));
-          LocationData.addCustomPurok(
-            barangayId: p.barangayId,
-            name: p.name,
+          MockData.serviceRequests.add(
+            ServiceRequest.fromJson(Map<String, dynamic>.from(item as Map)),
+          );
+        }
+      }
+
+      // 7. Announcements
+      final rawAnnouncements = prefs.getString(_persistedAnnouncementsKey);
+      if (rawAnnouncements != null && rawAnnouncements.isNotEmpty) {
+        final decoded = jsonDecode(rawAnnouncements) as List<dynamic>;
+        MockData.announcements.clear();
+        for (final item in decoded) {
+          MockData.announcements.add(
+            BarangayAnnouncement.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
           );
         }
       }
@@ -368,9 +390,7 @@ class DataRepository {
   Future<void> _persistRecordsLocally() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final data = jsonEncode(
-        MockData.records.map((r) => r.toJson()).toList(),
-      );
+      final data = jsonEncode(MockData.records.map((r) => r.toJson()).toList());
       await prefs.setString(_persistedRecordsKey, data);
     } catch (_) {}
   }
@@ -385,13 +405,23 @@ class DataRepository {
     } catch (_) {}
   }
 
-  Future<void> _persistPuroksLocally() async {
+  Future<void> _persistRequestsLocally() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final data = jsonEncode(
-        LocationData.puroks.map((p) => p.toJson()).toList(),
+        MockData.serviceRequests.map((r) => r.toJson()).toList(),
       );
-      await prefs.setString(_persistedCustomPuroksKey, data);
+      await prefs.setString(_persistedRequestsKey, data);
+    } catch (_) {}
+  }
+
+  Future<void> _persistAnnouncementsLocally() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = jsonEncode(
+        MockData.announcements.map((a) => a.toJson()).toList(),
+      );
+      await prefs.setString(_persistedAnnouncementsKey, data);
     } catch (_) {}
   }
 
@@ -475,34 +505,18 @@ class DataRepository {
     required String barangayId,
     required String name,
   }) async {
-    final p = LocationData.addCustomPurok(
-      barangayId: barangayId,
-      name: name,
-    );
-    if (!AppConfig.useMockData && AppConfig.isSupabaseConfigured) {
-      try {
-        await Supabase.instance.client.from('puroks').insert({
-          'id': p.id,
-          'barangay_id': p.barangayId,
-          'name': p.name,
-        });
-      } catch (_) {}
-    }
-    await _persistPuroksLocally();
-    notifyDataChanged(DataChangeType.purok, p.id);
-    return p;
+    // Puroks are fixed to 7 for Barangay Puyat. Return existing if matched.
+    final existing = LocationData.puroksForBarangay(barangayId)
+        .where((p) => p.name.toLowerCase() == name.trim().toLowerCase())
+        .firstOrNull;
+    if (existing != null) return existing;
+    // Fallback: return first purok of the barangay.
+    return LocationData.puroksForBarangay(barangayId).first;
   }
 
   Future<bool> deductPurok(String purokId) async {
-    final ok = LocationData.deductPurok(purokId);
-    if (!AppConfig.useMockData && AppConfig.isSupabaseConfigured) {
-      try {
-        await Supabase.instance.client.from('puroks').delete().eq('id', purokId);
-      } catch (_) {}
-    }
-    await _persistPuroksLocally();
-    notifyDataChanged(DataChangeType.purok, purokId);
-    return ok;
+    // Puroks are fixed — deduction is not allowed.
+    return false;
   }
 
   Future<List<Vaccine>> getVaccines() async {
@@ -646,7 +660,9 @@ class DataRepository {
     if (AppConfig.useMockData) {
       if (!_hasLoadedPersistedData) await loadPersistedData();
       final list = MockData.schedulesForChild(childId);
-      return ImmunizationScheduleService.recalculateSchedulesWithIntervals(list);
+      return ImmunizationScheduleService.recalculateSchedulesWithIntervals(
+        list,
+      );
     }
     final data = await Supabase.instance.client
         .from('immunization_schedules')
@@ -954,18 +970,26 @@ class DataRepository {
   Future<List<MunicipalCoverage>> getMunicipalCoverage() async {
     if (AppConfig.useMockData) return LocationData.municipalCoverageList;
     final municipalities = await getMunicipalities();
-    return municipalities.map((m) {
-      final brgys = LocationData.barangaysForMunicipality(m.id);
-      return MunicipalCoverage(
-        municipality: m,
+    final municipality =
+        municipalities
+            .where((m) => m.id == LocationData.defaultMunicipalityId)
+            .firstOrNull ??
+        LocationData.defaultMunicipality;
+    final brgys = LocationData.barangaysForMunicipality(
+      LocationData.defaultMunicipalityId,
+    );
+
+    return [
+      MunicipalCoverage(
+        municipality: municipality,
         totalChildren: brgys.fold(0, (s, b) => s + (b.childCount ?? 0)),
         totalBarangays: brgys.length,
-        coveragePercent: m.currentCoverage,
+        coveragePercent: municipality.currentCoverage,
         due: 0,
         overdue: 0,
         barangays: brgys,
-      );
-    }).toList();
+      ),
+    ];
   }
 
   Future<List<RoadmapMilestone>> getMunicipalRoadmap(
@@ -975,6 +999,212 @@ class DataRepository {
       return LocationData.roadmapForMunicipality(municipalityId);
     }
     return [];
+  }
+
+  // ===========================================================================
+  // SERVICE REQUESTS OPERATIONS
+  // ===========================================================================
+
+  Future<List<ServiceRequest>> getServiceRequests({
+    String? residentId,
+    RequestStatus? status,
+  }) async {
+    if (AppConfig.useMockData) {
+      if (!_hasLoadedPersistedData) await loadPersistedData();
+      var list = MockData.serviceRequests.toList();
+      if (residentId != null) {
+        list = list.where((r) => r.residentId == residentId).toList();
+      }
+      if (status != null) {
+        list = list.where((r) => r.status == status).toList();
+      }
+      list.sort((a, b) => b.submissionDate.compareTo(a.submissionDate));
+      return list;
+    }
+    return [];
+  }
+
+  Future<ServiceRequest> createServiceRequest({
+    required String residentId,
+    required String residentName,
+    String? contactNumber,
+    String? purokName,
+    String? childId,
+    String? childName,
+    required ServiceRequestType type,
+    required String notes,
+  }) async {
+    final now = DateTime.now();
+    final count = MockData.serviceRequests.length + 1;
+    final referenceNumber =
+        'PC-PUYAT-${now.year}-${count.toString().padLeft(4, '0')}';
+
+    final request = ServiceRequest(
+      id: generateId(),
+      referenceNumber: referenceNumber,
+      residentId: residentId,
+      residentName: residentName,
+      contactNumber: contactNumber,
+      purokName: purokName,
+      childId: childId,
+      childName: childName,
+      type: type,
+      notes: notes,
+      status: RequestStatus.submitted,
+      submissionDate: now,
+      lastUpdate: now,
+    );
+
+    MockData.serviceRequests.insert(0, request);
+    await _persistRequestsLocally();
+
+    // Notify resident of successful submission
+    await createNotification(
+      userId: residentId,
+      title: 'Service Request Submitted ($referenceNumber)',
+      message:
+          'Your ${type.label} request has been submitted to Barangay Puyat Health Station. Tracking status is now Active.',
+      type: NotificationType.system,
+      childId: childId,
+    );
+
+    notifyDataChanged(DataChangeType.request, request.id);
+    return request;
+  }
+
+  Future<ServiceRequest> updateServiceRequestStatus({
+    required String requestId,
+    required RequestStatus newStatus,
+    String? staffNotes,
+    String? rejectionReason,
+    String? assignedStaffName,
+  }) async {
+    final index = MockData.serviceRequests.indexWhere((r) => r.id == requestId);
+    if (index == -1) throw Exception('Request not found');
+
+    final old = MockData.serviceRequests[index];
+    final updated = old.copyWith(
+      status: newStatus,
+      staffNotes: staffNotes ?? old.staffNotes,
+      rejectionReason: rejectionReason ?? old.rejectionReason,
+      assignedStaffName: assignedStaffName ?? old.assignedStaffName,
+      lastUpdate: DateTime.now(),
+    );
+
+    MockData.serviceRequests[index] = updated;
+    await _persistRequestsLocally();
+
+    // Trigger instant notification to resident
+    final notifTitle = newStatus == RequestStatus.ready
+        ? 'Request Ready for Pickup / Visit!'
+        : (newStatus == RequestStatus.completed
+              ? 'Request Completed'
+              : (newStatus == RequestStatus.rejected
+                    ? 'Request Update: Attention Needed'
+                    : 'Request Status Updated'));
+
+    final notifMessage = newStatus == RequestStatus.ready
+        ? 'Your request ${old.referenceNumber} (${old.type.label}) is now READY. Please visit the Barangay Puyat Health Station.'
+        : (newStatus == RequestStatus.rejected
+              ? 'Your request ${old.referenceNumber} requires attention: ${rejectionReason ?? "Please contact your Purok BHW."}'
+              : 'Your request ${old.referenceNumber} is now ${newStatus.label}.');
+
+    await createNotification(
+      userId: old.residentId,
+      title: notifTitle,
+      message: notifMessage,
+      type: newStatus == RequestStatus.rejected
+          ? NotificationType.overdue
+          : NotificationType.update,
+      childId: old.childId,
+    );
+
+    notifyDataChanged(DataChangeType.request, updated.id);
+    return updated;
+  }
+
+  // ===========================================================================
+  // BARANGAY ANNOUNCEMENTS OPERATIONS
+  // ===========================================================================
+
+  Future<List<BarangayAnnouncement>> getAnnouncements({
+    bool publishedOnly = true,
+  }) async {
+    if (AppConfig.useMockData) {
+      if (!_hasLoadedPersistedData) await loadPersistedData();
+      var list = MockData.announcements.toList();
+      if (publishedOnly) {
+        list = list.where((a) => a.isPublished).toList();
+      }
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    }
+    return [];
+  }
+
+  Future<BarangayAnnouncement> createAnnouncement({
+    required String title,
+    required String content,
+    required String category,
+    AnnouncementPriority priority = AnnouncementPriority.normal,
+    required String authorName,
+    bool isPublished = true,
+  }) async {
+    final announcement = BarangayAnnouncement(
+      id: generateId(),
+      title: title,
+      content: content,
+      category: category,
+      priority: priority,
+      authorName: authorName,
+      isPublished: isPublished,
+      createdAt: DateTime.now(),
+    );
+
+    MockData.announcements.insert(0, announcement);
+    await _persistAnnouncementsLocally();
+
+    // If published, trigger real-time push notification alert
+    if (isPublished) {
+      final notif = AppNotification(
+        id: generateId(),
+        userId: 'all',
+        title: priority == AnnouncementPriority.urgent
+            ? '🚨 URGENT: $title'
+            : '📢 Barangay Puyat Announcement',
+        message: content,
+        type: priority == AnnouncementPriority.urgent
+            ? NotificationType.due
+            : NotificationType.reminder,
+        createdAt: DateTime.now(),
+      );
+      NotificationService.dispatchPushNotification(notif);
+    }
+
+    notifyDataChanged(DataChangeType.announcement, announcement.id);
+    return announcement;
+  }
+
+  Future<BarangayAnnouncement> updateAnnouncement(
+    BarangayAnnouncement announcement,
+  ) async {
+    final index = MockData.announcements.indexWhere(
+      (a) => a.id == announcement.id,
+    );
+    if (index != -1) {
+      final updated = announcement.copyWith(updatedAt: DateTime.now());
+      MockData.announcements[index] = updated;
+      await _persistAnnouncementsLocally();
+      notifyDataChanged(DataChangeType.announcement, updated.id);
+      return updated;
+    }
+    return announcement;
+  }
+
+  Future<void> deleteAnnouncement(String id) async {
+    MockData.announcements.removeWhere((a) => a.id == id);
+    await _persistAnnouncementsLocally();
+    notifyDataChanged(DataChangeType.announcement, id);
   }
 
   String generateId() => _uuid.v4();

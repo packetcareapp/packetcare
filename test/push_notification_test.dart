@@ -7,6 +7,7 @@ import 'package:paket_care/config/constants.dart';
 import 'package:paket_care/models/models.dart';
 import 'package:paket_care/services/auth_service.dart';
 import 'package:paket_care/services/notification_service.dart';
+import 'package:paket_care/widgets/common_widgets.dart';
 import 'package:paket_care/widgets/realtime_notification_overlay.dart';
 
 void main() {
@@ -236,6 +237,39 @@ void main() {
       expect(tappedNotif, isNotNull);
       expect(tappedNotif!.id, 'tap-notif-1');
       expect(tappedNotif!.title, 'Vaccine Reminder');
+    });
+
+    testWidgets('CompactCounter renders safely in Row without ParentDataWidget error', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                Expanded(
+                  child: CompactCounter(
+                    label: 'Completed',
+                    count: 10,
+                    color: AppColors.success,
+                  ),
+                ),
+                CompactCounter(
+                  label: 'Due',
+                  count: 2,
+                  expand: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+      expect(find.text('Due'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

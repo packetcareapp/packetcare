@@ -95,8 +95,8 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Assigned Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text('Barangay Puyat, Carmen, Cebu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                              Text('Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              Text('Puyat, Carmen', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                             ],
                           ),
                         ),
@@ -284,8 +284,8 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Assigned Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text('Barangay Puyat, Carmen, Cebu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                              Text('Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                              Text('Puyat, Carmen', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                             ],
                           ),
                         ),
@@ -614,30 +614,16 @@ void showAddBarangayDialog(BuildContext context, WidgetRef ref) {
         ),
         FilledButton(
           onPressed: () {
-            if (!formKey.currentState!.validate()) return;
-            final name = nameController.text.trim();
-            final target =
-                double.tryParse(coverageTargetController.text) ?? 85.0;
-            final newBrgy = Barangay(
-              id: 'brgy-${name.toLowerCase().replaceAll(' ', '-')}',
-              name: name,
-              municipality: LocationData.defaultMunicipality.name,
-              municipalityId: LocationData.defaultMunicipalityId,
-              coveragePercent: 0.0,
-              childCount: 0,
-            );
-            LocationData.addCustomBarangay(newBrgy);
-            ref.invalidate(municipalCoverageProvider);
             Navigator.pop(ctx);
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
+              const SnackBar(
                 content: Text(
-                  'Barangay $name added (Target: ${target.toStringAsFixed(0)}%)',
+                  'Only Barangay Puyat is supported.',
                 ),
               ),
             );
           },
-          child: const Text('Add Barangay'),
+          child: const Text('OK'),
         ),
       ],
     ),
@@ -875,7 +861,7 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Official fixed catchment: 7 Puroks of Barangay Puyat, Municipality of Carmen, Cebu.',
+                            'Official fixed catchment: 7 Puroks of Barangay Puyat, Municipality of Carmen, Surigao del Sur.',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -1110,7 +1096,7 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                                           ),
                                         ),
                                         Text(
-                                          'Barangay Puyat, Carmen, Cebu',
+                                          'Barangay Puyat, Carmen, Surigao del Sur',
                                           style: TextStyle(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13.5,
@@ -1526,7 +1512,7 @@ void showSecuritySettingsDialog(BuildContext context) {
           children: [
             ListRow(
               title: 'Access Control Model',
-              subtitle: 'Role-Based Access Control (Admin, BHW, Parent)',
+              subtitle: 'Roles: Admin, BHW, Parent',
               showDivider: true,
             ),
             ListRow(

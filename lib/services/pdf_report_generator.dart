@@ -162,7 +162,7 @@ class PdfReportGenerator {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         pw.Text(
-                          'REPUBLIC OF THE PHILIPPINES · PROVINCE OF CEBU',
+                          'REPUBLIC OF THE PHILIPPINES · PROVINCE OF SURIGAO DEL SUR',
                           style: pw.TextStyle(
                             fontSize: 8.5,
                             fontWeight: pw.FontWeight.bold,
@@ -594,7 +594,7 @@ class PdfReportGenerator {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'I hereby certify that the immunization metrics, defaulter registries, and resident data presented in this report represent the authentic records of Barangay Puyat, Carmen, Cebu, synchronized via the PAKET CARE Child Immunization System.',
+                    'I hereby certify that the immunization metrics, defaulter registries, and resident data presented in this report represent the authentic records of Barangay Puyat, Carmen, Surigao del Sur, synchronized via the PAKET CARE Child Immunization System.',
                     style: pw.TextStyle(fontSize: 8, color: textMuted),
                   ),
                   pw.SizedBox(height: 24),
@@ -614,7 +614,7 @@ class PdfReportGenerator {
                       _buildSignatureLine(
                         name: 'DR. JUAN DELA CRUZ, MD',
                         role:
-                            'Municipal Health Officer (MHO)\nMunicipality of Carmen, Cebu',
+                            'Municipal Health Officer (MHO)\nMunicipality of Carmen, Surigao del Sur',
                       ),
                     ],
                   ),

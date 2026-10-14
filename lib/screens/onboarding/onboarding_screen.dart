@@ -19,49 +19,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final _pages = const [
     _OnboardingData(
-      badge: 'DOH EXPANDED PROGRAMME ON IMMUNIZATION',
+      badge: 'DOH IMMUNIZATION PROGRAM',
       icon: Icons.vaccines_rounded,
       iconColor: AppColors.primary,
-      title: 'Never Miss a Vaccine Milestone',
-      description:
-          'Track your child\'s complete routine immunization schedule from birth through 12 months with automated, clinical-grade DOH scheduling.',
+      title: 'Track Every Vaccine',
+      description: 'Follow your child\'s vaccines from birth to age one.',
       featureTags: [
-        '👶 Digital Health Booklet',
-        '🗓️ 28-Day Interval Logic',
-        '📋 Routine EPI Tracker',
+        '👶 Digital vaccine record',
+        '🗓️ 28-day dose spacing',
+        '📋 EPI schedule',
       ],
       previewType: _PreviewType.milestoneTrack,
       buttonLabel: 'Continue',
     ),
     _OnboardingData(
-      badge: 'SMART CATCHMENT SURVEILLANCE',
+      badge: 'VACCINE REMINDERS',
       icon: Icons.sms_rounded,
       iconColor: AppColors.warning,
-      title: 'Automated Reminders, Zero Missed Doses',
-      description:
-          'Parents receive proactive SMS notifications 7 days and 1 day before scheduled doses. Health workers instantly identify and triage defaulters.',
+      title: 'Reminders for Every Dose',
+      description: 'SMS reminders help families and BHWs stay on schedule.',
       featureTags: [
-        '📲 Automated SMS Alerts',
-        '🛡️ Defaulter Prevention',
-        '🔔 1-Tap BHW Follow-up',
+        '📲 SMS alerts',
+        '🛡️ Missed-dose follow-up',
+        '🔔 Quick BHW follow-up',
       ],
       previewType: _PreviewType.smsAlert,
       buttonLabel: 'Continue',
     ),
     _OnboardingData(
-      badge: 'RURAL HEALTH UNIT & BHW COLLABORATION',
+      badge: 'OFFLINE CARE',
       icon: Icons.offline_bolt_rounded,
       iconColor: AppColors.success,
-      title: 'Doorstep Care with Offline Sync',
-      description:
-          'Barangay Health Workers can record vaccinations and register infants in remote puroks without internet. Records sync seamlessly when back online.',
+      title: 'Care, Even Offline',
+      description: 'Record visits offline and sync when you reconnect.',
       featureTags: [
-        '💾 Offline SQLite Storage',
-        '⚡ Instant Cloud Sync',
-        '📊 RHU Coverage Radar',
+        '💾 Offline records',
+        '⚡ Cloud sync',
+        '📊 Coverage tracking',
       ],
       previewType: _PreviewType.offlineSync,
-      buttonLabel: 'Get Started with Paket Care',
+      buttonLabel: 'Get Started',
     ),
   ];
 
@@ -98,8 +95,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness:
-            isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
@@ -169,7 +167,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                             ),
                             child: Text(
                               '${_currentPage + 1}/${_pages.length}',
@@ -320,9 +320,7 @@ class _OnboardingPageView extends StatelessWidget {
             decoration: BoxDecoration(
               color: data.iconColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(
-                color: data.iconColor.withValues(alpha: 0.3),
-              ),
+              border: Border.all(color: data.iconColor.withValues(alpha: 0.3)),
             ),
             child: Text(
               data.badge,
@@ -375,7 +373,9 @@ class _OnboardingPageView extends StatelessWidget {
                       : Colors.white,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.7,
+                    ),
                   ),
                 ),
                 child: Text(
@@ -414,10 +414,9 @@ class _OnboardingPageView extends StatelessWidget {
             : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: 0.7),
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
         boxShadow: [
           BoxShadow(
@@ -467,10 +466,7 @@ class _OnboardingPageView extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.successLight,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -551,10 +547,9 @@ class _OnboardingPageView extends StatelessWidget {
             : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: 0.7),
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
         boxShadow: [
           BoxShadow(
@@ -604,10 +599,7 @@ class _OnboardingPageView extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -672,10 +664,9 @@ class _OnboardingPageView extends StatelessWidget {
             : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant
-              .withValues(alpha: 0.7),
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
         boxShadow: [
           BoxShadow(
@@ -725,10 +716,7 @@ class _OnboardingPageView extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.successLight,
                   borderRadius: BorderRadius.circular(AppRadius.pill),

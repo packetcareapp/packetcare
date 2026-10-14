@@ -335,35 +335,41 @@ class CompactCounter extends StatelessWidget {
     required this.label,
     required this.count,
     this.color,
+    this.expand = false,
   });
 
   final String label;
   final int count;
   final Color? color;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            '$count',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: color ?? AppColors.primary,
-              letterSpacing: -0.5,
-            ),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$count',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            color: color ?? AppColors.primary,
+            letterSpacing: -0.5,
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
+
+    if (expand) {
+      return Expanded(child: content);
+    }
+    return content;
   }
 }
 
@@ -398,45 +404,88 @@ class ProgressBar extends StatelessWidget {
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
+    this.title,
     required this.message,
     this.icon = Icons.inbox_outlined,
     this.actionLabel,
     this.onAction,
+    this.actionWidget,
   });
 
+  final String? title;
   final String message;
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final Widget? actionWidget;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: message,
+      label: title != null ? '$title: $message' : message,
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(48),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 48),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
+                  color: AppColors.primary.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.20),
+                    width: 1.5,
+                  ),
                 ),
-                child: Icon(icon, size: 40, color: scheme.primary),
+                child: Icon(icon, size: 44, color: AppColors.primary),
               ),
               const SizedBox(height: 20),
+              if (title != null) ...[
+                Text(
+                  title!,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+              ],
               Text(
                 message,
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.45,
+                ),
                 textAlign: TextAlign.center,
               ),
-              if (actionLabel != null && onAction != null) ...[
+              if (actionWidget != null) ...[
                 const SizedBox(height: 20),
-                OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+                actionWidget!,
+              ] else if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 22),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: Text(
+                    actionLabel!,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: onAction,
+                ),
               ],
             ],
           ),
@@ -476,39 +525,91 @@ class LoadingView extends StatelessWidget {
 }
 
 class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.message, this.onRetry});
+  const ErrorView({
+    super.key,
+    required this.message,
+    this.title = 'Unable to Load Data',
+    this.onRetry,
+  });
 
   final String message;
+  final String title;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isNetwork =
+        message.contains('Exception') ||
+        message.contains('SocketException') ||
+        message.contains('Failed host lookup');
+
     return Semantics(
-      label: 'Error: $message',
+      label: '$title. $message',
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(36),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: scheme.errorContainer,
+                  color: AppColors.error.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                    width: 1.5,
+                  ),
                 ),
                 child: Icon(
-                  Icons.error_outline,
-                  size: 36,
-                  color: scheme.onErrorContainer,
+                  isNetwork
+                      ? Icons.wifi_off_rounded
+                      : Icons.error_outline_rounded,
+                  size: 38,
+                  color: AppColors.error,
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 18),
+              Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isNetwork
+                    ? 'Connection to Barangay Puyat Health Hub is unavailable. Please check your network and retry.'
+                    : message,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
               if (onRetry != null) ...[
-                const SizedBox(height: 16),
-                TextButton(onPressed: onRetry, child: const Text('Retry')),
+                const SizedBox(height: 22),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text(
+                    'Retry Connection',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: onRetry,
+                ),
               ],
             ],
           ),
@@ -524,11 +625,15 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.isLoading = false,
+    this.icon,
+    this.height = 52,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
+  final IconData? icon;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -537,7 +642,7 @@ class PrimaryButton extends StatelessWidget {
       label: label,
       child: SizedBox(
         width: double.infinity,
-        height: 52,
+        height: height,
         child: ElevatedButton(
           onPressed: isLoading ? null : onPressed,
           child: isLoading
@@ -549,7 +654,127 @@ class PrimaryButton extends StatelessWidget {
                     color: Colors.white,
                   ),
                 )
-              : Text(label),
+              : (icon != null
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 20),
+                          const SizedBox(width: 8),
+                          Text(label),
+                        ],
+                      )
+                    : Text(label)),
+        ),
+      ),
+    );
+  }
+}
+
+class SecondaryButton extends StatelessWidget {
+  const SecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+    this.icon,
+    this.height = 52,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final IconData? icon;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: SizedBox(
+        width: double.infinity,
+        height: height,
+        child: OutlinedButton(
+          onPressed: isLoading ? null : onPressed,
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: scheme.outlineVariant, width: 1.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+          ),
+          child: isLoading
+              ? SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: scheme.primary,
+                  ),
+                )
+              : (icon != null
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 18),
+                          const SizedBox(width: 8),
+                          Text(label),
+                        ],
+                      )
+                    : Text(label)),
+        ),
+      ),
+    );
+  }
+}
+
+class DestructiveButton extends StatelessWidget {
+  const DestructiveButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+    this.icon = Icons.delete_outline_rounded,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.error,
+            side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+          ),
+          icon: isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.error,
+                  ),
+                )
+              : Icon(icon, size: 18),
+          label: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          onPressed: isLoading ? null : onPressed,
         ),
       ),
     );
@@ -570,6 +795,10 @@ class AppTextField extends StatelessWidget {
     this.onTap,
     this.suffix,
     this.prefixIcon,
+    this.isRequired = false,
+    this.helperText,
+    this.onChanged,
+    this.showClearButton = false,
   });
 
   final String label;
@@ -583,17 +812,62 @@ class AppTextField extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? suffix;
   final IconData? prefixIcon;
+  final bool isRequired;
+  final String? helperText;
+  final ValueChanged<String>? onChanged;
+  final bool showClearButton;
 
   @override
   Widget build(BuildContext context) {
+    Widget? effectiveSuffix = suffix;
+    if (showClearButton && controller != null && !readOnly) {
+      effectiveSuffix = ListenableBuilder(
+        listenable: controller!,
+        builder: (context, _) {
+          if (controller!.text.isEmpty) {
+            return suffix ?? const SizedBox.shrink();
+          }
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                tooltip: 'Clear input',
+                onPressed: () {
+                  controller!.clear();
+                  onChanged?.call('');
+                },
+              ),
+              ?suffix,
+            ],
+          );
+        },
+      );
+    }
+
     return Semantics(
-      label: label,
+      label: '$label${isRequired ? " required" : ""}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label.toUpperCase(),
-            style: Theme.of(context).textTheme.labelLarge,
+          Row(
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              if (isRequired) ...[
+                const SizedBox(width: 4),
+                const Text(
+                  '*',
+                  style: TextStyle(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 8),
           TextFormField(
@@ -604,6 +878,7 @@ class AppTextField extends StatelessWidget {
             maxLines: maxLines,
             readOnly: readOnly,
             onTap: onTap,
+            onChanged: onChanged,
             textInputAction: maxLines == 1
                 ? TextInputAction.next
                 : TextInputAction.newline,
@@ -611,7 +886,8 @@ class AppTextField extends StatelessWidget {
             autocorrect: !obscureText,
             decoration: InputDecoration(
               hintText: hint,
-              suffixIcon: suffix,
+              helperText: helperText,
+              suffixIcon: effectiveSuffix,
               prefixIcon: prefixIcon != null
                   ? Icon(
                       prefixIcon,
@@ -797,10 +1073,7 @@ class QuickActionRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               Container(
@@ -819,20 +1092,18 @@ class QuickActionRow extends StatelessWidget {
                     Text(
                       label,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                          ),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 1),
                       Text(
                         subtitle!,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                              fontSize: 12,
-                            ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ],
@@ -840,10 +1111,9 @@ class QuickActionRow extends StatelessWidget {
               ),
               Icon(
                 Icons.chevron_right,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurfaceVariant
-                    .withValues(alpha: 0.6),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                 size: 19,
               ),
             ],
@@ -1003,58 +1273,30 @@ class _PurokManualInputSelectorState
   }
 
   void _handleAddPurok() {
-    final text = _manualController.text.trim();
-    if (text.isEmpty || widget.barangayId == null) return;
-
-    final newPurok = LocationData.addCustomPurok(
-      barangayId: widget.barangayId!,
-      name: text,
-    );
-
-    widget.onChanged(newPurok.id, newPurok.name);
-    _manualController.clear();
-    setState(() => _isManualAdding = false);
-    ref.invalidate(puroksProvider(widget.barangayId));
-
+    // Puroks are fixed to 7 for Barangay Puyat.
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Purok "${newPurok.name}" added successfully.'),
-        duration: const Duration(seconds: 2),
+      const SnackBar(
+        content: Text(
+          'Puroks are fixed to 7 official puroks for Barangay Puyat.',
+        ),
+        duration: Duration(seconds: 2),
       ),
     );
+    setState(() => _isManualAdding = false);
   }
 
   void _handleDeductPurok(Purok purok) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Deduct ${purok.name}?'),
-        content: Text(
-          'Are you sure you want to remove "${purok.name}" from this Barangay catchment list?',
+        title: const Text('Cannot Remove Purok'),
+        content: const Text(
+          'Puroks are fixed to 7 official puroks for Barangay Puyat and cannot be removed.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () {
-              Navigator.pop(ctx);
-              LocationData.deductPurok(purok.id);
-              if (widget.selectedPurokId == purok.id) {
-                widget.onChanged(null, null);
-              }
-              ref.invalidate(puroksProvider(widget.barangayId));
-              setState(() {});
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Purok "${purok.name}" deducted.'),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-            child: const Text('Deduct'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
           ),
         ],
       ),
@@ -1143,8 +1385,10 @@ class _PurokManualInputSelectorState
               ),
               label: Text(
                 _isManualAdding ? 'Close Input' : 'Add / Manual Input',
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -1168,7 +1412,8 @@ class _PurokManualInputSelectorState
             spacing: 8,
             runSpacing: 8,
             children: purokList.map((p) {
-              final isSelected = widget.selectedPurokId == p.id ||
+              final isSelected =
+                  widget.selectedPurokId == p.id ||
                   (widget.selectedPurokName != null &&
                       widget.selectedPurokName!.toLowerCase() ==
                           p.name.toLowerCase());
@@ -1196,8 +1441,8 @@ class _PurokManualInputSelectorState
                       color: isSelected
                           ? AppColors.primary
                           : (isDark
-                              ? theme.colorScheme.surfaceContainerHigh
-                              : Colors.white),
+                                ? theme.colorScheme.surfaceContainerHigh
+                                : Colors.white),
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                       border: Border.all(
                         color: isSelected
@@ -1229,8 +1474,9 @@ class _PurokManualInputSelectorState
                           p.name,
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight:
-                                isSelected ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
                                 : theme.colorScheme.onSurface,
@@ -1296,8 +1542,9 @@ class _PurokManualInputSelectorState
                           hintText: 'e.g. Purok 5, Sitio Riverside...',
                           isDense: true,
                           filled: true,
-                          fillColor:
-                              isDark ? theme.colorScheme.surface : Colors.white,
+                          fillColor: isDark
+                              ? theme.colorScheme.surface
+                              : Colors.white,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 10,
@@ -1355,7 +1602,7 @@ class _PurokManualInputSelectorState
 // ADVANCED FORM & INPUT COMPONENTS
 // =============================================================================
 
-/// Official 7 Puroks of Barangay Puyat, Carmen, Cebu
+/// Official 7 Puroks of Barangay Puyat, Carmen, Surigao del Sur
 class PuyatPuroks {
   static const List<({String id, String name})> list = [
     (id: 'purok-brgy-mun-carmen-puyat-1', name: 'Purok 1'),
@@ -1388,12 +1635,14 @@ class PurokDropdownField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Find match by id or name
-    final matched = PuyatPuroks.list.where(
-      (p) =>
-          p.id == selectedPurokId ||
-          (selectedPurokName != null &&
-              p.name.toLowerCase() == selectedPurokName!.toLowerCase()),
-    ).firstOrNull;
+    final matched = PuyatPuroks.list
+        .where(
+          (p) =>
+              p.id == selectedPurokId ||
+              (selectedPurokName != null &&
+                  p.name.toLowerCase() == selectedPurokName!.toLowerCase()),
+        )
+        .firstOrNull;
 
     final effectiveValue = matched?.id;
 
@@ -1512,9 +1761,8 @@ class NameFieldsGroup extends StatelessWidget {
   }
 
   /// Utility to parse legacy or combined full name string into parts
-  static ({String first, String middle, String last, String suffix}) parseFullName(
-    String fullName,
-  ) {
+  static ({String first, String middle, String last, String suffix})
+  parseFullName(String fullName) {
     final raw = fullName.trim();
     if (raw.isEmpty) {
       return (first: '', middle: '', last: '', suffix: '');
@@ -1649,9 +1897,8 @@ class NameFieldsGroup extends StatelessWidget {
                 controller: lastNameController,
                 hint: 'e.g. Santos',
                 prefixIcon: Icons.badge_outlined,
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Last name required'
-                    : null,
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? 'Last name required' : null,
               ),
             ),
             const SizedBox(width: 12),
@@ -1686,7 +1933,10 @@ class NameFieldsGroup extends StatelessWidget {
 
               return Container(
                 margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: isDark
                       ? theme.colorScheme.surfaceContainerHigh
@@ -1753,10 +2003,7 @@ class AdvancePhoneField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              label.toUpperCase(),
-              style: theme.textTheme.labelLarge,
-            ),
+            Text(label.toUpperCase(), style: theme.textTheme.labelLarge),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -1780,8 +2027,13 @@ class AdvancePhoneField extends StatelessWidget {
           controller: controller,
           keyboardType: TextInputType.phone,
           maxLength: 11,
-          buildCounter: (context, {required currentLength, required isFocused, maxLength}) =>
-              null, // Hide character counter to keep UI clean
+          buildCounter:
+              (
+                context, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => null, // Hide character counter to keep UI clean
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: Container(
@@ -1812,7 +2064,8 @@ class AdvancePhoneField extends StatelessWidget {
               listenable: controller,
               builder: (context, _) {
                 final text = controller.text.trim();
-                final isValid = _phMobileRegex.hasMatch(text) ||
+                final isValid =
+                    _phMobileRegex.hasMatch(text) ||
                     (text.length == 11 && text.startsWith('09'));
 
                 if (text.isEmpty) return const SizedBox.shrink();
@@ -1948,7 +2201,8 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
             ),
             onPressed: () => setState(() => _obscure = !_obscure),
           ),
-          validator: widget.validator ??
+          validator:
+              widget.validator ??
               (v) {
                 if (v == null || v.isEmpty) return 'Password is required';
                 if (v.length < 8) {
@@ -1966,12 +2220,16 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
               final hasMinLen = text.length >= 8;
               final hasUpper = text.contains(RegExp(r'[A-Z]'));
               final hasLower = text.contains(RegExp(r'[a-z]'));
-              final hasNumOrSpecial =
-                  text.contains(RegExp(r'[0-9!@#$%^&*(),.?":{}|<>]'));
+              final hasNumOrSpecial = text.contains(
+                RegExp(r'[0-9!@#$%^&*(),.?":{}|<>]'),
+              );
 
-              final score = [hasMinLen, hasUpper, hasLower, hasNumOrSpecial]
-                  .where((b) => b)
-                  .length;
+              final score = [
+                hasMinLen,
+                hasUpper,
+                hasLower,
+                hasNumOrSpecial,
+              ].where((b) => b).length;
 
               Color strengthColor = AppColors.error;
               String strengthText = 'Weak';
@@ -1991,7 +2249,9 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                       : theme.colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.5,
+                    ),
                   ),
                 ),
                 child: Column(
@@ -2045,7 +2305,10 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                         _RuleChip(label: '8+ chars', met: hasMinLen),
                         _RuleChip(label: '1 Uppercase (A-Z)', met: hasUpper),
                         _RuleChip(label: '1 Lowercase (a-z)', met: hasLower),
-                        _RuleChip(label: '1 Number / Symbol', met: hasNumOrSpecial),
+                        _RuleChip(
+                          label: '1 Number / Symbol',
+                          met: hasNumOrSpecial,
+                        ),
                       ],
                     ),
                   ],
@@ -2072,7 +2335,9 @@ class _RuleChip extends StatelessWidget {
         Icon(
           met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
           size: 13,
-          color: met ? AppColors.success : Theme.of(context).colorScheme.outline,
+          color: met
+              ? AppColors.success
+              : Theme.of(context).colorScheme.outline,
         ),
         const SizedBox(width: 4),
         Text(
@@ -2090,4 +2355,277 @@ class _RuleChip extends StatelessWidget {
   }
 }
 
+class RequestStatusBadge extends StatelessWidget {
+  const RequestStatusBadge({
+    super.key,
+    required this.status,
+    this.compact = false,
+  });
 
+  final RequestStatus status;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, bg) = _colors(context);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 11,
+        vertical: compact ? 3 : 5,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            status.label,
+            style: TextStyle(
+              fontSize: compact ? 11 : 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  (Color, Color) _colors(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    switch (status) {
+      case RequestStatus.submitted:
+        return (
+          AppColors.info,
+          isDark ? const Color(0xFF132338) : AppColors.infoLight,
+        );
+      case RequestStatus.processing:
+        return (
+          AppColors.warning,
+          isDark ? const Color(0xFF33200D) : AppColors.warningLight,
+        );
+      case RequestStatus.ready:
+        return (
+          AppColors.success,
+          isDark ? const Color(0xFF0F2E1E) : AppColors.successLight,
+        );
+      case RequestStatus.completed:
+        return (
+          AppColors.primary,
+          isDark ? const Color(0xFF14243B) : AppColors.primaryLight,
+        );
+      case RequestStatus.rejected:
+        return (
+          AppColors.error,
+          isDark ? const Color(0xFF331417) : AppColors.errorLight,
+        );
+    }
+  }
+}
+
+class RequestStatusStepper extends StatelessWidget {
+  const RequestStatusStepper({
+    super.key,
+    required this.status,
+    this.rejectionReason,
+  });
+
+  final RequestStatus status;
+  final String? rejectionReason;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (status == RequestStatus.rejected) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF2E1215) : const Color(0xFFFFF1F2),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.cancel_rounded, color: AppColors.error, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Request Not Approved',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.error,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rejectionReason ??
+                        'Please contact your Purok BHW or visit the Barangay Puyat Health Station for clarification.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white70 : const Color(0xFF7F1D1D),
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final steps = [
+      (RequestStatus.submitted, 'Submitted', Icons.send_rounded),
+      (RequestStatus.processing, 'Processing', Icons.pending_actions_rounded),
+      (RequestStatus.ready, 'Ready', Icons.verified_rounded),
+      (RequestStatus.completed, 'Completed', Icons.check_circle_rounded),
+    ];
+
+    final currentIdx = switch (status) {
+      RequestStatus.submitted => 0,
+      RequestStatus.processing => 1,
+      RequestStatus.ready => 2,
+      RequestStatus.completed => 3,
+      RequestStatus.rejected => -1,
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Theme.of(context).colorScheme.surfaceContainerHigh
+            : Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (int i = 0; i < steps.length; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: Container(
+                      height: 2.5,
+                      color: i <= currentIdx
+                          ? AppColors.primary
+                          : Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                _StepNode(
+                  icon: steps[i].$3,
+                  label: steps[i].$2,
+                  isReached: i <= currentIdx,
+                  isCurrent: i == currentIdx,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _nextStepHelper(status),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white70 : AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _nextStepHelper(RequestStatus status) {
+    switch (status) {
+      case RequestStatus.submitted:
+        return 'Next step: Staff at Barangay Puyat Health Station will review your details.';
+      case RequestStatus.processing:
+        return 'Next step: Certificate/appointment is being prepared by your assigned BHW.';
+      case RequestStatus.ready:
+        return 'Next step: Ready! Please present your valid ID at Barangay Puyat Health Station.';
+      case RequestStatus.completed:
+        return 'Completed: Record successfully closed and archived.';
+      case RequestStatus.rejected:
+        return 'Action required: Please consult your Purok BHW.';
+    }
+  }
+}
+
+class _StepNode extends StatelessWidget {
+  const _StepNode({
+    required this.icon,
+    required this.label,
+    required this.isReached,
+    required this.isCurrent,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool isReached;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isReached
+        ? AppColors.primary
+        : Theme.of(context).colorScheme.outlineVariant;
+    final iconColor = isReached
+        ? Colors.white
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: isReached ? AppColors.primary : Colors.transparent,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isCurrent ? AppColors.primary : color,
+              width: isCurrent ? 2 : 1.5,
+            ),
+            boxShadow: isCurrent
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.35),
+                      blurRadius: 6,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Icon(icon, size: 14, color: iconColor),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
+            color: isReached
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}

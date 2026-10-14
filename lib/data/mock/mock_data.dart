@@ -284,4 +284,77 @@ class MockData {
     upcoming: 890,
     coveragePercent: 78.5,
   );
+
+  static final List<ServiceRequest> serviceRequests = [
+    ServiceRequest(
+      id: 'req-puyat-101',
+      referenceNumber: 'PC-PUYAT-2026-0042',
+      residentId: 'user-parent-1',
+      residentName: 'Maria Santos',
+      contactNumber: '09171234567',
+      purokName: 'Purok 1',
+      childId: 'child-1',
+      childName: 'Sofia Santos',
+      type: ServiceRequestType.vaccineCertificate,
+      notes: 'Requesting official Barangay Puyat stamped immunization certificate for preschool enrollment.',
+      status: RequestStatus.processing,
+      staffNotes: 'Validated immunization card records. Ready for health officer signature.',
+      assignedStaffName: 'Ana Reyes (BHW)',
+      submissionDate: DateTime.now().subtract(const Duration(days: 2)),
+      lastUpdate: DateTime.now().subtract(const Duration(hours: 5)),
+    ),
+    ServiceRequest(
+      id: 'req-puyat-102',
+      referenceNumber: 'PC-PUYAT-2026-0043',
+      residentId: 'user-parent-1',
+      residentName: 'Maria Santos',
+      contactNumber: '09171234567',
+      purokName: 'Purok 1',
+      childId: 'child-2',
+      childName: 'Miguel Santos',
+      type: ServiceRequestType.clinicAppointment,
+      notes: 'Consultation appointment for overdue IPV catch-up dose at Barangay Puyat Health Station.',
+      status: RequestStatus.submitted,
+      staffNotes: null,
+      assignedStaffName: null,
+      submissionDate: DateTime.now().subtract(const Duration(hours: 18)),
+      lastUpdate: DateTime.now().subtract(const Duration(hours: 18)),
+    ),
+  ];
+
+  static final List<BarangayAnnouncement> announcements = [
+    BarangayAnnouncement(
+      id: 'ann-puyat-01',
+      title: 'Puyat Routine EPI Immunization Drive This Friday',
+      content:
+          'All parents and guardians across Purok 1 to Purok 7 are invited to bring infants due for Pentavalent, OPV/IPV, and PCV doses to the Barangay Puyat Health Station starting at 8:00 AM. Free vitamin A supplementation and growth monitoring will also be conducted.',
+      category: 'Immunization Campaign',
+      priority: AnnouncementPriority.urgent,
+      authorName: 'Ana Reyes (BHW Lead)',
+      isPublished: true,
+      createdAt: DateTime.now().subtract(const Duration(days: 1)),
+    ),
+    BarangayAnnouncement(
+      id: 'ann-puyat-02',
+      title: 'Barangay Puyat Health Station Schedule Update',
+      content:
+          'Starting this week, our clinic operates Monday to Friday, 8:00 AM - 5:00 PM for child health services, immunization verifications, and family counseling. BHW home visits across Carmen, Surigao del Sur catchment areas are conducted every Wednesday afternoon.',
+      category: 'Clinic Advisory',
+      priority: AnnouncementPriority.normal,
+      authorName: 'Barangay Puyat Council',
+      isPublished: true,
+      createdAt: DateTime.now().subtract(const Duration(days: 3)),
+    ),
+    BarangayAnnouncement(
+      id: 'ann-puyat-03',
+      title: 'Monsoon Preparedness & Clean Water Advisory',
+      content:
+          'Due to heavy rains in Surigao del Sur, residents are advised to boil drinking water for infants and clean water containers to prevent waterborne illnesses. Report any infant fever or dehydration symptoms immediately to your Purok BHW.',
+      category: 'Health Advisory',
+      priority: AnnouncementPriority.normal,
+      authorName: 'Carmen Rural Health Unit',
+      isPublished: true,
+      createdAt: DateTime.now().subtract(const Duration(days: 5)),
+    ),
+  ];
 }

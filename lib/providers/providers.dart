@@ -49,6 +49,10 @@ final realtimeDataSyncObserverProvider = Provider<void>((ref) {
             break;
           case DataChangeType.notification:
             ref.invalidate(notificationsProvider);
+            final currentUser = ref.read(authStateProvider).value;
+            if (currentUser != null) {
+              ref.invalidate(notificationsProvider(currentUser.id));
+            }
             break;
           case DataChangeType.purok:
             ref.invalidate(puroksProvider);
@@ -57,13 +61,25 @@ final realtimeDataSyncObserverProvider = Provider<void>((ref) {
           case DataChangeType.user:
             ref.invalidate(usersProvider);
             break;
+          case DataChangeType.request:
+            ref.invalidate(serviceRequestsProvider);
+            break;
+          case DataChangeType.announcement:
+            ref.invalidate(announcementsProvider);
+            break;
           case DataChangeType.all:
             ref.invalidate(childrenProvider);
             ref.invalidate(defaultersProvider);
             ref.invalidate(coverageStatsProvider);
             ref.invalidate(puroksProvider);
             ref.invalidate(notificationsProvider);
+            final curUser = ref.read(authStateProvider).value;
+            if (curUser != null) {
+              ref.invalidate(notificationsProvider(curUser.id));
+            }
             ref.invalidate(municipalCoverageProvider);
+            ref.invalidate(serviceRequestsProvider);
+            ref.invalidate(announcementsProvider);
             break;
         }
       });
@@ -305,3 +321,41 @@ final puroksProvider = FutureProvider.family<List<Purok>, String?>((
 ) {
   return ref.read(dataRepositoryProvider).getPuroks(barangayId: barangayId);
 });
+
+class ServiceRequestFilter {
+  final String? residentId;
+  final RequestStatus? status;
+
+  const ServiceRequestFilter({this.residentId, this.status});
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServiceRequestFilter &&
+      other.residentId == residentId &&
+      other.status == status;
+
+  @override
+  int get hashCode => Object.hash(residentId, status);
+}
+
+final serviceRequestsProvider =
+    FutureProvider.family<List<ServiceRequest>, ServiceRequestFilter>((
+  ref,
+  filter,
+) {
+  return ref.read(dataRepositoryProvider).getServiceRequests(
+        residentId: filter.residentId,
+        status: filter.status,
+      );
+});
+
+final announcementsProvider =
+    FutureProvider.family<List<BarangayAnnouncement>, bool>((
+  ref,
+  publishedOnly,
+) {
+  return ref.read(dataRepositoryProvider).getAnnouncements(
+        publishedOnly: publishedOnly,
+      );
+});
+

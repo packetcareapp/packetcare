@@ -135,37 +135,44 @@ void main() {
       );
     });
 
-    test('recalculateSchedulesWithIntervals enforces 28-day minimum interval between doses', () {
-      final now = DateTime(2026, 10, 1);
-      final penta1Given = DateTime(2026, 9, 20); // Dose 1 given on Sept 20
-      final penta1 = ImmunizationSchedule(
-        id: 's1',
-        childId: 'c1',
-        vaccineId: 'v3',
-        vaccineName: 'Pentavalent (Dose 1)',
-        scheduledDate: DateTime(2026, 8, 1),
-        dateGiven: penta1Given,
-        status: VaccineStatus.completed,
-      );
-      final penta2 = ImmunizationSchedule(
-        id: 's2',
-        childId: 'c1',
-        vaccineId: 'v4',
-        vaccineName: 'Pentavalent (Dose 2)',
-        scheduledDate: DateTime(2026, 9, 1), // Original date is in the past
-        status: VaccineStatus.overdue,
-      );
+    test(
+      'recalculateSchedulesWithIntervals enforces 28-day minimum interval between doses',
+      () {
+        final now = DateTime(2026, 10, 1);
+        final penta1Given = DateTime(2026, 9, 20); // Dose 1 given on Sept 20
+        final penta1 = ImmunizationSchedule(
+          id: 's1',
+          childId: 'c1',
+          vaccineId: 'v3',
+          vaccineName: 'Pentavalent (Dose 1)',
+          scheduledDate: DateTime(2026, 8, 1),
+          dateGiven: penta1Given,
+          status: VaccineStatus.completed,
+        );
+        final penta2 = ImmunizationSchedule(
+          id: 's2',
+          childId: 'c1',
+          vaccineId: 'v4',
+          vaccineName: 'Pentavalent (Dose 2)',
+          scheduledDate: DateTime(2026, 9, 1), // Original date is in the past
+          status: VaccineStatus.overdue,
+        );
 
-      final recalculated = ImmunizationScheduleService.recalculateSchedulesWithIntervals(
-        [penta1, penta2],
-        now: now,
-      );
+        final recalculated =
+            ImmunizationScheduleService.recalculateSchedulesWithIntervals([
+              penta1,
+              penta2,
+            ], now: now);
 
-      // Penta 2 scheduled date must be at least penta1Given + 28 days (Oct 18, 2026)
-      expect(recalculated[1].scheduledDate, equals(penta1Given.add(const Duration(days: 28))));
-      // Oct 18 is in the future relative to Oct 1, so it should be upcoming, not overdue
-      expect(recalculated[1].status, equals(VaccineStatus.upcoming));
-    });
+        // Penta 2 scheduled date must be at least penta1Given + 28 days (Oct 18, 2026)
+        expect(
+          recalculated[1].scheduledDate,
+          equals(penta1Given.add(const Duration(days: 28))),
+        );
+        // Oct 18 is in the future relative to Oct 1, so it should be upcoming, not overdue
+        expect(recalculated[1].status, equals(VaccineStatus.upcoming));
+      },
+    );
   });
 
   group('DataRepository Mock Mode Tests', () {
@@ -266,11 +273,20 @@ void main() {
       expect(defaulters, isA<List<DefaulterEntry>>());
     });
 
-    test('getMunicipalCoverage returns coverage list', () async {
-      final list = await repo.getMunicipalCoverage();
-      expect(list, isNotEmpty);
-      expect(list.any((m) => m.municipality.name.contains('Carcar')), isTrue);
-    });
+    test(
+      'getMunicipalCoverage returns coverage list with only Carmen',
+      () async {
+        final list = await repo.getMunicipalCoverage();
+        expect(list, isNotEmpty);
+        expect(list.length, equals(1));
+        expect(list.first.municipality.name, equals('Carmen'));
+        expect(list.first.barangays.length, equals(1));
+        expect(
+          list.first.barangays.single.id,
+          equals(LocationData.defaultBarangayId),
+        );
+      },
+    );
 
     test(
       'updateChild and deleteChild perform full CRUD on child records',
@@ -596,103 +612,82 @@ void main() {
   });
 
   group('LocationData Tests', () {
-    test('addCustomBarangay adds new barangay to target municipality', () {
-      final newBarangay = Barangay(
-        id: 'brgy-custom-test-${DateTime.now().millisecondsSinceEpoch}',
-        name: 'Sitio Bag-o Test',
-        municipality: 'Carcar City',
-        municipalityId: 'mun-carcar',
-      );
-
-      LocationData.addCustomBarangay(newBarangay);
-
-      final carcarBarangays = LocationData.barangaysForMunicipality(
-        'mun-carcar',
-      );
-      expect(carcarBarangays.any((b) => b.id == newBarangay.id), isTrue);
-      expect(
-        carcarBarangays.firstWhere((b) => b.id == newBarangay.id).name,
-        equals('Sitio Bag-o Test'),
-      );
+    test('Only Barangay Puyat exists — no other barangays', () {
+      expect(LocationData.barangays.length, equals(1));
+      expect(LocationData.barangays.first.name, equals('Barangay Puyat'));
+      expect(LocationData.barangays.first.id, equals('brgy-mun-carmen-puyat'));
     });
 
-    test('addCustomPurok and deductPurok correctly manipulate purok list', () {
-      const testBrgyId = 'brgy-mun-carcar-0';
-      final initialPuroks = LocationData.puroksForBarangay(testBrgyId);
-      final initialCount = initialPuroks.length;
-
-      // Add custom purok
-      final added = LocationData.addCustomPurok(
-        barangayId: testBrgyId,
-        name: 'Purok Mangga Unit Test',
-      );
-      expect(added.name, equals('Purok Mangga Unit Test'));
-      expect(added.barangayId, equals(testBrgyId));
-
-      final updatedPuroks = LocationData.puroksForBarangay(testBrgyId);
-      expect(updatedPuroks.length, equals(initialCount + 1));
-      expect(updatedPuroks.any((p) => p.id == added.id), isTrue);
-
-      // Deduct purok by ID
-      final deducted = LocationData.deductPurok(added.id);
-      expect(deducted, isTrue);
-
-      final postDeductPuroks = LocationData.puroksForBarangay(testBrgyId);
-      expect(postDeductPuroks.length, equals(initialCount));
-      expect(postDeductPuroks.any((p) => p.id == added.id), isFalse);
+    test('Only Carmen municipality exists — no other municipalities', () {
+      expect(LocationData.municipalities.length, equals(1));
+      expect(LocationData.municipalities.first.name, equals('Carmen'));
+      expect(LocationData.municipalities.first.id, equals('mun-carmen'));
     });
 
-    test('deductPurokByName removes purok matching name case-insensitively', () {
-      const testBrgyId = 'brgy-mun-carcar-1';
-      LocationData.addCustomPurok(
-        barangayId: testBrgyId,
-        name: 'Sitio Riverside Test',
-      );
-
-      final deducted = LocationData.deductPurokByName(
-        barangayId: testBrgyId,
-        name: 'sitio riverside test',
-      );
-      expect(deducted, isTrue);
-
-      final puroks = LocationData.puroksForBarangay(testBrgyId);
-      expect(puroks.any((p) => p.name.toLowerCase() == 'sitio riverside test'), isFalse);
+    test('barangaysForMunicipality returns only Barangay Puyat for Carmen', () {
+      final brgys = LocationData.barangaysForMunicipality('mun-carmen');
+      expect(brgys.length, equals(1));
+      expect(brgys.first.name, equals('Barangay Puyat'));
     });
 
-    test('DataRepository addPurok and deductPurok work seamlessly', () async {
-      final repo = DataRepository();
-      const testBrgyId = 'brgy-mun-sibonga-0';
-
-      final p = await repo.addPurok(
-        barangayId: testBrgyId,
-        name: 'Purok Kalubihan',
-      );
-      expect(p.name, equals('Purok Kalubihan'));
-
-      final listAfterAdd = LocationData.puroksForBarangay(testBrgyId);
-      expect(listAfterAdd.any((item) => item.id == p.id), isTrue);
-
-      final removed = await repo.deductPurok(p.id);
-      expect(removed, isTrue);
-
-      final listAfterDeduct = LocationData.puroksForBarangay(testBrgyId);
-      expect(listAfterDeduct.any((item) => item.id == p.id), isFalse);
+    test('barangaysForMunicipality returns empty for unknown municipality', () {
+      final brgys = LocationData.barangaysForMunicipality('mun-unknown');
+      expect(brgys, isEmpty);
     });
 
-    test('Carmen is default municipality, Barangay Puyat is default barangay with 7 puroks', () {
-      expect(LocationData.defaultMunicipalityId, equals('mun-carmen'));
-      expect(LocationData.defaultMunicipality.name, equals('Carmen'));
-      expect(LocationData.defaultMunicipality.isPrimary, isTrue);
+    test(
+      'DataRepository addPurok returns existing purok from fixed list',
+      () async {
+        final repo = DataRepository();
+        final p = await repo.addPurok(
+          barangayId: LocationData.defaultBarangayId,
+          name: 'Purok 3',
+        );
+        // Should return the existing fixed Purok 3
+        expect(p.name, equals('Purok 3'));
+        expect(p.barangayId, equals(LocationData.defaultBarangayId));
+      },
+    );
 
-      expect(LocationData.defaultBarangayId, equals('brgy-mun-carmen-puyat'));
-      expect(LocationData.defaultBarangay.name, equals('Barangay Puyat'));
-      expect(LocationData.defaultBarangay.municipalityId, equals('mun-carmen'));
+    test(
+      'DataRepository deductPurok always returns false — puroks are fixed',
+      () async {
+        final repo = DataRepository();
+        final removed = await repo.deductPurok(
+          'purok-${LocationData.defaultBarangayId}-1',
+        );
+        // Fixed puroks cannot be removed
+        expect(removed, isFalse);
+        // All 7 puroks still present
+        expect(
+          LocationData.puroksForBarangay(LocationData.defaultBarangayId).length,
+          equals(7),
+        );
+      },
+    );
 
-      final puyatPuroks = LocationData.puroksForBarangay(LocationData.defaultBarangayId);
-      expect(puyatPuroks.length, equals(7));
-      for (var i = 1; i <= 7; i++) {
-        expect(puyatPuroks.any((p) => p.name == 'Purok $i'), isTrue);
-      }
-    });
+    test(
+      'Carmen is default municipality, Barangay Puyat is default barangay with 7 puroks',
+      () {
+        expect(LocationData.defaultMunicipalityId, equals('mun-carmen'));
+        expect(LocationData.defaultMunicipality.name, equals('Carmen'));
+        expect(LocationData.defaultMunicipality.isPrimary, isTrue);
+
+        expect(LocationData.defaultBarangayId, equals('brgy-mun-carmen-puyat'));
+        expect(LocationData.defaultBarangay.name, equals('Barangay Puyat'));
+        expect(
+          LocationData.defaultBarangay.municipalityId,
+          equals('mun-carmen'),
+        );
+
+        final puyatPuroks = LocationData.puroksForBarangay(
+          LocationData.defaultBarangayId,
+        );
+        expect(puyatPuroks.length, equals(7));
+        for (var i = 1; i <= 7; i++) {
+          expect(puyatPuroks.any((p) => p.name == 'Purok $i'), isTrue);
+        }
+      },
+    );
   });
 }

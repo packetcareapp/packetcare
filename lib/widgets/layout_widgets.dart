@@ -454,11 +454,13 @@ class StatItem {
     required this.label,
     this.color,
     this.icon,
+    this.onTap,
   });
   final String value;
   final String label;
   final Color? color;
   final IconData? icon;
+  final VoidCallback? onTap;
 }
 
 class _StatCell extends StatelessWidget {
@@ -468,7 +470,7 @@ class _StatCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final itemColor = item.color ?? AppColors.primary;
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -505,6 +507,21 @@ class _StatCell extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ],
+      ),
+    );
+
+    if (item.onTap == null) return content;
+
+    return Semantics(
+      button: true,
+      label: '${item.label}: ${item.value}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: item.onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: content,
+        ),
       ),
     );
   }
@@ -1390,6 +1407,8 @@ class AppSearchBar extends StatelessWidget {
     this.onChanged,
     this.onFilter,
     this.onSubmitted,
+    this.isLoading = false,
+    this.hasActiveFilters = false,
   });
 
   final TextEditingController controller;
@@ -1397,6 +1416,8 @@ class AppSearchBar extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final VoidCallback? onFilter;
   final ValueChanged<String>? onSubmitted;
+  final bool isLoading;
+  final bool hasActiveFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -1412,8 +1433,18 @@ class AppSearchBar extends StatelessWidget {
       child: Row(
         children: [
           Padding(
-            padding: EdgeInsets.only(left: 14),
-            child: Icon(Icons.search, color: scheme.onSurfaceVariant, size: 22),
+            padding: const EdgeInsets.only(left: 14),
+            child: isLoading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.search,
+                    color: scheme.onSurfaceVariant,
+                    size: 22,
+                  ),
           ),
           Expanded(
             child: TextField(
@@ -1433,12 +1464,49 @@ class AppSearchBar extends StatelessWidget {
               ),
             ),
           ),
-          if (onFilter != null)
-            IconButton(
-              icon: const Icon(Icons.tune, size: 20),
-              onPressed: onFilter,
-              color: AppColors.primary,
+          ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              if (controller.text.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Clear search',
+                onPressed: () {
+                  controller.clear();
+                  onChanged?.call('');
+                },
+                color: scheme.onSurfaceVariant,
+              );
+            },
+          ),
+          if (onFilter != null) ...[
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.tune, size: 20),
+                  onPressed: onFilter,
+                  color: hasActiveFilters
+                      ? AppColors.primary
+                      : scheme.onSurfaceVariant,
+                  tooltip: 'Filter options',
+                ),
+                if (hasActiveFilters)
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
             ),
+          ],
         ],
       ),
     );

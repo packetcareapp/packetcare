@@ -21,7 +21,8 @@ import '../../widgets/profile_dialogs.dart';
 
 void showAdminSummaryReportModal(BuildContext context, WidgetRef ref) {
   final stats = ref.read(coverageStatsProvider).value;
-  final text = '''
+  final text =
+      '''
 PAKET CARE - IMMUNIZATION SUMMARY REPORT
 Date: ${DateFormat.yMMMMd().format(DateTime.now())}
 Municipality: Carmen RHU - Barangay Puyat
@@ -92,7 +93,8 @@ void showAdminBhwPerformanceReportModal(BuildContext context, WidgetRef ref) {
 
 void exportAdminCoverageCsvModal(BuildContext context) {
   final csv = CsvExporter.exportBarangayCoverage(LocationData.barangays);
-  final text = '''
+  final text =
+      '''
 CSV Data Ready for Official Export:
 ${LocationData.barangays.length} Barangay coverage rows generated.
 Standard: DOH FHSIS Compliant / RFC 4180 CSV
@@ -169,37 +171,45 @@ class AdminDashboardScreen extends ConsumerWidget {
       loading: () => const LoadingView(),
       error: (_, _) => const ErrorView(message: 'Failed to load dashboard'),
       data: (s) => HeroScrollPage(
+        onRefresh: () async {
+          ref.invalidate(coverageStatsProvider);
+          ref.invalidate(usersProvider(UserRole.parent));
+          ref.invalidate(usersProvider(UserRole.bhw));
+          ref.invalidate(defaultersProvider(null));
+          ref.invalidate(municipalCoverageProvider);
+          ref.invalidate(announcementsProvider);
+          ref.invalidate(serviceRequestsProvider);
+        },
         hero: ScreenHero(
           title: 'Carmen RHU',
-          subtitle: 'Barangay Puyat Catchment & EPI Surveillance',
-          badge: 'HEALTHCARE ADMINISTRATOR',
+          subtitle: 'Barangay Puyat',
+          badge: 'ADMIN',
           bottom: StatsBand(
             items: [
               StatItem(
                 value: '${s.totalChildren}',
                 label: 'Registered',
                 icon: Icons.child_care_rounded,
+                onTap: () => context.push('/admin/records'),
               ),
               StatItem(
                 value: '${s.due}',
                 label: 'Due Now',
                 color: AppColors.warning,
                 icon: Icons.schedule_rounded,
+                onTap: () => context.push('/admin/records'),
               ),
               StatItem(
                 value: '${s.overdue}',
                 label: 'Overdue',
                 color: AppColors.error,
                 icon: Icons.warning_amber_rounded,
+                onTap: () => context.push('/admin/defaulters'),
               ),
             ],
           ),
         ),
         children: [
-          // 1. Executive Bento Coverage Hero
-          _AdminExecutiveHeroBento(stats: s),
-
-          // 2. Urgent Defaulter Alert Bar
           defaulters.when(
             data: (list) => list.isNotEmpty
                 ? _AdminUrgentDefaulterBanner(
@@ -211,35 +221,34 @@ class AdminDashboardScreen extends ConsumerWidget {
             error: (_, _) => const SizedBox.shrink(),
           ),
 
-          // 3. Quick Actions Ribbon
-          const SectionHeader(
-            title: 'Administrative Actions',
-            subtitle: 'Immediate staff operations & clinical reporting',
-          ),
+          const SectionHeader(title: 'Quick Actions'),
           _AdminQuickActionsBar(ref: ref),
 
-          // 4. Workforce & Caregiver Bento Cards
-          const SectionHeader(
-            title: 'Catchment Workforce & Registry',
-            subtitle: 'Active community deployment',
-          ),
-          _AdminWorkforceBento(
-            bhwsCount: bhws.value?.length ?? 0,
-            parentsCount: parents.value?.length ?? 0,
-          ),
+          const _AdminAnnouncementsManagerSection(),
 
-          // 5. WHO Retention & Dropout Monitor Card
-          const SectionHeader(
-            title: 'EPI Performance Benchmark',
-            subtitle: 'WHO Programmatic Retention & Completion Standards',
-          ),
-          _AdminProgrammaticRetentionCard(stats: s),
+          const _AdminServiceRequestsOverviewSection(),
 
-          // 6. Priority Barangay Surveillance Preview
-          const SectionHeader(
-            title: 'Catchment Station Surveillance',
-            subtitle: 'Barangay health station performance monitoring',
+          Material(
+            color: Colors.transparent,
+            child: ExpansionTile(
+              title: const Text('More statistics'),
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.pageHorizontal,
+              ),
+              children: [
+                _AdminWorkforceBento(
+                  bhwsCount: bhws.value?.length ?? 0,
+                  parentsCount: parents.value?.length ?? 0,
+                ),
+                const SectionHeader(
+                  title: 'EPI Performance',
+                  subtitle: 'Vaccine completion',
+                ),
+                _AdminProgrammaticRetentionCard(stats: s),
+              ],
+            ),
           ),
+          const SectionHeader(title: 'Barangay Coverage'),
           _AdminBarangaySurveillancePreview(
             municipalCoverage: municipalCoverage,
           ),
@@ -273,9 +282,7 @@ class _AdminExecutiveHeroBento extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark
-            ? theme.colorScheme.surfaceContainerHigh
-            : Colors.white,
+        color: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
@@ -553,7 +560,9 @@ class _AdminUrgentDefaulterBanner extends StatelessWidget {
                   'Infants missed critical routine doses exceeding safe interval.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 11.5,
-                    color: isDark ? AppColors.darkTextSecondary : const Color(0xFF7F1D1D),
+                    color: isDark
+                        ? AppColors.darkTextSecondary
+                        : const Color(0xFF7F1D1D),
                   ),
                 ),
               ],
@@ -795,7 +804,9 @@ class _WorkforceCard extends StatelessWidget {
                 : Colors.white,
             borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.7),
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.7),
             ),
           ),
           child: Column(
@@ -866,7 +877,10 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
 
     // WHO standard retention estimate: BCG initiation to complete series
     final retentionRate = (stats.totalChildren > 0)
-        ? ((stats.completed / (stats.totalChildren * 10)) * 100).clamp(70.0, 96.5)
+        ? ((stats.completed / (stats.totalChildren * 10)) * 100).clamp(
+            70.0,
+            96.5,
+          )
         : 88.0;
     final dropoutRate = (100.0 - retentionRate).clamp(3.5, 30.0);
     final isOptimal = dropoutRate < 10.0;
@@ -878,9 +892,7 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark
-            ? theme.colorScheme.surfaceContainerHigh
-            : Colors.white,
+        color: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.xl),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
@@ -929,7 +941,9 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isOptimal ? AppColors.successLight : AppColors.warningLight,
+                  color: isOptimal
+                      ? AppColors.successLight
+                      : AppColors.warningLight,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Text(
@@ -963,7 +977,9 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: isOptimal ? AppColors.success : AppColors.warning,
+                        color: isOptimal
+                            ? AppColors.success
+                            : AppColors.warning,
                       ),
                     ),
                   ],
@@ -1021,7 +1037,9 @@ class _AdminBarangaySurveillancePreview extends StatelessWidget {
         final allBrgys = list.expand((m) => m.barangays).take(5).toList();
         if (allBrgys.isEmpty) {
           return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.pageHorizontal,
+            ),
             child: Text('No barangay stations registered.'),
           );
         }
@@ -1080,9 +1098,7 @@ class _AdminBarangayStationCard extends StatelessWidget {
         vertical: 4,
       ),
       decoration: BoxDecoration(
-        color: isDark
-            ? theme.colorScheme.surfaceContainerHigh
-            : Colors.white,
+        color: isDark ? theme.colorScheme.surfaceContainerHigh : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
@@ -1218,7 +1234,7 @@ class _BhwAccountsListState extends ConsumerState<BhwAccountsList> {
               ),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: 'Search BHW by name, barangay, or phone...',
+                  hintText: 'Search BHWs...',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -1299,7 +1315,7 @@ class _ParentAccountsListState extends ConsumerState<ParentAccountsList> {
               ),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: 'Search parent by name, barangay, or phone...',
+                  hintText: 'Search parents...',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -1397,7 +1413,9 @@ class _AdminUserCard extends StatelessWidget {
                             ? Icons.medical_services_rounded
                             : Icons.family_restroom_rounded,
                         size: 20,
-                        color: isBhw ? AppColors.primary : const Color(0xFF8B5CF6),
+                        color: isBhw
+                            ? AppColors.primary
+                            : const Color(0xFF8B5CF6),
                       ),
                     ),
                     Container(
@@ -1442,7 +1460,9 @@ class _AdminUserCard extends StatelessWidget {
                               color: isActive
                                   ? AppColors.successLight
                                   : AppColors.errorLight,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                             ),
                             child: Text(
                               isActive ? 'ACTIVE' : 'DISABLED',
@@ -1594,63 +1614,22 @@ class ManageBarangayDataScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final coverage = ref.watch(municipalCoverageProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Barangay Catchment Stations'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            tooltip: 'Add Barangay',
-            onPressed: () => showAddBarangayDialog(context, ref),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Barangay & Targets')),
       body: coverage.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(message: e.toString()),
-        data: (municipalities) => ListView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          children: [
-            for (final mun in municipalities) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Row(
-                  children: [
-                    Text(
-                      mun.municipality.name,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        '${mun.totalBarangays} Stations',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              ...mun.barangays.map(
-                (b) => _AdminBarangayStationCard(barangay: b),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ],
-        ),
+        data: (municipalities) {
+          final barangay =
+              municipalities
+                  .expand((m) => m.barangays)
+                  .where((b) => b.id == LocationData.defaultBarangayId)
+                  .firstOrNull ??
+              LocationData.defaultBarangay;
+          return ListView(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            children: [_AdminBarangayStationCard(barangay: barangay)],
+          );
+        },
       ),
     );
   }
@@ -1702,7 +1681,7 @@ class _AllChildrenRecordsListState
               ),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: 'Search child name, guardian, or barangay...',
+                  hintText: 'Search children...',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -1738,34 +1717,32 @@ class _AllChildrenRecordsListState
                     label: 'Overdue Only',
                     isSelected: _statusFilter == VaccineStatus.overdue,
                     color: AppColors.error,
-                    onTap: () => setState(
-                      () => _statusFilter = VaccineStatus.overdue,
-                    ),
+                    onTap: () =>
+                        setState(() => _statusFilter = VaccineStatus.overdue),
                   ),
                   const SizedBox(width: 8),
                   _FilterStatusPill(
                     label: 'Due Only',
                     isSelected: _statusFilter == VaccineStatus.due,
                     color: AppColors.warning,
-                    onTap: () => setState(() => _statusFilter = VaccineStatus.due),
+                    onTap: () =>
+                        setState(() => _statusFilter = VaccineStatus.due),
                   ),
                   const SizedBox(width: 8),
                   _FilterStatusPill(
                     label: 'Upcoming',
                     isSelected: _statusFilter == VaccineStatus.upcoming,
                     color: AppColors.info,
-                    onTap: () => setState(
-                      () => _statusFilter = VaccineStatus.upcoming,
-                    ),
+                    onTap: () =>
+                        setState(() => _statusFilter = VaccineStatus.upcoming),
                   ),
                   const SizedBox(width: 8),
                   _FilterStatusPill(
                     label: 'Completed',
                     isSelected: _statusFilter == VaccineStatus.completed,
                     color: AppColors.success,
-                    onTap: () => setState(
-                      () => _statusFilter = VaccineStatus.completed,
-                    ),
+                    onTap: () =>
+                        setState(() => _statusFilter = VaccineStatus.completed),
                   ),
                 ],
               ),
@@ -1828,8 +1805,8 @@ class _FilterStatusPill extends StatelessWidget {
             color: isSelected
                 ? activeColor
                 : (isDark
-                    ? Theme.of(context).colorScheme.surfaceContainerHigh
-                    : Colors.white),
+                      ? Theme.of(context).colorScheme.surfaceContainerHigh
+                      : Colors.white),
             borderRadius: BorderRadius.circular(AppRadius.pill),
             border: Border.all(
               color: isSelected
@@ -1864,7 +1841,9 @@ class _AdminChildRecordCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isMale = child.sex.toLowerCase().startsWith('m');
-    final avatarColor = isMale ? const Color(0xFF3B82F6) : const Color(0xFFEC4899);
+    final avatarColor = isMale
+        ? const Color(0xFF3B82F6)
+        : const Color(0xFFEC4899);
 
     final location = [
       child.barangayName,
@@ -1926,7 +1905,10 @@ class _AdminChildRecordCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          StatusChip(status: child.overallStatus, compact: true),
+                          StatusChip(
+                            status: child.overallStatus,
+                            compact: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -2006,7 +1988,7 @@ class MonitorRecordsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Monitor Child Records')),
+      appBar: AppBar(title: const Text('Child Records')),
       body: const AllChildrenRecordsList(),
     );
   }
@@ -2093,21 +2075,19 @@ class _CoverageAnalyticsScreenState
           // 2. WHO Programmatic Retention
           const SectionHeader(
             title: 'WHO Programmatic Retention',
-            subtitle: 'Routine immunization completion standards',
+            subtitle: 'Vaccine completion',
           ),
           _AdminProgrammaticRetentionCard(stats: s),
 
-          // 3. Municipal Coverage Comparison
-          const SectionHeader(
-            title: 'Municipal Catchment Coverage',
-            subtitle: 'Municipality of Carmen and regional health offices',
-          ),
+          // 3. Barangay Puyat Coverage
+          const SectionHeader(title: 'Barangay Puyat Coverage'),
           municipalCoverage.when(
             data: (list) => Column(
               children: list.map((mun) {
                 final onTarget =
                     mun.coveragePercent >= mun.municipality.targetCoverage;
-                final isSelected = mun.municipality.id == _selectedMunicipalityId;
+                final isSelected =
+                    mun.municipality.id == _selectedMunicipalityId;
                 return Container(
                   margin: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.pageHorizontal,
@@ -2116,19 +2096,20 @@ class _CoverageAnalyticsScreenState
                   decoration: BoxDecoration(
                     color: isSelected
                         ? (Theme.of(context).brightness == Brightness.dark
-                            ? AppColors.primary.withValues(alpha: 0.15)
-                            : AppColors.primaryLight)
+                              ? AppColors.primary.withValues(alpha: 0.15)
+                              : AppColors.primaryLight)
                         : (Theme.of(context).brightness == Brightness.dark
-                            ? Theme.of(context).colorScheme.surfaceContainerHigh
-                            : Colors.white),
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh
+                              : Colors.white),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     border: Border.all(
                       color: isSelected
                           ? AppColors.primary
-                          : Theme.of(context)
-                              .colorScheme
-                              .outlineVariant
-                              .withValues(alpha: 0.7),
+                          : Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant.withValues(alpha: 0.7),
                       width: isSelected ? 1.5 : 1,
                     ),
                   ),
@@ -2171,15 +2152,16 @@ class _CoverageAnalyticsScreenState
                               '${mun.totalBarangays} stations · ${mun.totalChildren} registered infants · Target ${mun.municipality.targetCoverage}%',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 8),
                             ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                               child: ProgressBar(
                                 progress: mun.coveragePercent,
                                 height: 6,
@@ -2201,38 +2183,39 @@ class _CoverageAnalyticsScreenState
           ),
 
           // 4. Municipal Target Roadmap
-          const SectionHeader(
-            title: 'LGU Quarterly Target Roadmap',
-            subtitle: 'Milestone tracking toward Universal Health Coverage',
-          ),
+          const SectionHeader(title: 'Quarterly Targets'),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.pageHorizontal,
               vertical: 4,
             ),
-            child: DropdownButtonFormField<String>(
-              decoration: InputDecoration(
-                labelText: 'Select Municipality',
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.3),
                 ),
               ),
-              initialValue: _selectedMunicipalityId,
-              items: municipalCoverage.maybeWhen(
-                data: (list) => list
-                    .map(
-                      (m) => DropdownMenuItem(
-                        value: m.municipality.id,
-                        child: Text(m.municipality.name),
-                      ),
-                    )
-                    .toList(),
-                orElse: () => [],
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_city_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Municipality of Carmen, Surigao del Sur',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
-              onChanged: (v) {
-                if (v != null) setState(() => _selectedMunicipalityId = v);
-              },
             ),
           ),
           const SizedBox(height: 8),
@@ -2248,10 +2231,9 @@ class _CoverageAnalyticsScreenState
                     : Colors.white,
                 borderRadius: BorderRadius.circular(AppRadius.xl),
                 border: Border.all(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: 0.7),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.7),
                 ),
               ),
               child: Column(
@@ -2293,8 +2275,9 @@ class _CoverageAnalyticsScreenState
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _statusColor(m.status)
-                                            .withValues(alpha: 0.15),
+                                        color: _statusColor(
+                                          m.status,
+                                        ).withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(
                                           AppRadius.pill,
                                         ),
@@ -2315,15 +2298,16 @@ class _CoverageAnalyticsScreenState
                                   'Current: ${m.currentPercent.toStringAsFixed(1)}% · Target: ${m.targetPercent.toStringAsFixed(1)}%',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 ClipRRect(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.pill),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
                                   child: ProgressBar(
                                     progress: m.currentPercent,
                                     height: 6,
@@ -2349,10 +2333,7 @@ class _CoverageAnalyticsScreenState
           ),
 
           // 5. Low Coverage Priority Alert Section
-          const SectionHeader(
-            title: 'Catch-Up Campaign Stations (<70%)',
-            subtitle: 'Immediate mobile outreach required',
-          ),
+          const SectionHeader(title: 'Low Coverage (<70%)'),
           municipalCoverage.maybeWhen(
             data: (list) {
               final lowBrgys = list
@@ -2439,7 +2420,8 @@ class AdminDefaultersList extends ConsumerStatefulWidget {
   const AdminDefaultersList({super.key});
 
   @override
-  ConsumerState<AdminDefaultersList> createState() => _AdminDefaultersListState();
+  ConsumerState<AdminDefaultersList> createState() =>
+      _AdminDefaultersListState();
 }
 
 class _AdminDefaultersListState extends ConsumerState<AdminDefaultersList> {
@@ -2552,10 +2534,7 @@ class _AdminDefaulterCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: urgencyColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -2588,10 +2567,7 @@ class _AdminDefaulterCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -2654,7 +2630,10 @@ class _AdminDefaulterCard extends StatelessWidget {
                   );
                 },
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(0, 32),
                 ),
                 icon: const Icon(Icons.assignment_ind_rounded, size: 14),
@@ -2677,7 +2656,10 @@ class _AdminDefaulterCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   minimumSize: const Size(0, 32),
                 ),
                 icon: const Icon(Icons.sms_rounded, size: 14),
@@ -2700,7 +2682,7 @@ class AdminDefaulterMonitoringScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Defaulter Surveillance')),
+      appBar: AppBar(title: const Text('Defaulters')),
       body: const AdminDefaultersList(),
     );
   }
@@ -2732,7 +2714,7 @@ class AdminReportsScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'DOH FHSIS & LGU Reporting',
+                  'DOH & LGU Reports',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -2741,7 +2723,7 @@ class AdminReportsScreen extends ConsumerWidget {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  'Generate verified routine immunization summaries, defaulter line-lists, and standard RFC 4180 CSV exports for regional health offices.',
+                  'Create immunization summaries and CSV reports.',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 12.5,
@@ -2753,25 +2735,26 @@ class AdminReportsScreen extends ConsumerWidget {
           ),
 
           const SectionHeader(
-            title: 'Standard Clinical Reports',
-            subtitle: 'Pre-formatted regulatory reports',
+            title: 'Reports',
+            subtitle: 'Ready-to-use reports',
           ),
 
           _AdminReportCard(
-            title: 'Barangay Puyat Official PDF Report',
-            description:
-                'Executive modern A4 layout with 7-Purok breakdown, surveillance line-list, and official RHU signatures.',
+            title: 'Puyat PDF Report',
+            description: 'Coverage, doses, defaulters & signatures.',
             icon: Icons.picture_as_pdf_rounded,
             color: const Color(0xFF1E3A8A),
             format: 'Executive PDF',
             onTap: () {
               final stats = ref.read(coverageStatsProvider).value;
               final user = ref.read(authStateProvider).value;
-              final children = ref.read(
-                childrenProvider(
-                  ChildFilter(barangayId: LocationData.defaultBarangayId),
-                ),
-              ).value;
+              final children = ref
+                  .read(
+                    childrenProvider(
+                      ChildFilter(barangayId: LocationData.defaultBarangayId),
+                    ),
+                  )
+                  .value;
               final defaulters = ref
                   .read(defaultersProvider(LocationData.defaultBarangayId))
                   .value;
@@ -2787,8 +2770,7 @@ class AdminReportsScreen extends ConsumerWidget {
 
           _AdminReportCard(
             title: 'Immunization Summary Report',
-            description:
-                'Official monthly FIC progress, completed doses, due, and overdue breakdown.',
+            description: 'Monthly coverage and dose status.',
             icon: Icons.analytics_rounded,
             color: AppColors.primary,
             format: 'Summary & CSV',
@@ -2797,8 +2779,7 @@ class AdminReportsScreen extends ConsumerWidget {
 
           _AdminReportCard(
             title: 'Barangay Coverage Breakdown',
-            description:
-                'Station-level performance audit comparing current FIC coverage to 85% target.',
+            description: 'Barangay coverage vs. 85% target.',
             icon: Icons.location_city_rounded,
             color: const Color(0xFF0D9488),
             format: 'Summary & CSV',
@@ -2806,9 +2787,8 @@ class AdminReportsScreen extends ConsumerWidget {
           ),
 
           _AdminReportCard(
-            title: 'Defaulter & Dropout Surveillance',
-            description:
-                'Actionable line-list of children with missed routine doses for home-visitation routing.',
+            title: 'Defaulters',
+            description: 'Children overdue for routine vaccines.',
             icon: Icons.warning_amber_rounded,
             color: AppColors.error,
             format: 'Interactive Line-List',
@@ -2816,9 +2796,8 @@ class AdminReportsScreen extends ConsumerWidget {
           ),
 
           _AdminReportCard(
-            title: 'BHW Performance & Catchment Report',
-            description:
-                'Field personnel deployment audit, account status, and assigned purok jurisdictions.',
+            title: 'BHW Report',
+            description: 'BHW accounts and assigned puroks.',
             icon: Icons.medical_services_rounded,
             color: const Color(0xFF8B5CF6),
             format: 'Summary & CSV',
@@ -2927,7 +2906,9 @@ class _AdminReportCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                             ),
                             child: Text(
                               format,
@@ -2985,11 +2966,12 @@ class AdminProfileScreen extends ConsumerWidget {
                 name: user.fullName,
                 role: 'System Administrator',
                 roleIcon: Icons.shield_outlined,
-                subtitle: user.email ?? 'Healthcare Administrative Access',
+                subtitle: user.email ?? 'Administrator',
                 infoItems: [
                   ProfileInfoItem(
                     label: 'Administrative Contact',
-                    value: user.contactNumber != null &&
+                    value:
+                        user.contactNumber != null &&
                             user.contactNumber!.isNotEmpty
                         ? user.contactNumber!
                         : 'No phone registered',
@@ -3007,16 +2989,15 @@ class AdminProfileScreen extends ConsumerWidget {
                 children: [
                   QuickActionRow(
                     icon: Icons.location_city_outlined,
-                    label: 'Manage Barangay & Target Data',
-                    subtitle:
-                        'Configure catchment targets, puroks, and barangays',
+                    label: 'Barangay & Targets',
+                    subtitle: 'Manage Barangay Puyat targets',
                     onTap: () => context.push('/admin/barangay-data'),
                   ),
                   const Divider(height: 1, indent: 56),
                   QuickActionRow(
                     icon: Icons.assessment_outlined,
                     label: 'Generate & Export Reports',
-                    subtitle: 'Export CSV data and monthly EPI summaries',
+                    subtitle: 'Export monthly reports',
                     onTap: () => context.push('/admin/reports'),
                   ),
                 ],
@@ -3028,22 +3009,21 @@ class AdminProfileScreen extends ConsumerWidget {
                   QuickActionRow(
                     icon: Icons.notifications_outlined,
                     label: 'Notification Settings',
-                    subtitle: 'Configure automated SMS reminder thresholds',
+                    subtitle: 'Set SMS reminder timing',
                     onTap: () => showNotificationSettingsDialog(context),
                   ),
                   const Divider(height: 1, indent: 56),
                   QuickActionRow(
                     icon: Icons.sms_outlined,
                     label: 'SMS Gateway Settings',
-                    subtitle:
-                        'Semaphore API key and outbound messaging quota',
+                    subtitle: 'SMS provider and quota',
                     onTap: () => showSmsSettingsDialog(context),
                   ),
                   const Divider(height: 1, indent: 56),
                   QuickActionRow(
                     icon: Icons.security_outlined,
                     label: 'Security Settings',
-                    subtitle: 'Audit logs and access control policies',
+                    subtitle: 'Access and audit logs',
                     onTap: () => showSecuritySettingsDialog(context),
                   ),
                 ],
@@ -3061,14 +3041,14 @@ class AdminProfileScreen extends ConsumerWidget {
                   QuickActionRow(
                     icon: Icons.edit_outlined,
                     label: 'Edit Profile',
-                    subtitle: 'Update administrator account information',
+                    subtitle: 'Update account details',
                     onTap: () => showEditProfileSheet(context, ref, user),
                   ),
                   const Divider(height: 1, indent: 56),
                   QuickActionRow(
                     icon: Icons.lock_outline,
                     label: 'Change Password',
-                    subtitle: 'Update administrative access credentials',
+                    subtitle: 'Update your password',
                     onTap: () => showChangePasswordDialog(context, ref),
                   ),
                 ],
@@ -3080,7 +3060,7 @@ class AdminProfileScreen extends ConsumerWidget {
                     icon: Icons.logout,
                     color: AppColors.error,
                     label: 'Log Out',
-                    subtitle: 'Sign out of administrative session',
+                    subtitle: 'Sign out',
                     onTap: () async {
                       await ref.read(authStateProvider.notifier).logout();
                       if (context.mounted) context.go('/login');
@@ -3092,6 +3072,716 @@ class AdminProfileScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// =============================================================================
+// ADMIN COMMUNITY ANNOUNCEMENTS & ADVISORIES SECTION
+// =============================================================================
+
+class _AdminAnnouncementsManagerSection extends ConsumerWidget {
+  const _AdminAnnouncementsManagerSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final announcementsAsync = ref.watch(announcementsProvider(false));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return announcementsAsync.when(
+      data: (list) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeader(
+              title: 'Announcements',
+              subtitle: 'Alerts for Barangay Puyat',
+              actionLabel: '+ Broadcast Notice',
+              onAction: () => showCreateAnnouncementDialog(context, ref),
+            ),
+            if (list.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                  vertical: 6,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.campaign_outlined,
+                        color: AppColors.primary,
+                        size: 28,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'No announcements published yet. Tap "+ Broadcast Notice" to dispatch advisories.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ...list.take(2).map((ann) {
+                final isUrgent =
+                    ann.priority == AnnouncementPriority.urgent ||
+                    ann.priority == AnnouncementPriority.emergency;
+
+                return Container(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageHorizontal,
+                    vertical: 6,
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF132238) : Colors.white,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: isUrgent
+                          ? AppColors.error.withValues(alpha: 0.4)
+                          : (isDark
+                                ? const Color(0xFF263C5D)
+                                : AppColors.primaryMuted.withValues(
+                                    alpha: 0.8,
+                                  )),
+                      width: isUrgent ? 1.5 : 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.2 : 0.04,
+                        ),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isUrgent
+                                  ? AppColors.errorLight
+                                  : (isDark
+                                        ? AppColors.primary.withValues(
+                                            alpha: 0.25,
+                                          )
+                                        : AppColors.primaryLight),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              ann.category.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: isUrgent
+                                    ? AppColors.error
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (isUrgent)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.error,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'URGENT',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          const Spacer(),
+                          Text(
+                            DateFormat('MMM d, yyyy').format(ann.createdAt),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(fontSize: 11),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: AppColors.error,
+                            ),
+                            tooltip: 'Delete Announcement',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Delete Announcement?'),
+                                  content: Text(
+                                    'Are you sure you want to remove "${ann.title}"?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.error,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(true),
+                                      child: const Text(
+                                        'Delete',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm == true) {
+                                await ref
+                                    .read(dataRepositoryProvider)
+                                    .deleteAnnouncement(ann.id);
+                                ref.invalidate(announcementsProvider);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        ann.title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        ann.content,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.person_outline,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Author: ${ann.authorName}',
+                            style: Theme.of(
+                              context,
+                            ).textTheme.bodySmall?.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+// =============================================================================
+// ADMIN COMMUNITY SERVICE REQUESTS OVERVIEW SECTION
+// =============================================================================
+
+class _AdminServiceRequestsOverviewSection extends ConsumerWidget {
+  const _AdminServiceRequestsOverviewSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestsAsync = ref.watch(
+      serviceRequestsProvider(const ServiceRequestFilter()),
+    );
+    return requestsAsync.when(
+      data: (requests) {
+        final submitted = requests
+            .where((r) => r.status == RequestStatus.submitted)
+            .length;
+        final processing = requests
+            .where((r) => r.status == RequestStatus.processing)
+            .length;
+        final needsAttention = submitted + processing;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeader(title: 'Requests'),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.pageHorizontal,
+              ),
+              child: Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  leading: Icon(
+                    Icons.assignment_outlined,
+                    color: needsAttention > 0
+                        ? AppColors.warning
+                        : AppColors.success,
+                  ),
+                  title: Text(
+                    needsAttention == 0
+                        ? 'All requests up to date'
+                        : '$needsAttention need attention',
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => _showAdminRequestsAuditSheet(context, ref),
+                    child: const Text('Open'),
+                  ),
+                  onTap: () => _showAdminRequestsAuditSheet(context, ref),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+void _showAdminRequestsAuditSheet(BuildContext context, WidgetRef ref) {
+  showModalBottomSheet(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => const _AdminRequestsAuditSheetContent(),
+  );
+}
+
+class _AdminRequestsAuditSheetContent extends ConsumerStatefulWidget {
+  const _AdminRequestsAuditSheetContent();
+
+  @override
+  ConsumerState<_AdminRequestsAuditSheetContent> createState() =>
+      _AdminRequestsAuditSheetContentState();
+}
+
+class _AdminRequestsAuditSheetContentState
+    extends ConsumerState<_AdminRequestsAuditSheetContent> {
+  RequestStatus? _statusFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final requestsAsync = ref.watch(
+      serviceRequestsProvider(const ServiceRequestFilter()),
+    );
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'All Barangay Service Requests',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('All'),
+                          selected: _statusFilter == null,
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = null),
+                        ),
+                        const SizedBox(width: 6),
+                        ...RequestStatus.values.map(
+                          (s) => Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: FilterChip(
+                              label: Text(s.label),
+                              selected: _statusFilter == s,
+                              onSelected: (_) => setState(
+                                () => _statusFilter = _statusFilter == s
+                                    ? null
+                                    : s,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: requestsAsync.when(
+                loading: () => const LoadingView(),
+                error: (e, _) => ErrorView(message: e.toString()),
+                data: (list) {
+                  final filtered = _statusFilter == null
+                      ? list
+                      : list.where((r) => r.status == _statusFilter).toList();
+
+                  if (filtered.isEmpty) {
+                    return const Center(child: Text('No requests found.'));
+                  }
+
+                  return ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (ctx, i) {
+                      final req = filtered[i];
+                      return Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  req.type.label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                RequestStatusBadge(status: req.status),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${req.residentName} (${req.purokName ?? "Purok"}) · Ref: ${req.referenceNumber}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(req.notes),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// CREATE ANNOUNCEMENT DIALOG
+// =============================================================================
+
+void showCreateAnnouncementDialog(BuildContext context, WidgetRef ref) {
+  showDialog(
+    context: context,
+    builder: (ctx) => const _CreateAnnouncementDialog(),
+  );
+}
+
+class _CreateAnnouncementDialog extends ConsumerStatefulWidget {
+  const _CreateAnnouncementDialog();
+
+  @override
+  ConsumerState<_CreateAnnouncementDialog> createState() =>
+      _CreateAnnouncementDialogState();
+}
+
+class _CreateAnnouncementDialogState
+    extends ConsumerState<_CreateAnnouncementDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleController = TextEditingController();
+  final _contentController = TextEditingController();
+  String _category = 'Immunization Campaign';
+  AnnouncementPriority _priority = AnnouncementPriority.normal;
+  bool _isPublishing = false;
+
+  final _categories = const [
+    'Immunization Campaign',
+    'Clinic Advisory',
+    'Health Advisory',
+    'Weather Advisory',
+    'Community General',
+  ];
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _publish() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isPublishing = true);
+    try {
+      final user = ref.read(authStateProvider).value;
+      final author = user != null
+          ? '${user.fullName} (Administrator)'
+          : 'Carmen RHU Administrator';
+
+      await ref
+          .read(dataRepositoryProvider)
+          .createAnnouncement(
+            title: _titleController.text.trim(),
+            content: _contentController.text.trim(),
+            category: _category,
+            priority: _priority,
+            authorName: author,
+            isPublished: true,
+          );
+
+      ref.invalidate(announcementsProvider);
+
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Announcement published & real-time push alert dispatched to residents!',
+            ),
+            backgroundColor: AppColors.success,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to publish: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPublishing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      title: const Row(
+        children: [
+          Icon(Icons.campaign, color: AppColors.primary),
+          SizedBox(width: 8),
+          Text(
+            'Broadcast Announcement',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'CATEGORY',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
+                items: _categories
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (val) => setState(() => _category = val!),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'PRIORITY LEVEL',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: AnnouncementPriority.values.map((p) {
+                  final isSelected = _priority == p;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(p.name.toUpperCase()),
+                      selected: isSelected,
+                      selectedColor: p == AnnouncementPriority.urgent
+                          ? AppColors.errorLight
+                          : AppColors.primaryLight,
+                      labelStyle: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: p == AnnouncementPriority.urgent
+                            ? AppColors.error
+                            : AppColors.primary,
+                      ),
+                      onSelected: (_) => setState(() => _priority = p),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'ANNOUNCEMENT TITLE',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _titleController,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Please enter title'
+                    : null,
+                decoration: InputDecoration(
+                  hintText: 'e.g. Puyat Mass Catch-Up Immunization Drive',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  contentPadding: const EdgeInsets.all(12),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'CONTENT / ADVISORY DETAILS',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _contentController,
+                maxLines: 4,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Please enter content'
+                    : null,
+                decoration: InputDecoration(
+                  hintText:
+                      'Provide detailed instructions for residents and parents across Puyat Purok 1 to 7...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  contentPadding: const EdgeInsets.all(12),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        SecondaryButton(
+          label: 'Cancel',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        PrimaryButton(
+          label: 'Broadcast',
+          isLoading: _isPublishing,
+          onPressed: _publish,
+        ),
+      ],
     );
   }
 }

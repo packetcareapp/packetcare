@@ -119,41 +119,46 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
     final active = _activeChild;
 
     return HeroScrollPage(
-      onRefresh: () async =>
-          ref.invalidate(childrenProvider(ChildFilter(parentId: widget.user.id))),
+      onRefresh: () async {
+        ref.invalidate(childrenProvider(ChildFilter(parentId: widget.user.id)));
+        ref.invalidate(announcementsProvider(true));
+        ref.invalidate(
+          serviceRequestsProvider(
+            ServiceRequestFilter(residentId: widget.user.id),
+          ),
+        );
+      },
       hero: ScreenHero(
         title: 'Hello, ${widget.user.fullName.split(' ').first}',
         subtitle:
             '${widget.user.barangayName ?? 'Barangay Puyat'} · ${widget.user.purokName ?? 'Purok'}',
         badge: 'PARENT PORTAL',
-        trailing: IconButton(
-          onPressed: () => context.push('/parent/notifications'),
-          icon: const Icon(Icons.notifications_outlined, color: Colors.white),
-        ),
         bottom: StatsBand(
           items: [
             StatItem(
               value: '${widget.children.length}',
               label: 'Children',
               icon: Icons.child_care_outlined,
+              onTap: () => context.push('/parent/children'),
             ),
             StatItem(
               value: '$dueCount',
               label: 'Needs review',
               color: dueCount > 0 ? AppColors.warning : AppColors.success,
               icon: Icons.vaccines_outlined,
-            ),
-            StatItem(
-              value: widget.children.isEmpty
-                  ? '—'
-                  : (active?.overallStatus.label ?? '—'),
-              label: 'Active status',
-              icon: Icons.flag_outlined,
+              onTap: () {
+                if (active != null) {
+                  context.push('/parent/child/${active.id}');
+                } else if (widget.children.isNotEmpty) {
+                  context.push('/parent/children');
+                }
+              },
             ),
           ],
         ),
       ),
       children: [
+        const _BarangayPuyatAnnouncementsStrip(),
         if (widget.children.isNotEmpty) ...[
           _ChildSelectorBar(
             children: widget.children,
@@ -161,8 +166,6 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
             onSelected: (child) => setState(() => _selectedChildId = child.id),
             onAdd: () => context.push('/parent/register-child'),
           ),
-          if (active != null) _ParentHeroBentoCard(child: active),
-          if (active != null) _NextAppointmentCard(child: active),
         ] else ...[
           Container(
             margin: const EdgeInsets.symmetric(
@@ -194,14 +197,14 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
                 const SizedBox(height: 16),
                 Text(
                   'Welcome to Paket Care',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Register your child to track routine immunization schedules and receive clinical clinic alerts.',
+                  'Add a child to track vaccines.',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
@@ -214,76 +217,133 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
             ),
           ),
         ],
-        _BentoCareStrip(user: widget.user),
-        const SizedBox(height: 8),
-        if (dueCount > 0)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: AlertStrip(
-              message:
-                  '$dueCount child${dueCount > 1 ? 'ren need' : ' needs'} immunization review this period.',
-              icon: Icons.warning_amber_rounded,
-              color: AppColors.warning,
-              bgColor: AppColors.warningLight,
-              onTap: () {
-                if (active != null) {
-                  context.push('/parent/schedule/${active.id}');
-                }
-              },
-            ),
+        const SectionHeader(title: 'Services'),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageHorizontal,
           ),
-        if (active != null) ...[
-          const SectionHeader(
-            title: 'Upcoming vaccinations',
-            subtitle: 'Routine milestone appointments',
+          child: Row(
+            children: [
+              Expanded(
+                child: _ParentServiceShortcut(
+                  icon: Icons.assignment_turned_in_outlined,
+                  label: 'Certificate',
+                  color: AppColors.primary,
+                  onTap: () => showSubmitServiceRequestSheet(
+                    context,
+                    user: widget.user,
+                    children: widget.children,
+                    initialType: ServiceRequestType.vaccineCertificate,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ParentServiceShortcut(
+                  icon: Icons.medical_services_outlined,
+                  label: 'Clinic',
+                  color: AppColors.info,
+                  onTap: () => showSubmitServiceRequestSheet(
+                    context,
+                    user: widget.user,
+                    children: widget.children,
+                    initialType: ServiceRequestType.clinicAppointment,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ParentServiceShortcut(
+                  icon: Icons.home_repair_service_outlined,
+                  label: 'Home visit',
+                  color: AppColors.success,
+                  onTap: () => showSubmitServiceRequestSheet(
+                    context,
+                    user: widget.user,
+                    children: widget.children,
+                    initialType: ServiceRequestType.homeVisit,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ParentServiceShortcut(
+                  icon: Icons.medication_outlined,
+                  label: 'Vitamins',
+                  color: AppColors.warning,
+                  onTap: () => showSubmitServiceRequestSheet(
+                    context,
+                    user: widget.user,
+                    children: widget.children,
+                    initialType: ServiceRequestType.supplyMedicine,
+                  ),
+                ),
+              ),
+            ],
           ),
-          _UpcomingSection(child: active),
-          const SectionHeader(title: 'Immunization progress'),
-          _ProgressSection(child: active),
-        ],
-        SectionHeader(
-          title: 'My family',
-          actionLabel: 'Add child',
-          onAction: () => context.push('/parent/register-child'),
         ),
-        if (widget.children.isEmpty)
-          QuickActionRow(
-            icon: Icons.person_add_outlined,
-            label: 'Add your first child',
-            subtitle: 'Create a profile and start tracking vaccines',
-            onTap: () => context.push('/parent/register-child'),
-          )
-        else
-          ...widget.children.map(
-            (child) => ListRow(
-              title: child.fullName,
-              subtitle: '${child.ageLabel} · ${child.barangayName ?? ''}',
-              trailing: StatusChip(status: child.overallStatus, compact: true),
-              showAvatar: true,
-              onTap: () => context.push('/parent/child/${child.id}'),
+        Material(
+          color: Colors.transparent,
+          child: ExpansionTile(
+            title: const Text('More'),
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.pageHorizontal,
             ),
+            children: [
+              _BentoCareStrip(user: widget.user),
+              _ParentServiceRequestsSection(
+                user: widget.user,
+                children: widget.children,
+              ),
+            ],
           ),
-        const SectionHeader(title: 'Barangay services'),
-        ActionGrid(
-          actions: [
-            ActionGridItem(
-              icon: Icons.person_add_outlined,
-              label: 'Add family member',
-              onTap: () => context.push('/parent/register-child'),
-            ),
-            ActionGridItem(
-              icon: Icons.calendar_today_outlined,
-              label: 'Check schedule',
-              onTap: () {
-                if (active != null) {
-                  context.push('/parent/schedule/${active.id}');
-                }
-              },
-              color: AppColors.info,
-            ),
-          ],
         ),
       ],
+    );
+  }
+}
+
+class _ParentServiceShortcut extends StatelessWidget {
+  const _ParentServiceShortcut({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: SizedBox(
+          height: 72,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 21),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -318,11 +378,12 @@ class _ChildSelectorBar extends StatelessWidget {
             Builder(
               builder: (ctx) {
                 final isSelected = child.id == selectedChildId;
-                final statusColor = child.overallStatus == VaccineStatus.completed
+                final statusColor =
+                    child.overallStatus == VaccineStatus.completed
                     ? AppColors.success
                     : (child.overallStatus == VaccineStatus.overdue
-                        ? AppColors.error
-                        : AppColors.warning);
+                          ? AppColors.error
+                          : AppColors.warning);
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 10),
@@ -340,8 +401,8 @@ class _ChildSelectorBar extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? (isDark
-                                  ? AppColors.primary.withValues(alpha: 0.25)
-                                  : AppColors.primaryLight)
+                                    ? AppColors.primary.withValues(alpha: 0.25)
+                                    : AppColors.primaryLight)
                               : theme.colorScheme.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
@@ -353,8 +414,9 @@ class _ChildSelectorBar extends StatelessWidget {
                           boxShadow: isSelected
                               ? [
                                   BoxShadow(
-                                    color: AppColors.primary
-                                        .withValues(alpha: 0.15),
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.15,
+                                    ),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -405,8 +467,8 @@ class _ChildSelectorBar extends StatelessWidget {
                                             : FontWeight.w600,
                                         color: isSelected
                                             ? (isDark
-                                                ? Colors.white
-                                                : AppColors.primaryDark)
+                                                  ? Colors.white
+                                                  : AppColors.primaryDark)
                                             : theme.colorScheme.onSurface,
                                       ),
                                     ),
@@ -446,9 +508,7 @@ class _ChildSelectorBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant,
-                ),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -473,315 +533,6 @@ class _ChildSelectorBar extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ParentHeroBentoCard extends ConsumerWidget {
-  const _ParentHeroBentoCard({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final schedulesAsync = ref.watch(schedulesProvider(child.id));
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return schedulesAsync.when(
-      loading: () => const SizedBox(height: 160, child: LoadingView()),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (schedules) {
-        final progress = ImmunizationScheduleService.computeProgress(schedules);
-        final completedCount =
-            schedules.where((s) => s.status == VaccineStatus.completed).length;
-        final totalCount = schedules.length;
-
-        final nextDue = schedules
-            .where((s) =>
-                s.status == VaccineStatus.due ||
-                s.status == VaccineStatus.overdue)
-            .firstOrNull;
-        final nextUpcoming = schedules
-            .where((s) => s.status == VaccineStatus.upcoming)
-            .firstOrNull;
-        final nextTarget = nextDue ?? nextUpcoming;
-
-        final isOverdue = nextTarget?.status == VaccineStatus.overdue;
-        final isDue = nextTarget?.status == VaccineStatus.due;
-
-        final countdownBadge = nextTarget == null
-            ? 'Fully Immunized Child (FIC) 🎉'
-            : (isOverdue
-                ? '⚠️ ${nextTarget.vaccineName ?? "Dose"} Overdue'
-                : (isDue
-                    ? '🔔 ${nextTarget.vaccineName ?? "Dose"} Due this week'
-                    : '⏳ Next: ${nextTarget.vaccineName ?? "Dose"} · ${DateFormat('MMM d').format(nextTarget.scheduledDate)}'));
-
-        return Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-            vertical: 8,
-          ),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      const Color(0xFF132238),
-                      const Color(0xFF101C30),
-                    ]
-                  : [
-                      Colors.white,
-                      const Color(0xFFF4F8FF),
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark
-                  ? const Color(0xFF263C5D)
-                  : AppColors.primaryMuted.withValues(alpha: 0.8),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary
-                    .withValues(alpha: isDark ? 0.08 : 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    ProgressRing(
-                      progress: progress,
-                      size: 76,
-                      label: '${progress.toInt()}%',
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  child.fullName,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              StatusChip(
-                                status: child.overallStatus,
-                                compact: true,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${child.ageLabel} · $completedCount of $totalCount doses given',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isOverdue
-                                  ? (isDark
-                                      ? AppColors.error.withValues(alpha: 0.2)
-                                      : AppColors.errorLight)
-                                  : (isDue
-                                      ? (isDark
-                                          ? AppColors.warning
-                                              .withValues(alpha: 0.2)
-                                          : AppColors.warningLight)
-                                      : (isDark
-                                          ? AppColors.primary
-                                              .withValues(alpha: 0.2)
-                                          : AppColors.primaryLight)),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              countdownBadge,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: isOverdue
-                                    ? AppColors.error
-                                    : (isDue
-                                        ? AppColors.warning
-                                        : AppColors.primaryDark),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'DOH MILESTONE ROADMAP',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => context.push('/parent/child/${child.id}'),
-                      child: const Row(
-                        children: [
-                          Text(
-                            'Booklet Details',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                          SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 14,
-                            color: AppColors.primary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _buildMilestonePillTrack(schedules, isDark),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMilestonePillTrack(
-    List<ImmunizationSchedule> schedules,
-    bool isDark,
-  ) {
-    const milestones = ['Birth', '6 Wks', '10 Wks', '14 Wks', '9 Mos', '12 Mos'];
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (int i = 0; i < milestones.length; i++) ...[
-          Builder(
-            builder: (ctx) {
-              final label = milestones[i];
-              final matches = schedules.where(
-                (s) => (s.recommendedAge ?? '')
-                    .toLowerCase()
-                    .contains(label.toLowerCase().split(' ').first),
-              );
-              final hasCompleted = matches.isNotEmpty &&
-                  matches.every((s) => s.status == VaccineStatus.completed);
-              final hasDue = matches.any(
-                (s) =>
-                    s.status == VaccineStatus.due ||
-                    s.status == VaccineStatus.overdue,
-              );
-
-              final color = hasCompleted
-                  ? AppColors.success
-                  : (hasDue
-                      ? AppColors.warning
-                      : (isDark ? Colors.white24 : Colors.black26));
-
-              return Column(
-                children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: hasCompleted
-                          ? AppColors.success
-                          : (hasDue
-                              ? AppColors.warning.withValues(alpha: 0.2)
-                              : Colors.transparent),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: color,
-                        width: hasDue ? 2 : 1.5,
-                      ),
-                    ),
-                    child: hasCompleted
-                        ? const Icon(
-                            Icons.check,
-                            size: 14,
-                            color: Colors.white,
-                          )
-                        : (hasDue
-                            ? Center(
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.warning,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              )
-                            : null),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: hasDue || hasCompleted
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: hasCompleted
-                          ? AppColors.success
-                          : (hasDue
-                              ? AppColors.warning
-                              : (isDark ? Colors.white54 : Colors.black45)),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          if (i < milestones.length - 1)
-            Expanded(
-              child: Container(
-                height: 1.5,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: isDark ? Colors.white12 : Colors.black12,
-              ),
-            ),
-        ],
-      ],
     );
   }
 }
@@ -897,7 +648,9 @@ class _BentoCareStrip extends StatelessWidget {
                         onTap: () {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Calling Barangay Health Worker...'),
+                              content: Text(
+                                'Calling Barangay Health Worker...',
+                              ),
                               duration: Duration(seconds: 2),
                             ),
                           );
@@ -943,10 +696,7 @@ class _BentoCareStrip extends StatelessWidget {
                   const SizedBox(height: 10),
                   const Text(
                     'Barangay Health Worker',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -965,227 +715,26 @@ class _BentoCareStrip extends StatelessWidget {
   }
 }
 
-class _NextAppointmentCard extends ConsumerWidget {
-  const _NextAppointmentCard({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final schedulesAsync = ref.watch(schedulesProvider(child.id));
-
-    return schedulesAsync.maybeWhen(
-      data: (schedules) {
-        if (schedules.isEmpty) return const SizedBox.shrink();
-        final dueOrOverdue = schedules
-            .where((s) =>
-                s.status == VaccineStatus.due ||
-                s.status == VaccineStatus.overdue)
-            .firstOrNull;
-        final target = dueOrOverdue ??
-            schedules
-                .where((s) => s.status == VaccineStatus.upcoming)
-                .firstOrNull;
-        if (target == null) return const SizedBox.shrink();
-
-        final isOverdue = target.status == VaccineStatus.overdue;
-        final isDue = target.status == VaccineStatus.due;
-        final accentColor = isOverdue
-            ? AppColors.error
-            : (isDue ? AppColors.warning : AppColors.primary);
-        final badgeText = isOverdue
-            ? 'OVERDUE'
-            : (isDue ? 'DUE THIS WEEK' : 'NEXT APPOINTMENT');
-
-        return Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-            vertical: 8,
-          ),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? accentColor.withValues(alpha: 0.12)
-                : accentColor.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.35),
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: accentColor,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    DateFormat('MMM d, yyyy').format(target.scheduledDate),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: accentColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                target.vaccineName ?? 'Vaccine Dose',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'For ${child.fullName} (${child.ageLabel}) · Recommended at ${target.recommendedAge ?? "schedule"}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '${child.barangayName ?? "Barangay"} Health Station · 8 AM - 3 PM',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: () => context.push('/parent/child/${child.id}'),
-                    child: const Text('View Card →'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
-      orElse: () => const SizedBox.shrink(),
-    );
-  }
-}
-
-class _UpcomingSection extends ConsumerWidget {
-  const _UpcomingSection({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final schedules = ref.watch(schedulesProvider(child.id));
-    return schedules.when(
-      data: (list) {
-        final upcoming =
-            list.where((s) => s.status == VaccineStatus.upcoming).take(3);
-        if (upcoming.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text('All caught up!'),
-          );
-        }
-        return Column(
-          children: upcoming
-              .map(
-                (s) => ListRow(
-                  title: s.vaccineName ?? '',
-                  subtitle: DateFormat('MMM d, yyyy').format(s.scheduledDate),
-                  trailing: StatusChip(status: s.status),
-                ),
-              )
-              .toList(),
-        );
-      },
-      loading: () => const LoadingView(),
-      error: (e, _) => ErrorView(message: e.toString()),
-    );
-  }
-}
-
-class _ProgressSection extends ConsumerWidget {
-  const _ProgressSection({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final schedules = ref.watch(schedulesProvider(child.id));
-    return schedules.when(
-      data: (list) {
-        final progress = ImmunizationScheduleService.computeProgress(list);
-        return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-          ),
-          child: AccentSection(
-            child: Row(
-              children: [
-                ProgressRing(progress: progress, size: 90, label: 'Done'),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Overall Progress',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 10),
-                      ProgressBar(progress: progress, height: 10),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${list.where((s) => s.status == VaccineStatus.completed).length} of ${list.length} vaccines completed',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-      loading: () => const SizedBox(),
-      error: (_, _) => const SizedBox(),
-    );
-  }
-}
-
-class ParentChildListScreen extends ConsumerWidget {
+class ParentChildListScreen extends ConsumerStatefulWidget {
   const ParentChildListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ParentChildListScreen> createState() =>
+      _ParentChildListScreenState();
+}
+
+class _ParentChildListScreenState extends ConsumerState<ParentChildListScreen> {
+  final _searchController = TextEditingController();
+  VaccineStatus? _statusFilter;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
     if (user == null) return const LoadingView();
 
@@ -1198,41 +747,255 @@ class ParentChildListScreen extends ConsumerWidget {
         title: 'My Family',
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
-            tooltip: 'Add family member',
+            icon: const Icon(Icons.person_add_outlined),
+            tooltip: 'Register Child',
             onPressed: () => context.push('/parent/register-child'),
           ),
         ],
       ),
       body: childrenAsync.when(
         loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: e.toString()),
+        error: (e, _) => ErrorView(
+          message: e.toString(),
+          onRetry: () =>
+              ref.invalidate(childrenProvider(ChildFilter(parentId: user.id))),
+        ),
         data: (children) {
           if (children.isEmpty) {
             return EmptyState(
-              message: 'No family members registered yet.',
-              actionLabel: 'Add member',
+              title: 'No Registered Children',
+              message:
+                  'Register your children to monitor their routine immunization schedules and receive clinical clinic alerts.',
+              actionLabel: 'Register First Child',
               onAction: () => context.push('/parent/register-child'),
             );
           }
-          return ListView.builder(
-            itemCount: children.length,
-            itemBuilder: (_, i) {
-              final child = children[i];
-              return ListRow(
-                title: child.fullName,
-                subtitle:
-                    '${child.ageLabel} · ${child.barangayName}/${child.purokName}',
-                trailing: StatusChip(
-                  status: child.overallStatus,
-                  compact: true,
-                ),
-                showAvatar: true,
-                onTap: () => context.push('/parent/child/${child.id}'),
-              );
+
+          final query = _searchController.text.trim().toLowerCase();
+          final filtered = children.where((child) {
+            if (_statusFilter != null) {
+              if (_statusFilter == VaccineStatus.due) {
+                if (child.overallStatus != VaccineStatus.due &&
+                    child.overallStatus != VaccineStatus.overdue) {
+                  return false;
+                }
+              } else if (child.overallStatus != _statusFilter) {
+                return false;
+              }
+            }
+            if (query.isNotEmpty) {
+              return child.fullName.toLowerCase().contains(query);
+            }
+            return true;
+          }).toList();
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(childrenProvider(ChildFilter(parentId: user.id)));
             },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                const SizedBox(height: 12),
+                AppSearchBar(
+                  controller: _searchController,
+                  hint: 'Search children by name...',
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageHorizontal,
+                  ),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: Text('All (${children.length})'),
+                        selected: _statusFilter == null,
+                        onSelected: (_) => setState(() => _statusFilter = null),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(
+                        label: Text(
+                          'Needs Review (${children.where((c) => c.overallStatus == VaccineStatus.due || c.overallStatus == VaccineStatus.overdue).length})',
+                        ),
+                        selected: _statusFilter == VaccineStatus.due,
+                        selectedColor: AppColors.warningLight,
+                        onSelected: (_) => setState(
+                          () =>
+                              _statusFilter = _statusFilter == VaccineStatus.due
+                              ? null
+                              : VaccineStatus.due,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(
+                        label: Text(
+                          'Completed (${children.where((c) => c.overallStatus == VaccineStatus.completed).length})',
+                        ),
+                        selected: _statusFilter == VaccineStatus.completed,
+                        selectedColor: AppColors.successLight,
+                        onSelected: (_) => setState(
+                          () => _statusFilter =
+                              _statusFilter == VaccineStatus.completed
+                              ? null
+                              : VaccineStatus.completed,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Center(
+                      child: Text(
+                        'No children matching current filter.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  ...filtered.map(
+                    (child) => _ParentFamilyMemberCard(child: child),
+                  ),
+                const SizedBox(height: 24),
+              ],
+            ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ParentFamilyMemberCard extends ConsumerWidget {
+  const _ParentFamilyMemberCard({required this.child});
+  final Child child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final schedulesAsync = ref.watch(schedulesProvider(child.id));
+
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.pageHorizontal,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF132238) : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF263C5D)
+              : AppColors.primaryMuted.withValues(alpha: 0.8),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => context.push('/parent/child/${child.id}'),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      child.fullName.isNotEmpty
+                          ? child.fullName[0].toUpperCase()
+                          : 'C',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              child.fullName,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          StatusChip(
+                            status: child.overallStatus,
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${child.ageLabel} · ${child.sex} · ${child.purokName ?? "Purok 1"}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      schedulesAsync.maybeWhen(
+                        data: (schedules) {
+                          final completed = schedules
+                              .where((s) => s.status == VaccineStatus.completed)
+                              .length;
+                          return Text(
+                            '$completed of ${schedules.length} doses administered',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color:
+                                  completed == schedules.length &&
+                                      schedules.isNotEmpty
+                                  ? AppColors.success
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                        },
+                        orElse: () => const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1274,9 +1037,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
   @override
   void initState() {
     super.initState();
-    final firstPurok =
-        LocationData.puroksForBarangay(LocationData.defaultBarangayId)
-            .firstOrNull;
+    final firstPurok = LocationData.puroksForBarangay(
+      LocationData.defaultBarangayId,
+    ).firstOrNull;
     if (firstPurok != null) {
       _purokId = firstPurok.id;
       _purokName = firstPurok.name;
@@ -1290,7 +1053,8 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
     if (days < 30) {
       return days <= 0 ? 'Newborn' : '$days days old';
     }
-    final months = (now.year - dob.year) * 12 +
+    final months =
+        (now.year - dob.year) * 12 +
         now.month -
         dob.month -
         (now.day < dob.day ? 1 : 0);
@@ -1320,9 +1084,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _dob == null) return;
     if (_purokId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a Purok')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select a Purok')));
       return;
     }
 
@@ -1361,8 +1125,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
       barangayName: 'Barangay Puyat',
       purokName: _purokName ?? 'Purok 1',
       birthHistory: null, // Note removed per design
-      guardianName:
-          guardianFullName.isNotEmpty ? guardianFullName : null,
+      guardianName: guardianFullName.isNotEmpty ? guardianFullName : null,
       contactNumber: _contactController.text.trim().isNotEmpty
           ? _contactController.text.trim()
           : null,
@@ -1424,8 +1187,14 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isDark
-                              ? [const Color(0xFF132238), const Color(0xFF1B2F4B)]
-                              : [const Color(0xFFF0F6FF), const Color(0xFFE5EFFF)],
+                              ? [
+                                  const Color(0xFF132238),
+                                  const Color(0xFF1B2F4B),
+                                ]
+                              : [
+                                  const Color(0xFFF0F6FF),
+                                  const Color(0xFFE5EFFF),
+                                ],
                         ),
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                         border: Border.all(
@@ -1438,10 +1207,11 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                             width: 52,
                             height: 52,
                             decoration: BoxDecoration(
-                              color: (_sex == 'Male'
-                                      ? AppColors.primary
-                                      : const Color(0xFFEC4899))
-                                  .withValues(alpha: 0.15),
+                              color:
+                                  (_sex == 'Male'
+                                          ? AppColors.primary
+                                          : const Color(0xFFEC4899))
+                                      .withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: (_sex == 'Male'
@@ -1468,12 +1238,14 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                                 _childSuffixController,
                               ]),
                               builder: (context, _) {
-                                final previewName = NameFieldsGroup.formatFullName(
-                                  first: _childFirstNameController.text,
-                                  middle: _childMiddleInitialController.text,
-                                  last: _childLastNameController.text,
-                                  suffix: _childSuffixController.text,
-                                );
+                                final previewName =
+                                    NameFieldsGroup.formatFullName(
+                                      first: _childFirstNameController.text,
+                                      middle:
+                                          _childMiddleInitialController.text,
+                                      last: _childLastNameController.text,
+                                      suffix: _childSuffixController.text,
+                                    );
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -1482,7 +1254,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                                           ? 'Child Name Preview'
                                           : previewName,
                                       style: theme.textTheme.titleMedium
-                                          ?.copyWith(fontWeight: FontWeight.w800),
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1508,12 +1282,14 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: (_sex == 'Male'
-                                      ? AppColors.primary
-                                      : const Color(0xFFEC4899))
-                                  .withValues(alpha: 0.15),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.pill),
+                              color:
+                                  (_sex == 'Male'
+                                          ? AppColors.primary
+                                          : const Color(0xFFEC4899))
+                                      .withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                             ),
                             child: Text(
                               _sex.toUpperCase(),
@@ -1560,7 +1336,8 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                         );
                         if (date != null) setState(() => _dob = date);
                       },
-                      validator: (_) => _dob == null ? 'Date of birth is required' : null,
+                      validator: (_) =>
+                          _dob == null ? 'Date of birth is required' : null,
                     ),
                     const SizedBox(height: 18),
 
@@ -1568,10 +1345,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'SEX',
-                          style: theme.textTheme.labelLarge,
-                        ),
+                        Text('SEX', style: theme.textTheme.labelLarge),
                         const SizedBox(height: 8),
                         SegmentedButton<String>(
                           segments: const [
@@ -1779,8 +1553,8 @@ class ChildDetailsBody extends ConsumerWidget {
           roleColor: child.overallStatus == VaccineStatus.completed
               ? AppColors.success
               : (child.overallStatus == VaccineStatus.overdue
-                  ? AppColors.error
-                  : AppColors.warning),
+                    ? AppColors.error
+                    : AppColors.warning),
           subtitle: subtitle.isNotEmpty ? subtitle : child.ageLabel,
           infoItems: [
             ProfileInfoItem(
@@ -1938,7 +1712,7 @@ class ChildDetailsBody extends ConsumerWidget {
                 ),
                 const SectionHeader(
                   title: 'Immunization Milestones',
-                  subtitle: 'ECCD clinical schedule & records',
+                  subtitle: 'Vaccine schedule',
                 ),
                 if (schedules.isEmpty)
                   const EmptyState(message: 'No schedule records found.')
@@ -1973,8 +1747,8 @@ class ChildDetailsBody extends ConsumerWidget {
       final statusColor = allDone
           ? AppColors.success
           : (hasOverdue
-              ? AppColors.error
-              : (hasDue ? AppColors.warning : AppColors.info));
+                ? AppColors.error
+                : (hasDue ? AppColors.warning : AppColors.info));
       final statusLabel = allDone
           ? 'Completed'
           : (hasOverdue ? 'Overdue' : (hasDue ? 'Due' : 'Upcoming'));
@@ -2008,10 +1782,10 @@ class ChildDetailsBody extends ConsumerWidget {
                         allDone
                             ? Icons.check_circle_rounded
                             : (hasOverdue
-                                ? Icons.warning_rounded
-                                : (hasDue
-                                    ? Icons.schedule_rounded
-                                    : Icons.radio_button_unchecked)),
+                                  ? Icons.warning_rounded
+                                  : (hasDue
+                                        ? Icons.schedule_rounded
+                                        : Icons.radio_button_unchecked)),
                         color: statusColor,
                         size: 20,
                       ),
@@ -2094,7 +1868,9 @@ class ChildDetailsBody extends ConsumerWidget {
                                   'Remarks: ${s.remarks}',
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Theme.of(context).colorScheme.outline,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outline,
                                   ),
                                 ),
                             ],
@@ -2207,7 +1983,7 @@ class ChildDetailsBody extends ConsumerWidget {
                 ),
                 ListRow(
                   title: 'Scheduled Date',
-                  subtitle: DateFormat('EEEE, MMMM d, yyyy').format(s.scheduledDate),
+                  subtitle: DateFormat('MMM d, yyyy').format(s.scheduledDate),
                   leading: const Icon(
                     Icons.calendar_today_outlined,
                     size: 20,
@@ -2218,7 +1994,7 @@ class ChildDetailsBody extends ConsumerWidget {
                 if (s.dateGiven != null)
                   ListRow(
                     title: 'Date Administered',
-                    subtitle: DateFormat('EEEE, MMMM d, yyyy').format(s.dateGiven!),
+                    subtitle: DateFormat('MMM d, yyyy').format(s.dateGiven!),
                     leading: const Icon(
                       Icons.check_circle_outlined,
                       size: 20,
@@ -2245,9 +2021,7 @@ class ChildDetailsBody extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant,
-                ),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
               ),
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2397,17 +2171,24 @@ class TrackProgressScreen extends ConsumerWidget {
                     label: 'Completed',
                     count: completed,
                     color: AppColors.success,
+                    expand: true,
                   ),
-                  CompactCounter(label: 'Pending', count: pending),
+                  CompactCounter(
+                    label: 'Pending',
+                    count: pending,
+                    expand: true,
+                  ),
                   CompactCounter(
                     label: 'Due',
                     count: due,
                     color: AppColors.warning,
+                    expand: true,
                   ),
                   CompactCounter(
                     label: 'Overdue',
                     count: overdue,
                     color: AppColors.error,
+                    expand: true,
                   ),
                 ],
               ),
@@ -2427,24 +2208,58 @@ class TrackProgressScreen extends ConsumerWidget {
   }
 }
 
-class ParentNotificationsScreen extends ConsumerWidget {
+class ParentNotificationsScreen extends ConsumerStatefulWidget {
   const ParentNotificationsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ParentNotificationsScreen> createState() =>
+      _ParentNotificationsScreenState();
+}
+
+class _ParentNotificationsScreenState
+    extends ConsumerState<ParentNotificationsScreen> {
+  bool _unreadOnly = false;
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
     if (user == null) return const LoadingView();
 
     final notifs = ref.watch(notificationsProvider(user.id));
     return ShellTabPage(
       header: PageHeaderBar(
-        title: 'Notifications',
+        title: 'Alerts & Reminders',
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_alert_outlined),
-            tooltip: 'Trigger Real-time Push',
+            icon: const Icon(Icons.done_all_rounded),
+            tooltip: 'Mark All as Read',
             onPressed: () async {
-              await ref.read(dataRepositoryProvider).createNotification(
+              final list = notifs.valueOrNull ?? [];
+              for (final n in list) {
+                if (!n.isRead) {
+                  await ref
+                      .read(dataRepositoryProvider)
+                      .markNotificationRead(n.id);
+                }
+              }
+              ref.invalidate(notificationsProvider(user.id));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('All notifications marked as read.'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_alert_outlined),
+            tooltip: 'Send Test Push Alert',
+            onPressed: () async {
+              await ref
+                  .read(dataRepositoryProvider)
+                  .createNotification(
                     userId: user.id,
                     title: '🔔 Routine EPI Push Alert',
                     message:
@@ -2458,41 +2273,139 @@ class ParentNotificationsScreen extends ConsumerWidget {
       ),
       body: notifs.when(
         loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: e.toString()),
+        error: (e, _) => ErrorView(
+          message: e.toString(),
+          onRetry: () => ref.invalidate(notificationsProvider(user.id)),
+        ),
         data: (list) {
-          if (list.isEmpty) {
-            return const EmptyState(message: 'No notifications yet.');
-          }
-          return ListView.builder(
-            itemCount: list.length,
-            itemBuilder: (_, i) {
-              final n = list[i];
-              return ListRow(
-                title: n.title,
-                subtitle: n.message,
-                leading: Icon(
-                  n.isRead
-                      ? Icons.notifications_none
-                      : Icons.notifications_active,
-                  color: n.isRead
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : AppColors.primary,
-                ),
-                onTap: () async {
-                  await ref
-                      .read(dataRepositoryProvider)
-                      .markNotificationRead(n.id);
-                  ref.invalidate(notificationsProvider(user.id));
-                  if (context.mounted && n.childId != null) {
-                    context.push('/parent/schedule/${n.childId}');
-                  }
-                },
-              );
+          final unreadCount = list.where((n) => !n.isRead).length;
+          final displayed = _unreadOnly
+              ? list.where((n) => !n.isRead).toList()
+              : list;
+
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(notificationsProvider(user.id));
             },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageHorizontal,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: Text('All (${list.length})'),
+                        selected: !_unreadOnly,
+                        onSelected: (_) => setState(() => _unreadOnly = false),
+                      ),
+                      const SizedBox(width: 8),
+                      FilterChip(
+                        label: Text('Unread ($unreadCount)'),
+                        selected: _unreadOnly,
+                        selectedColor: AppColors.primaryLight,
+                        onSelected: (_) => setState(() => _unreadOnly = true),
+                      ),
+                    ],
+                  ),
+                ),
+                if (displayed.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(40),
+                    child: Center(
+                      child: Text(
+                        _unreadOnly
+                            ? 'No unread notifications 🎉'
+                            : 'No notifications yet.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  ...displayed.map((n) {
+                    final (icon, iconColor) = _notifStyle(n.type);
+                    return Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.pageHorizontal,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: n.isRead
+                            ? Colors.transparent
+                            : (Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.primary.withValues(alpha: 0.12)
+                                  : AppColors.primaryLight.withValues(
+                                      alpha: 0.5,
+                                    )),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: n.isRead
+                            ? null
+                            : Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.2),
+                              ),
+                      ),
+                      child: ListRow(
+                        title: n.title,
+                        subtitle: n.message,
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: iconColor.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(icon, color: iconColor, size: 20),
+                        ),
+                        trailing: n.isRead
+                            ? null
+                            : Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                        onTap: () async {
+                          if (!n.isRead) {
+                            await ref
+                                .read(dataRepositoryProvider)
+                                .markNotificationRead(n.id);
+                            ref.invalidate(notificationsProvider(user.id));
+                          }
+                          if (context.mounted && n.childId != null) {
+                            context.push('/parent/child/${n.childId}');
+                          }
+                        },
+                      ),
+                    );
+                  }),
+                const SizedBox(height: 24),
+              ],
+            ),
           );
         },
       ),
     );
+  }
+
+  (IconData, Color) _notifStyle(NotificationType type) {
+    switch (type) {
+      case NotificationType.due:
+        return (Icons.schedule_rounded, AppColors.warning);
+      case NotificationType.overdue:
+        return (Icons.warning_amber_rounded, AppColors.error);
+      case NotificationType.reminder:
+        return (Icons.event_note_rounded, AppColors.info);
+      case NotificationType.update:
+        return (Icons.check_circle_outline, AppColors.success);
+      case NotificationType.system:
+        return (Icons.campaign_outlined, AppColors.primary);
+    }
   }
 }
 
@@ -2525,7 +2438,8 @@ class ParentProfileScreen extends ConsumerWidget {
                 infoItems: [
                   ProfileInfoItem(
                     label: 'Contact Number',
-                    value: user.contactNumber != null &&
+                    value:
+                        user.contactNumber != null &&
                             user.contactNumber!.isNotEmpty
                         ? user.contactNumber!
                         : 'No phone registered',
@@ -2560,30 +2474,57 @@ class ParentProfileScreen extends ConsumerWidget {
                             if (i > 0) const Divider(height: 1, indent: 56),
                             Material(
                               color: Colors.transparent,
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      AppColors.primary.withValues(alpha: 0.12),
-                                  child: const Icon(
-                                    Icons.child_care,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                title: Text(
-                                  list[i].fullName,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${list[i].ageLabel} · ${list[i].sex}',
-                                ),
-                                trailing: StatusChip(
-                                  status: list[i].overallStatus,
-                                  compact: true,
-                                ),
+                              child: InkWell(
                                 onTap: () =>
                                     context.push('/parent/child/${list[i].id}'),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor: AppColors.primary
+                                            .withValues(alpha: 0.12),
+                                        child: const Icon(
+                                          Icons.child_care,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              list[i].fullName,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${list[i].ageLabel} · ${list[i].sex}',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      StatusChip(
+                                        status: list[i].overallStatus,
+                                        compact: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -2613,7 +2554,7 @@ class ParentProfileScreen extends ConsumerWidget {
                   QuickActionRow(
                     icon: Icons.lock_outline,
                     label: 'Change Password',
-                    subtitle: 'Update your account login password',
+                    subtitle: 'Update your password',
                     onTap: () => showChangePasswordDialog(context, ref),
                   ),
                 ],
@@ -2625,7 +2566,7 @@ class ParentProfileScreen extends ConsumerWidget {
                     icon: Icons.logout,
                     color: AppColors.error,
                     label: 'Log Out',
-                    subtitle: 'Sign out of your account on this device',
+                    subtitle: 'Sign out',
                     onTap: () async {
                       await ref.read(authStateProvider.notifier).logout();
                       if (context.mounted) context.go('/login');
@@ -2673,6 +2614,1289 @@ class ParentScheduleTabScreen extends ConsumerWidget {
           embedded: true,
         );
       },
+    );
+  }
+}
+
+// =============================================================================
+// BARANGAY PUYAT ANNOUNCEMENTS & ADVISORIES COMPONENT
+// =============================================================================
+
+class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
+  const _BarangayPuyatAnnouncementsStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final announcementsAsync = ref.watch(announcementsProvider(true));
+
+    return announcementsAsync.when(
+      data: (list) {
+        if (list.isEmpty) return const SizedBox.shrink();
+        final visibleAnnouncements = list.take(2).toList();
+        final urgent = list
+            .where(
+              (a) =>
+                  a.priority == AnnouncementPriority.urgent ||
+                  a.priority == AnnouncementPriority.emergency,
+            )
+            .firstOrNull;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (urgent != null) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                  vertical: 6,
+                ),
+                child: InkWell(
+                  onTap: () => _showAnnouncementDialog(context, urgent),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.errorLight,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(
+                        color: AppColors.error.withValues(alpha: 0.4),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(
+                            color: AppColors.error,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.campaign,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.error,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'URGENT NOTICE',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    DateFormat(
+                                      'MMM d',
+                                    ).format(urgent.createdAt),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                urgent.title,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF5A1015),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                urgent.content,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF7A1D24),
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right, color: AppColors.error),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SectionHeader(
+              title: 'Barangay Puyat Advisories',
+              subtitle: 'Health updates & clinic hours',
+            ),
+            SizedBox(
+              height: 145,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                  vertical: 4,
+                ),
+                itemCount: visibleAnnouncements.length,
+                separatorBuilder: (_, index) => const SizedBox(width: 12),
+                itemBuilder: (ctx, i) {
+                  final ann = visibleAnnouncements[i];
+                  final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                  return InkWell(
+                    onTap: () => _showAnnouncementDialog(ctx, ann),
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: Container(
+                      width: 270,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF132238) : Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF263C5D)
+                              : AppColors.primaryMuted.withValues(alpha: 0.8),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: isDark ? 0.2 : 0.04,
+                            ),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      ann.priority ==
+                                          AnnouncementPriority.urgent
+                                      ? AppColors.errorLight
+                                      : (isDark
+                                            ? AppColors.primary.withValues(
+                                                alpha: 0.25,
+                                              )
+                                            : AppColors.primaryLight),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  ann.category.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        ann.priority ==
+                                            AnnouncementPriority.urgent
+                                        ? AppColors.error
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                DateFormat('MMM d').format(ann.createdAt),
+                                style: Theme.of(
+                                  ctx,
+                                ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            ann.title,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const Spacer(),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.account_circle_outlined,
+                                size: 13,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  ann.authorName,
+                                  style: Theme.of(
+                                    ctx,
+                                  ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Text(
+                                'Read Details →',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+void _showAnnouncementDialog(BuildContext context, BarangayAnnouncement ann) {
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      actionsPadding: const EdgeInsets.all(16),
+      title: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: ann.priority == AnnouncementPriority.urgent
+                  ? AppColors.errorLight
+                  : AppColors.primaryLight,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              ann.priority == AnnouncementPriority.urgent
+                  ? Icons.warning_amber_rounded
+                  : Icons.campaign_rounded,
+              color: ann.priority == AnnouncementPriority.urgent
+                  ? AppColors.error
+                  : AppColors.primary,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ann.priority == AnnouncementPriority.urgent
+                        ? AppColors.error
+                        : AppColors.primary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    ann.category.toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  ann.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.person_pin,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Posted by ${ann.authorName} · ${DateFormat.yMMMMd().format(ann.createdAt)}',
+                  style: Theme.of(
+                    ctx,
+                  ).textTheme.bodySmall?.copyWith(fontSize: 11),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 12),
+            Text(
+              ann.content,
+              style: const TextStyle(fontSize: 14, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        SecondaryButton(
+          label: 'Close',
+          onPressed: () => Navigator.of(ctx).pop(),
+        ),
+      ],
+    ),
+  );
+}
+
+// =============================================================================
+// PARENT SERVICE REQUESTS SECTION & COMPONENTS
+// =============================================================================
+
+class _ParentServiceRequestsSection extends ConsumerWidget {
+  const _ParentServiceRequestsSection({
+    required this.user,
+    required this.children,
+  });
+
+  final AppUser user;
+  final List<Child> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestsAsync = ref.watch(
+      serviceRequestsProvider(ServiceRequestFilter(residentId: user.id)),
+    );
+
+    return requestsAsync.when(
+      data: (requests) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeader(
+              title: 'Barangay Service Requests',
+              subtitle: 'Vaccine records & clinic services',
+              actionLabel: '+ New Request',
+              onAction: () => showSubmitServiceRequestSheet(
+                context,
+                user: user,
+                children: children,
+              ),
+            ),
+            if (requests.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                  vertical: 6,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.assignment_outlined,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Need an Immunization Certificate?',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Request stamped certificates, consultations, or BHW home visits.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => showSubmitServiceRequestSheet(
+                          context,
+                          user: user,
+                          children: children,
+                        ),
+                        child: const Text('Request'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ...requests.map(
+                (req) => _ParentServiceRequestCard(
+                  request: req,
+                  onTap: () => _showRequestDetailSheet(context, req, ref),
+                ),
+              ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _ParentServiceRequestCard extends StatelessWidget {
+  const _ParentServiceRequestCard({required this.request, required this.onTap});
+
+  final ServiceRequest request;
+  final VoidCallback onTap;
+
+  IconData _iconForType(ServiceRequestType type) {
+    switch (type) {
+      case ServiceRequestType.vaccineCertificate:
+        return Icons.verified_user_outlined;
+      case ServiceRequestType.clinicAppointment:
+        return Icons.medical_services_outlined;
+      case ServiceRequestType.homeVisit:
+        return Icons.home_repair_service_outlined;
+      case ServiceRequestType.supplyMedicine:
+        return Icons.medication_outlined;
+      case ServiceRequestType.recordCorrection:
+        return Icons.edit_document;
+      case ServiceRequestType.generalInquiry:
+        return Icons.help_outline;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.pageHorizontal,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF132238) : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF263C5D)
+              : AppColors.primaryMuted.withValues(alpha: 0.8),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        _iconForType(request.type),
+                        color: AppColors.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            request.type.label,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Ref: ${request.referenceNumber}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: 'monospace',
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    RequestStatusBadge(status: request.status),
+                  ],
+                ),
+                if (request.childName != null &&
+                    request.childName!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.child_care,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Child: ${request.childName}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  request.notes,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 12),
+                RequestStatusStepper(
+                  status: request.status,
+                  rejectionReason: request.rejectionReason,
+                ),
+                if (request.status == RequestStatus.ready) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F2E1E)
+                          : AppColors.successLight,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.success.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: AppColors.success,
+                          size: 18,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Ready for pickup at Barangay Puyat Health Station!',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (request.staffNotes != null &&
+                    request.staffNotes!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Staff Note (${request.assignedStaffName ?? "BHW"}): "${request.staffNotes}"',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showSubmitServiceRequestSheet(
+  BuildContext context, {
+  required AppUser user,
+  required List<Child> children,
+  Child? initialChild,
+  ServiceRequestType? initialType,
+}) {
+  return showModalBottomSheet(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => _SubmitServiceRequestSheet(
+      user: user,
+      children: children,
+      initialChild: initialChild,
+      initialType: initialType,
+    ),
+  );
+}
+
+class _SubmitServiceRequestSheet extends ConsumerStatefulWidget {
+  const _SubmitServiceRequestSheet({
+    required this.user,
+    required this.children,
+    this.initialChild,
+    this.initialType,
+  });
+
+  final AppUser user;
+  final List<Child> children;
+  final Child? initialChild;
+  final ServiceRequestType? initialType;
+
+  @override
+  ConsumerState<_SubmitServiceRequestSheet> createState() =>
+      _SubmitServiceRequestSheetState();
+}
+
+class _SubmitServiceRequestSheetState
+    extends ConsumerState<_SubmitServiceRequestSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late ServiceRequestType _selectedType;
+  Child? _selectedChild;
+  late final TextEditingController _notesController;
+  late final TextEditingController _contactController;
+  String? _selectedPurokName;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedType = widget.initialType ?? ServiceRequestType.vaccineCertificate;
+    _selectedChild = widget.initialChild ?? widget.children.firstOrNull;
+    _notesController = TextEditingController();
+    _contactController = TextEditingController(
+      text: widget.user.contactNumber ?? '',
+    );
+    _selectedPurokName = widget.user.purokName ?? 'Purok 1';
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    _contactController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final req = await ref
+          .read(dataRepositoryProvider)
+          .createServiceRequest(
+            residentId: widget.user.id,
+            residentName: widget.user.fullName,
+            contactNumber: _contactController.text.trim(),
+            purokName: _selectedPurokName,
+            childId: _selectedChild?.id,
+            childName: _selectedChild?.fullName,
+            type: _selectedType,
+            notes: _notesController.text.trim(),
+          );
+
+      ref.invalidate(
+        serviceRequestsProvider(
+          ServiceRequestFilter(residentId: widget.user.id),
+        ),
+      );
+
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Request submitted! Reference: ${req.referenceNumber}',
+            ),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to submit request: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
+      ),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.add_task,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Submit Service Request',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Barangay Puyat Community Health Services',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'REQUEST TYPE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ServiceRequestType.values.map((type) {
+                    final selected = _selectedType == type;
+                    return ChoiceChip(
+                      label: Text(type.label),
+                      selected: selected,
+                      selectedColor: isDark
+                          ? AppColors.primary.withValues(alpha: 0.35)
+                          : AppColors.primaryLight,
+                      labelStyle: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? (isDark ? Colors.white : AppColors.primaryDark)
+                            : null,
+                      ),
+                      onSelected: (_) => setState(() => _selectedType = type),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                if (widget.children.isNotEmpty) ...[
+                  const Text(
+                    'CHILD / FAMILY MEMBER',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<Child?>(
+                    initialValue: _selectedChild,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    items: [
+                      const DropdownMenuItem<Child?>(
+                        value: null,
+                        child: Text('General / Myself (No specific child)'),
+                      ),
+                      ...widget.children.map(
+                        (c) => DropdownMenuItem<Child?>(
+                          value: c,
+                          child: Text('${c.fullName} (${c.ageLabel})'),
+                        ),
+                      ),
+                    ],
+                    onChanged: (val) => setState(() => _selectedChild = val),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'PUROK',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedPurokName,
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                            items: PuyatPuroks.list
+                                .map(
+                                  (p) => DropdownMenuItem(
+                                    value: p.name,
+                                    child: Text(p.name),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (val) =>
+                                setState(() => _selectedPurokName = val),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'CONTACT NUMBER',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _contactController,
+                            keyboardType: TextInputType.phone,
+                            decoration: InputDecoration(
+                              hintText: '09xxxxxxxxx',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'REQUEST DETAILS & PURPOSE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _notesController,
+                  maxLines: 3,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Please describe your request purpose'
+                      : null,
+                  decoration: InputDecoration(
+                    hintText:
+                        'e.g. Requesting official immunization certificate for school registration, or scheduling catch-up dose...',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    contentPadding: const EdgeInsets.all(12),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                PrimaryButton(
+                  label: 'Submit Request',
+                  isLoading: _isSubmitting,
+                  onPressed: _submit,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _showRequestDetailSheet(
+  BuildContext context,
+  ServiceRequest req,
+  WidgetRef ref,
+) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+
+  showModalBottomSheet(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => Container(
+      decoration: BoxDecoration(
+        color: Theme.of(ctx).scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
+      ),
+      padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx).colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        req.type.label,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Ref: ${req.referenceNumber}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                          color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  RequestStatusBadge(status: req.status),
+                ],
+              ),
+              const SizedBox(height: 16),
+              RequestStatusStepper(
+                status: req.status,
+                rejectionReason: req.rejectionReason,
+              ),
+              const SizedBox(height: 16),
+              const Divider(),
+              const SizedBox(height: 12),
+              _DetailRow(
+                label: 'Resident',
+                value: '${req.residentName} (${req.purokName ?? "Purok"})',
+              ),
+              if (req.childName != null)
+                _DetailRow(label: 'Child', value: req.childName!),
+              if (req.contactNumber != null)
+                _DetailRow(label: 'Contact', value: req.contactNumber!),
+              _DetailRow(
+                label: 'Submitted Date',
+                value: DateFormat.yMMMMd().add_jm().format(req.submissionDate),
+              ),
+              if (req.assignedStaffName != null)
+                _DetailRow(
+                  label: 'Assigned BHW',
+                  value: req.assignedStaffName!,
+                ),
+              const SizedBox(height: 12),
+              const Text(
+                'Resident Notes',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF132238)
+                      : Theme.of(ctx).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(req.notes),
+              ),
+              if (req.staffNotes != null && req.staffNotes!.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Staff Updates & Instructions',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF132238)
+                        : AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Text(req.staffNotes!),
+                ),
+              ],
+              const SizedBox(height: 20),
+              if (req.status == RequestStatus.submitted) ...[
+                DestructiveButton(
+                  label: 'Cancel Request',
+                  onPressed: () async {
+                    await ref
+                        .read(dataRepositoryProvider)
+                        .updateServiceRequestStatus(
+                          requestId: req.id,
+                          newStatus: RequestStatus.rejected,
+                          rejectionReason: 'Cancelled by resident',
+                        );
+                    ref.invalidate(
+                      serviceRequestsProvider(
+                        ServiceRequestFilter(residentId: req.residentId),
+                      ),
+                    );
+                    if (ctx.mounted) Navigator.of(ctx).pop();
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              SecondaryButton(
+                label: 'Close',
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

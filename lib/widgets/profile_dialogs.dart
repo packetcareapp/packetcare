@@ -100,9 +100,9 @@ class _EditProfileSheetContentState
       await ref.read(authStateProvider.notifier).updateProfile(updated);
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profile updated')));
       }
     } catch (e) {
       setState(() {
@@ -121,7 +121,8 @@ class _EditProfileSheetContentState
       top: false,
       child: Container(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom +
+          bottom:
+              MediaQuery.of(context).viewInsets.bottom +
               MediaQuery.of(context).padding.bottom +
               20,
           top: 12,
@@ -155,7 +156,10 @@ class _EditProfileSheetContentState
                   children: [
                     const Text(
                       'Edit Profile',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -196,7 +200,7 @@ class _EditProfileSheetContentState
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Barangay Puyat, Carmen, Cebu (Health Center Catchment)',
+                          'Barangay Puyat, Carmen, Surigao del Sur (Health Center Catchment)',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -302,9 +306,9 @@ class _ChangePasswordDialogContentState
           );
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Password changed successfully')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Password changed')));
       }
     } catch (e) {
       setState(() {

@@ -1,8 +1,9 @@
 import '../../models/models.dart';
 
-/// Geographic hierarchy for PAKET CARE — Municipality of Carmen (primary focus: Barangay Puyat) and regional coverage.
+/// Geographic hierarchy for PAKET CARE.
+/// Scope is strictly Barangay Puyat, Municipality of Carmen, Surigao del Sur.
 class LocationData {
-  static const String province = 'Cebu';
+  static const String province = 'Surigao del Sur';
   static const String defaultMunicipalityId = 'mun-carmen';
   static const String defaultBarangayId = 'brgy-mun-carmen-puyat';
 
@@ -15,315 +16,35 @@ class LocationData {
     currentCoverage: 91.4,
   );
 
-  static final municipalities = [
-    defaultMunicipality,
-    const Municipality(
-      id: 'mun-carcar',
-      name: 'Carcar City',
-      province: province,
-      targetCoverage: 85,
-      currentCoverage: 79.2,
-    ),
-    const Municipality(
-      id: 'mun-sibonga',
-      name: 'Sibonga',
-      province: province,
-      targetCoverage: 80,
-      currentCoverage: 74.5,
-    ),
-    const Municipality(
-      id: 'mun-barili',
-      name: 'Barili',
-      province: province,
-      targetCoverage: 80,
-      currentCoverage: 71.8,
-    ),
-    const Municipality(
-      id: 'mun-aloguinsan',
-      name: 'Aloguinsan',
-      province: province,
-      targetCoverage: 78,
-      currentCoverage: 68.3,
-    ),
-    const Municipality(
-      id: 'mun-dumanjug',
-      name: 'Dumanjug',
-      province: province,
-      targetCoverage: 78,
-      currentCoverage: 76.1,
+  /// Only Carmen is in scope.
+  static final municipalities = [defaultMunicipality];
+
+  /// Only Barangay Puyat is in scope.
+  static final barangays = <Barangay>[
+    Barangay(
+      id: defaultBarangayId,
+      name: 'Barangay Puyat',
+      municipality: 'Carmen',
+      municipalityId: defaultMunicipalityId,
+      childCount: 54,
+      coveragePercent: 94.5,
     ),
   ];
 
-  /// Municipality of Carmen barangays. Barangay Puyat is the focal barangay.
-  static const _carmenBarangays = [
-    'Barangay Puyat',
-    'Baring',
-    'Cantipay',
-    'Cantuod',
-    'Cantumog',
-    'Caurasan',
-    'Cogon',
-    'Dawis',
-    'Hagnaya',
-    'Ipil',
-    'Lanipga',
-    'Liburon',
-    'Lower Natimao-an',
-    'Luyang',
-    'Poblacion',
-    'Puente',
-    'San Jose',
-    'Triumfo',
-    'Upper Natimao-an',
-  ];
-
-  /// Carcar City barangays (15 official barangays).
-  static const _carcarBarangays = [
-    'Bolinawan',
-    'Buenavista',
-    'Calidngan',
-    'Can-asujan',
-    'Guadalupe',
-    'Liburon',
-    'Nangka',
-    'Perrelos',
-    'Poblacion I',
-    'Poblacion II',
-    'Poblacion III',
-    'Tuyom',
-    'Valencia',
-    'Valladolid',
-    'Can-amakan',
-  ];
-
-  static const _sibongaBarangays = [
-    'Abugon',
-    'Bae',
-    'Bagacay',
-    'Bahay',
-    'Banlot',
-    'Basak',
-    'Bato',
-    'Cagay',
-    'Can-aga',
-    'Candaguit',
-    'Gawaygaway',
-    'Lengigon',
-    'Libo',
-    'Lindogon',
-    'Magcagong',
-    'Manatad',
-    'Papan',
-    'Poblacion',
-    'Sab-a',
-    'San Isidro',
-    'San Juan',
-    'Simala',
-    'Tubod',
-  ];
-
-  static const _bariliBarangays = [
-    'Azgui',
-    'Bagakay',
-    'Balanan',
-    'Bolocboloc',
-    'Budbud',
-    'Bugtong Kawayan',
-    'Cabcaban',
-    'Cagay',
-    'Campangga',
-    'Dalingding',
-    'Giloctog',
-    'Giwanon',
-    'Guibuangan',
-    'Gunting',
-    'Hilasgasan',
-    'Japitan',
-    'Kangdiong',
-    'Luhod',
-    'Lupo',
-    'Luyo',
-    'Maghanoy',
-    'Maigang',
-    'Malolos',
-    'Mantayupan',
-    'Mayana',
-    'Minolos',
-    'Nabunturan',
-    'Nasipit',
-    'Pancil',
-    'Pangpang',
-    'Paril',
-    'Patupat',
-    'Poblacion',
-    'San Rafael',
-    'Santa Ana',
-    'Sayaw',
-    'Songon',
-    'Sudan',
-    'Tacup',
-    'Tubod',
-    'Usmad',
-  ];
-
-  static const _aloguinsanBarangays = [
-    'Bonbon',
-    'Esperanza',
-    'Kandingan',
-    'Kantabogon',
-    'Kawasan',
-    'Olango',
-    'Poblacion',
-    'Punay',
-    'Rosario',
-    'Saksak',
-    'Tampa-an',
-    'Tangub',
-    'Upao',
-  ];
-
-  static const _dumanjugBarangays = [
-    'Balaygtiki',
-    'Bitoon',
-    'Bulak',
-    'Bullogan',
-    'Calaboon',
-    'Camboang',
-    'Candabong',
-    'Cansayong',
-    'Casay',
-    'Catolohan',
-    'Danglag',
-    'Ilaya',
-    'Kabalaasnan',
-    'Kabatbatan',
-    'Kambanog',
-    'Kang-actol',
-    'Kanghalo',
-    'Kanghumaod',
-    'Kantangkas',
-    'Kanyuko',
-    'Kolabtingon',
-    'Lamak',
-    'Lawaan',
-    'Liong',
-    'Looc',
-    'Malones',
-    'Manlapay',
-    'Masa',
-    'Matalao',
-    'Paculob',
-    'Panlaan',
-    'Pawa',
-    'Poblacion Central',
-    'Poblacion Looc',
-    'Poblacion Sima',
-    'Tangil',
-    'Tapon',
-    'Tubod-Bitoon',
-    'Tubod-Dugoan',
-  ];
-
-  static final List<Barangay> _customBarangays = [];
-
-  static List<Barangay> get barangays {
-    final list = <Barangay>[];
-    _addBarangays(
-      list,
-      defaultMunicipalityId,
-      'Carmen',
-      _carmenBarangays,
-      baseChildCount: 42,
-    );
-    _addBarangays(
-      list,
-      'mun-carcar',
-      'Carcar City',
-      _carcarBarangays,
-      baseChildCount: 28,
-    );
-    _addBarangays(
-      list,
-      'mun-sibonga',
-      'Sibonga',
-      _sibongaBarangays,
-      baseChildCount: 18,
-    );
-    _addBarangays(
-      list,
-      'mun-barili',
-      'Barili',
-      _bariliBarangays.take(12).toList(),
-      baseChildCount: 15,
-    );
-    _addBarangays(
-      list,
-      'mun-aloguinsan',
-      'Aloguinsan',
-      _aloguinsanBarangays,
-      baseChildCount: 12,
-    );
-    _addBarangays(
-      list,
-      'mun-dumanjug',
-      'Dumanjug',
-      _dumanjugBarangays.take(10).toList(),
-      baseChildCount: 14,
-    );
-    list.addAll(_customBarangays);
-    return list;
-  }
-
-  static Barangay get defaultBarangay => barangays.firstWhere(
-        (b) => b.id == defaultBarangayId,
-        orElse: () => barangays.first,
-      );
-
-  static void addCustomBarangay(Barangay b) {
-    _customBarangays.add(b);
-  }
-
-  static void _addBarangays(
-    List<Barangay> list,
-    String municipalityId,
-    String municipalityName,
-    List<String> names, {
-    required int baseChildCount,
-  }) {
-    for (var i = 0; i < names.length; i++) {
-      final isPuyat = municipalityId == defaultMunicipalityId &&
-          (names[i] == 'Barangay Puyat' || names[i] == 'Puyat');
-      final id = isPuyat ? defaultBarangayId : 'brgy-$municipalityId-$i';
-      list.add(
-        Barangay(
-          id: id,
-          name: names[i],
-          municipality: municipalityName,
-          municipalityId: municipalityId,
-          childCount: isPuyat ? 54 : baseChildCount + (i % 5) * 3,
-          coveragePercent: isPuyat ? 94.5 : 65 + (i % 8) * 3.5,
-        ),
-      );
-    }
-  }
+  static Barangay get defaultBarangay => barangays.first;
 
   static final List<Purok> _puroks = _initPuroks();
 
   static List<Purok> _initPuroks() {
     final list = <Purok>[];
-    for (final brgy in barangays) {
-      final isPuyat = brgy.id == defaultBarangayId ||
-          brgy.name.toLowerCase().contains('puyat');
-      final purokCount = isPuyat ? 7 : 4;
-      for (var p = 1; p <= purokCount; p++) {
-        list.add(
-          Purok(
-            id: 'purok-${brgy.id}-$p',
-            barangayId: brgy.id,
-            name: 'Purok $p',
-          ),
-        );
-      }
+    for (var p = 1; p <= 7; p++) {
+      list.add(
+        Purok(
+          id: 'purok-$defaultBarangayId-$p',
+          barangayId: defaultBarangayId,
+          name: 'Purok $p',
+        ),
+      );
     }
     return list;
   }
@@ -332,53 +53,6 @@ class LocationData {
 
   static List<Purok> puroksForBarangay(String barangayId) =>
       _puroks.where((p) => p.barangayId == barangayId).toList();
-
-  static Purok addCustomPurok({
-    required String barangayId,
-    required String name,
-  }) {
-    final trimmed = name.trim();
-    final existing = _puroks.where(
-      (p) =>
-          p.barangayId == barangayId &&
-          p.name.toLowerCase() == trimmed.toLowerCase(),
-    ).firstOrNull;
-    if (existing != null) return existing;
-
-    final id = 'purok-$barangayId-${DateTime.now().millisecondsSinceEpoch}';
-    final newPurok = Purok(
-      id: id,
-      barangayId: barangayId,
-      name: trimmed,
-    );
-    _puroks.add(newPurok);
-    return newPurok;
-  }
-
-  static bool deductPurok(String purokId) {
-    final index = _puroks.indexWhere((p) => p.id == purokId);
-    if (index != -1) {
-      _puroks.removeAt(index);
-      return true;
-    }
-    return false;
-  }
-
-  static bool deductPurokByName({
-    required String barangayId,
-    required String name,
-  }) {
-    final trimmed = name.trim().toLowerCase();
-    final index = _puroks.indexWhere(
-      (p) =>
-          p.barangayId == barangayId && p.name.toLowerCase() == trimmed,
-    );
-    if (index != -1) {
-      _puroks.removeAt(index);
-      return true;
-    }
-    return false;
-  }
 
   static Municipality? municipalityById(String id) {
     try {
@@ -412,8 +86,10 @@ class LocationData {
       final brgys = barangaysForMunicipality(mun.id);
       final avgCoverage = brgys.isEmpty
           ? mun.currentCoverage
-          : brgys.map((b) => b.coveragePercent ?? 0).reduce((a, b) => a + b) /
-                brgys.length;
+          : brgys
+                  .map((b) => b.coveragePercent ?? 0)
+                  .reduce((a, b) => a + b) /
+              brgys.length;
       final totalChildren = brgys.fold<int>(
         0,
         (sum, b) => sum + (b.childCount ?? 0),
