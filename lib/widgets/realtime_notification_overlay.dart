@@ -425,7 +425,7 @@ class _NotificationBannerCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'PAKET CARE • ${_typeLabel()}',
+                              'PACKET CARE • ${_typeLabel()}',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,

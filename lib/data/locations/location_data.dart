@@ -1,6 +1,6 @@
 import '../../models/models.dart';
 
-/// Geographic hierarchy for PAKET CARE.
+/// Geographic hierarchy for PACKET CARE.
 /// Scope is strictly Barangay Puyat, Municipality of Carmen, Surigao del Sur.
 class LocationData {
   static const String province = 'Surigao del Sur';

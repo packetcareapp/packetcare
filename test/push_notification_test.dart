@@ -180,7 +180,7 @@ void main() {
         find.text('Miguel Santos is 14 days overdue for IPV dose.'),
         findsOneWidget,
       );
-      expect(find.text('PAKET CARE • OVERDUE ALERT'), findsOneWidget);
+      expect(find.text('PACKET CARE • OVERDUE ALERT'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
 
       // Tap close button to dismiss

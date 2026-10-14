@@ -594,7 +594,7 @@ class PdfReportGenerator {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'I hereby certify that the immunization metrics, defaulter registries, and resident data presented in this report represent the authentic records of Barangay Puyat, Carmen, Surigao del Sur, synchronized via the PAKET CARE Child Immunization System.',
+                    'I hereby certify that the immunization metrics, defaulter registries, and resident data presented in this report represent the authentic records of Barangay Puyat, Carmen, Surigao del Sur, synchronized via the PACKET CARE Child Immunization System.',
                     style: pw.TextStyle(fontSize: 8, color: textMuted),
                   ),
                   pw.SizedBox(height: 24),
@@ -629,7 +629,7 @@ class PdfReportGenerator {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Text(
-                  'PAKET CARE · Barangay Puyat Community Child Health Care System',
+                  'PACKET CARE · Barangay Puyat Community Child Health Care System',
                   style: pw.TextStyle(fontSize: 7.5, color: textMuted),
                 ),
                 pw.Text(

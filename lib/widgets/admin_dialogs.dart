@@ -1470,7 +1470,7 @@ void showSmsSettingsDialog(BuildContext context) {
             ),
             const ListRow(
               title: 'Sender ID',
-              subtitle: 'PAKETCARE',
+              subtitle: 'PACKET CARE',
               showDivider: true,
             ),
             const ListRow(

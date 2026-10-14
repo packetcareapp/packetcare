@@ -71,13 +71,13 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [initialThemeModeProvider.overrideWithValue(initialThemeMode)],
-      child: const PaketCareApp(),
+      child: const PacketCareApp(),
     ),
   );
 }
 
-class PaketCareApp extends ConsumerWidget {
-  const PaketCareApp({super.key});
+class PacketCareApp extends ConsumerWidget {
+  const PacketCareApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,3 +111,6 @@ class PaketCareApp extends ConsumerWidget {
     );
   }
 }
+
+/// Backward-compatibility alias for [PacketCareApp].
+typedef PaketCareApp = PacketCareApp;

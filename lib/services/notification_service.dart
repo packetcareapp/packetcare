@@ -215,7 +215,7 @@ class NotificationService {
 
     final title = notification?.title ??
         data['title']?.toString() ??
-        'PAKET CARE Notification';
+        'Packet Care Notification';
     final body = notification?.body ??
         data['message']?.toString() ??
         data['body']?.toString() ??

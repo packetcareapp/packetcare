@@ -1,5 +1,5 @@
 class AppConfig {
-  static const String appName = 'Barangay Puyat';
+  static const String appName = 'Packet Care';
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'YOUR_SUPABASE_URL',

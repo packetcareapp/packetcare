@@ -35,8 +35,8 @@ class SmsService {
     required int daysOverdue,
   }) async {
     final message = daysOverdue > 0
-        ? 'PAKET CARE: $childName missed $vaccineName ($daysOverdue days overdue). Please visit your BHW.'
-        : 'PAKET CARE: Reminder - $vaccineName for $childName is due soon. Please schedule vaccination.';
+        ? 'PACKET CARE: $childName missed $vaccineName ($daysOverdue days overdue). Please visit your BHW.'
+        : 'PACKET CARE: Reminder - $vaccineName for $childName is due soon. Please schedule vaccination.';
     return sendReminder(phoneNumber: phoneNumber, message: message);
   }
 }

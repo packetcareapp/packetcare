@@ -6,6 +6,7 @@ import '../config/constants.dart';
 import '../data/locations/location_data.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
+export 'app_logo.dart';
 
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.status, this.compact = false});

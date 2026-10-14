@@ -23,7 +23,7 @@ void showAdminSummaryReportModal(BuildContext context, WidgetRef ref) {
   final stats = ref.read(coverageStatsProvider).value;
   final text =
       '''
-PAKET CARE - IMMUNIZATION SUMMARY REPORT
+PACKET CARE - IMMUNIZATION SUMMARY REPORT
 Date: ${DateFormat.yMMMMd().format(DateTime.now())}
 Municipality: Carmen RHU - Barangay Puyat
 --------------------------------------------------

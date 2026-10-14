@@ -182,21 +182,10 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
             ),
             child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.child_care_rounded,
-                    size: 40,
-                    color: AppColors.primary,
-                  ),
-                ),
+                const PacketCareLogoMark(size: 54),
                 const SizedBox(height: 16),
                 Text(
-                  'Welcome to Paket Care',
+                  'Welcome to Packet Care',
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
