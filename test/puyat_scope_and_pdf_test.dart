@@ -48,7 +48,7 @@ void main() {
       );
 
       // Verify dropdown field displays
-      expect(find.text('PUROK (BARANGAY PUYAT)'), findsOneWidget);
+      expect(find.text('Purok (Barangay Puyat)'), findsOneWidget);
       expect(find.text('Purok 1'), findsOneWidget);
 
       // Verify there are no manual add/deduct buttons
@@ -118,11 +118,11 @@ void main() {
         ),
       );
 
-      expect(find.text("CHILD'S FULL NAME"), findsOneWidget);
-      expect(find.text('FIRST NAME'), findsOneWidget);
+      expect(find.text("Child's Full Name"), findsOneWidget);
+      expect(find.text('First name'), findsOneWidget);
       expect(find.text('M.I.'), findsOneWidget);
-      expect(find.text('LAST NAME'), findsOneWidget);
-      expect(find.text('SUFFIX'), findsOneWidget);
+      expect(find.text('Last name'), findsOneWidget);
+      expect(find.text('Suffix'), findsOneWidget);
       expect(find.text('Full Name: John A. Doe Jr'), findsOneWidget);
     });
   });

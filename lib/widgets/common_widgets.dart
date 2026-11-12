@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_theme.dart';
+import 'form_validation.dart';
+
+export 'form_validation.dart';
 import '../config/constants.dart';
 import '../data/locations/location_data.dart';
 import '../models/models.dart';
@@ -82,26 +85,11 @@ class SectionHeader extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 5,
-            height: 22,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
-          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
+                Text(title, style: Theme.of(context).textTheme.headlineSmall),
                 if (subtitle != null) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -169,24 +157,21 @@ class ListRow extends StatelessWidget {
     }
 
     final scheme = Theme.of(context).colorScheme;
+    final grouped = GroupedRowsScope.isGrouped(context);
     return Column(
       children: [
         Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: scheme.outlineVariant, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: scheme.primary.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          margin: grouped
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageHorizontal,
+                ),
+          decoration: grouped
+              ? null
+              : BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -228,9 +213,13 @@ class ListRow extends StatelessWidget {
                       trailing!,
                     ],
                     if (onTap != null)
-                      const Padding(
-                        padding: EdgeInsets.only(left: 4),
-                        child: Icon(Icons.chevron_right, size: 20),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -238,10 +227,25 @@ class ListRow extends StatelessWidget {
             ),
           ),
         ),
-        if (showDivider) const SizedBox(height: 8),
+        if (showDivider)
+          grouped
+              ? Divider(indent: 16, color: scheme.outlineVariant)
+              : const SizedBox(height: 8),
       ],
     );
   }
+}
+
+/// Marks rows as living inside a grouped card, so they draw flat with
+/// hairline dividers instead of as separate cards.
+class GroupedRowsScope extends InheritedWidget {
+  const GroupedRowsScope({super.key, required super.child});
+
+  static bool isGrouped(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<GroupedRowsScope>() != null;
+
+  @override
+  bool updateShouldNotify(GroupedRowsScope oldWidget) => false;
 }
 
 class AvatarInitials extends StatelessWidget {
@@ -321,7 +325,7 @@ class StatRow extends StatelessWidget {
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: valueColor ?? scheme.onSurface,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -353,7 +357,7 @@ class CompactCounter extends StatelessWidget {
           '$count',
           style: TextStyle(
             fontSize: 28,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: color ?? AppColors.primary,
             letterSpacing: -0.5,
           ),
@@ -448,7 +452,7 @@ class EmptyState extends StatelessWidget {
                 Text(
                   title!,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.3,
                   ),
                   textAlign: TextAlign.center,
@@ -576,7 +580,7 @@ class ErrorView extends StatelessWidget {
                 title,
                 style: Theme.of(
                   context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 6),
@@ -846,6 +850,14 @@ class AppTextField extends StatelessWidget {
       );
     }
 
+    String? checkedValidator(String? value) {
+      final error =
+          validator?.call(value) ??
+          (isRequired ? requiredFieldError(label, value) : null);
+      if (error != null) FormErrorScope.maybeOf(context)?.report(label);
+      return error;
+    }
+
     return Semantics(
       label: '$label${isRequired ? " required" : ""}',
       child: Column(
@@ -853,29 +865,21 @@ class AppTextField extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                label.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-              if (isRequired) ...[
-                const SizedBox(width: 4),
-                const Text(
-                  '*',
-                  style: TextStyle(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-              ],
+              ),
+              if (isRequired) const RequiredMark(),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextFormField(
             controller: controller,
             obscureText: obscureText,
             keyboardType: keyboardType,
-            validator: validator,
+            validator: checkedValidator,
             maxLines: maxLines,
             readOnly: readOnly,
             onTap: onTap,
@@ -1038,13 +1042,6 @@ class TimelineItem extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 3),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.4),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
       ),
     );
   }
@@ -1368,7 +1365,7 @@ class _PurokManualInputSelectorState
               child: Text(
                 '${purokList.length} registered',
                 style: const TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
@@ -1451,14 +1448,6 @@ class _PurokManualInputSelectorState
                             : theme.colorScheme.outlineVariant,
                         width: isSelected ? 1.5 : 1,
                       ),
-                      boxShadow: [
-                        if (isSelected && !isDark)
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.2),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1476,7 +1465,7 @@ class _PurokManualInputSelectorState
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
@@ -1652,10 +1641,13 @@ class PurokDropdownField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(
-              labelText.toUpperCase(),
-              style: Theme.of(context).textTheme.labelLarge,
+            Flexible(
+              child: Text(
+                labelText,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
             ),
+            if (isRequired) const RequiredMark(),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1666,7 +1658,7 @@ class PurokDropdownField extends StatelessWidget {
               child: const Text(
                 '7 Official Puroks',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
@@ -1676,6 +1668,7 @@ class PurokDropdownField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           decoration: InputDecoration(
             hintText: 'Select Purok (Purok 1 - 7)',
             prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
@@ -1714,7 +1707,11 @@ class PurokDropdownField extends StatelessWidget {
             onChanged(found?.id, found?.name);
           },
           validator: isRequired
-              ? (v) => v == null || v.isEmpty ? 'Please select a Purok' : null
+              ? (v) {
+                  if (v != null && v.isNotEmpty) return null;
+                  FormErrorScope.maybeOf(context)?.report(labelText);
+                  return 'Please select a Purok';
+                }
               : null,
         ),
       ],
@@ -1841,11 +1838,13 @@ class NameFieldsGroup extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              sectionTitle.toUpperCase(),
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
+            Flexible(
+              child: Text(
+                sectionTitle,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],
@@ -1859,13 +1858,11 @@ class NameFieldsGroup extends StatelessWidget {
             Expanded(
               flex: 2,
               child: AppTextField(
-                label: 'First Name',
+                label: 'First name',
+                isRequired: true,
                 controller: firstNameController,
                 hint: 'e.g. Maria',
                 prefixIcon: Icons.person_outline_rounded,
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'First name required'
-                    : null,
               ),
             ),
             const SizedBox(width: 12),
@@ -1894,12 +1891,11 @@ class NameFieldsGroup extends StatelessWidget {
             Expanded(
               flex: 2,
               child: AppTextField(
-                label: 'Last Name',
+                label: 'Last name',
+                isRequired: true,
                 controller: lastNameController,
                 hint: 'e.g. Santos',
                 prefixIcon: Icons.badge_outlined,
-                validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Last name required' : null,
               ),
             ),
             const SizedBox(width: 12),
@@ -1995,6 +1991,22 @@ class AdvancePhoneField extends StatelessWidget {
 
   static final RegExp _phMobileRegex = RegExp(r'^(09|\+639)\d{9}$');
 
+  String? _phoneError(String? v) {
+    if (v == null || v.trim().isEmpty) {
+      return isRequired ? '$label is required' : null;
+    }
+    final clean = v.trim().replaceAll(' ', '');
+    if (!clean.startsWith('09') && !clean.startsWith('+639')) {
+      return 'Mobile number must start with 09 (e.g. 09171234567)';
+    }
+    if (!AppConstants.phoneRegex.hasMatch(clean)) {
+      return clean.startsWith('09')
+          ? 'Enter exactly 11 digits (e.g. 09171234567)'
+          : 'Enter +639 followed by 9 digits';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -2004,7 +2016,8 @@ class AdvancePhoneField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(label.toUpperCase(), style: theme.textTheme.labelLarge),
+            Flexible(child: Text(label, style: theme.textTheme.labelLarge)),
+            if (isRequired) const RequiredMark(),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
@@ -2015,7 +2028,7 @@ class AdvancePhoneField extends StatelessWidget {
               child: const Text(
                 '🇵🇭 PH 11-Digit',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,
                 ),
@@ -2081,17 +2094,9 @@ class AdvancePhoneField extends StatelessWidget {
             ),
           ),
           validator: (v) {
-            if (v == null || v.trim().isEmpty) {
-              return isRequired ? 'Contact number is required' : null;
-            }
-            final clean = v.trim();
-            if (!clean.startsWith('09') && !clean.startsWith('+639')) {
-              return 'Mobile number must start with 09 (e.g. 09171234567)';
-            }
-            if (clean.startsWith('09') && clean.length != 11) {
-              return 'Please enter exactly 11 digits (e.g. 09171234567)';
-            }
-            return null;
+            final error = _phoneError(v);
+            if (error != null) FormErrorScope.maybeOf(context)?.report(label);
+            return error;
           },
         ),
         if (helperText != null) ...[
@@ -2136,6 +2141,7 @@ class AdvanceEmailField extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppTextField(
       label: label,
+      isRequired: isRequired,
       controller: controller,
       hint: hint,
       keyboardType: TextInputType.emailAddress,
@@ -2188,6 +2194,7 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
       children: [
         AppTextField(
           label: widget.label,
+          isRequired: true,
           controller: widget.controller,
           hint: widget.hint,
           obscureText: _obscure,
@@ -2272,7 +2279,7 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                           text.isEmpty ? 'Not set' : strengthText,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: text.isEmpty
                                 ? theme.colorScheme.onSurfaceVariant
                                 : strengthColor,
@@ -2282,7 +2289,7 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                         Text(
                           '$score / 4 Met',
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -2344,7 +2351,7 @@ class _RuleChip extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10.5,
+            fontSize: 11,
             fontWeight: met ? FontWeight.w700 : FontWeight.w500,
             color: met
                 ? AppColors.success
@@ -2466,7 +2473,7 @@ class RequestStatusStepper extends StatelessWidget {
                   const Text(
                     'Request Not Approved',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.error,
                       fontSize: 13,
                     ),
@@ -2604,14 +2611,6 @@ class _StepNode extends StatelessWidget {
               color: isCurrent ? AppColors.primary : color,
               width: isCurrent ? 2 : 1.5,
             ),
-            boxShadow: isCurrent
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.35),
-                      blurRadius: 6,
-                    ),
-                  ]
-                : null,
           ),
           child: Icon(icon, size: 14, color: iconColor),
         ),
@@ -2619,8 +2618,8 @@ class _StepNode extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
-            fontWeight: isCurrent ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 11,
+            fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
             color: isReached
                 ? Theme.of(context).colorScheme.onSurface
                 : Theme.of(context).colorScheme.onSurfaceVariant,

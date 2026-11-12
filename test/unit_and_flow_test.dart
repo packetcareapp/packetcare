@@ -8,6 +8,10 @@ import 'package:paket_care/services/csv_exporter.dart';
 import 'package:paket_care/services/immunization_schedule_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+AppUser get _bhw => MockData.users.firstWhere((u) => u.role == UserRole.bhw);
+AppUser get _nurse =>
+    MockData.users.firstWhere((u) => u.role == UserRole.nurse);
+
 void main() {
   group('AppUser Model Tests', () {
     test('copyWith preserves and updates municipality fields', () {
@@ -192,6 +196,7 @@ void main() {
       final registered = await repo.registerChild(
         child: newChild,
         vaccines: MockData.vaccines,
+        actor: _bhw,
       );
 
       expect(registered.id, equals(newChild.id));
@@ -217,7 +222,11 @@ void main() {
           createdAt: DateTime.now(),
         );
 
-        await repo.registerChild(child: newChild, vaccines: MockData.vaccines);
+        await repo.registerChild(
+          child: newChild,
+          vaccines: MockData.vaccines,
+          actor: _bhw,
+        );
         final schedules = await repo.getSchedules(childId);
         final firstSchedule = schedules.first;
 
@@ -233,7 +242,11 @@ void main() {
           createdAt: now,
         );
 
-        await repo.recordVaccination(record: record, schedule: firstSchedule);
+        await repo.recordVaccination(
+          record: record,
+          schedule: firstSchedule,
+          actor: _nurse,
+        );
 
         final updatedSchedules = await repo.getSchedules(childId);
         final updatedTarget = updatedSchedules.firstWhere(
@@ -289,7 +302,7 @@ void main() {
     );
 
     test(
-      'updateChild and deleteChild perform full CRUD on child records',
+      'BHW updates child records; child profiles are never deleted',
       () async {
         final childId = 'crud-child-${DateTime.now().millisecondsSinceEpoch}';
         final child = Child(
@@ -299,23 +312,24 @@ void main() {
           sex: 'Male',
           createdAt: DateTime.now(),
         );
-        await repo.registerChild(child: child, vaccines: MockData.vaccines);
+        await repo.registerChild(
+          child: child,
+          vaccines: MockData.vaccines,
+          actor: _bhw,
+        );
 
         final updated = child.copyWith(
           fullName: 'CRUD Updated Name',
           guardianName: 'Updated Guardian',
         );
-        await repo.updateChild(updated);
+        await repo.updateChild(updated, actor: _bhw);
 
         final fetched = await repo.getChild(childId);
         expect(fetched?.fullName, equals('CRUD Updated Name'));
         expect(fetched?.guardianName, equals('Updated Guardian'));
 
-        await repo.deleteChild(childId);
-        final deleted = await repo.getChild(childId);
-        expect(deleted, isNull);
-        final schedules = await repo.getSchedules(childId);
-        expect(schedules, isEmpty);
+        // The profile and its immunization record remain in place.
+        expect(await repo.getSchedules(childId), isNotEmpty);
       },
     );
 
@@ -358,7 +372,11 @@ void main() {
           sex: 'Female',
           createdAt: DateTime.now(),
         );
-        await repo.registerChild(child: child, vaccines: MockData.vaccines);
+        await repo.registerChild(
+          child: child,
+          vaccines: MockData.vaccines,
+          actor: _bhw,
+        );
         final schedules = await repo.getSchedules(childId);
         final sched = schedules.first;
 
@@ -373,7 +391,11 @@ void main() {
           status: VaccineStatus.completed,
           createdAt: DateTime.now(),
         );
-        await repo.recordVaccination(record: record, schedule: sched);
+        await repo.recordVaccination(
+          record: record,
+          schedule: sched,
+          actor: _nurse,
+        );
 
         // 2. Update dose record
         final newDate = DateTime(2024, 1, 15);
@@ -382,6 +404,8 @@ void main() {
           scheduleId: sched.id,
           dateGiven: newDate,
           remarks: 'Batch #B123 given',
+          reason: 'Wrong date encoded from paper card',
+          actor: _nurse,
         );
         var currentScheds = await repo.getSchedules(childId);
         var updatedSched = currentScheds.firstWhere((s) => s.id == sched.id);
@@ -389,7 +413,12 @@ void main() {
         expect(updatedSched.remarks, equals('Batch #B123 given'));
 
         // 3. Revert dose
-        await repo.revertVaccination(childId: childId, scheduleId: sched.id);
+        await repo.revertVaccination(
+          childId: childId,
+          scheduleId: sched.id,
+          reason: 'Recorded on the wrong child',
+          actor: _nurse,
+        );
         currentScheds = await repo.getSchedules(childId);
         updatedSched = currentScheds.firstWhere((s) => s.id == sched.id);
         expect(updatedSched.dateGiven, isNull);
@@ -412,13 +441,19 @@ void main() {
       () async {
         const childId = 'child-1';
         final initialScheds = await repo.getSchedules(childId);
+        // Pentavalent dose 2 and OPV dose 2: two different series, both
+        // pending, and dose 1 of each is already recorded for child-1.
         final pending = initialScheds
-            .where((s) => s.status != VaccineStatus.completed)
-            .take(2)
+            .where((s) => s.vaccineId == 'v4' || s.vaccineId == 'v7')
             .toList();
         expect(pending.length, equals(2));
+        expect(
+          pending.every((s) => s.status != VaccineStatus.completed),
+          isTrue,
+        );
 
-        final visitDate = DateTime(2024, 3, 20);
+        // After dose 1 of each series (given Jul 28, 2024) and not in the future.
+        final visitDate = DateTime(2024, 9, 1);
         for (final sched in pending) {
           final record = ImmunizationRecord(
             id: repo.generateId(),
@@ -434,10 +469,8 @@ void main() {
           );
           await repo.recordVaccination(
             record: record,
-            schedule: sched.copyWith(
-              status: VaccineStatus.completed,
-              dateGiven: visitDate,
-            ),
+            schedule: sched,
+            actor: _nurse,
           );
         }
 

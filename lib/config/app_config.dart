@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class AppConfig {
   static const String appName = 'Packet Care';
   static const String supabaseUrl = String.fromEnvironment(
@@ -12,10 +14,18 @@ class AppConfig {
     'SEMAPHORE_API_KEY',
     defaultValue: 'YOUR_SEMAPHORE_API_KEY',
   );
-  static const bool useMockData = bool.fromEnvironment(
-    'USE_MOCK_DATA',
-    defaultValue: true,
-  );
+
+  /// Sample-data (demo) build.
+  ///
+  /// Release builds are production by default: no sample data and no demo
+  /// accounts. A rehearsal build must opt in explicitly with
+  /// `--dart-define=USE_MOCK_DATA=true`. Debug builds default to sample data.
+  static const bool useMockData = bool.hasEnvironment('USE_MOCK_DATA')
+      ? bool.fromEnvironment('USE_MOCK_DATA')
+      : !kReleaseMode;
+
+  static bool get isDemoBuild => useMockData;
+
   static bool get isSupabaseConfigured =>
       !useMockData &&
       supabaseUrl != 'YOUR_SUPABASE_URL' &&

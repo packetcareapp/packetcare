@@ -56,25 +56,31 @@ class PdfReportGenerator {
     // Aggregate statistics
     final allChildren = children ?? MockData.children;
     final puyatChildren = allChildren
-        .where((c) =>
-            c.barangayId == LocationData.defaultBarangayId ||
-            (c.barangayName != null &&
-                c.barangayName!.toLowerCase().contains('puyat')))
+        .where(
+          (c) =>
+              c.barangayId == LocationData.defaultBarangayId ||
+              (c.barangayName != null &&
+                  c.barangayName!.toLowerCase().contains('puyat')),
+        )
         .toList();
 
-    final effectiveChildren =
-        puyatChildren.isNotEmpty ? puyatChildren : allChildren;
+    final effectiveChildren = puyatChildren.isNotEmpty
+        ? puyatChildren
+        : allChildren;
 
     final totalCount = stats?.totalChildren ?? effectiveChildren.length;
-    final completedCount = stats?.completed ??
+    final completedCount =
+        stats?.completed ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.completed)
             .length;
-    final dueCount = stats?.due ??
+    final dueCount =
+        stats?.due ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.due)
             .length;
-    final overdueCount = stats?.overdue ??
+    final overdueCount =
+        stats?.overdue ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.overdue)
             .length;
@@ -84,14 +90,16 @@ class PdfReportGenerator {
 
     // Calculate metrics for each of the 7 official Puyat Puroks
     final purokMetrics = PuyatPuroks.list.map((p) {
-      final inPurok =
-          effectiveChildren.where((c) => c.purokId == p.id).toList();
+      final inPurok = effectiveChildren
+          .where((c) => c.purokId == p.id)
+          .toList();
       final pTotal = inPurok.length;
       final pCompleted = inPurok
           .where((c) => c.overallStatus == VaccineStatus.completed)
           .length;
-      final pDue =
-          inPurok.where((c) => c.overallStatus == VaccineStatus.due).length;
+      final pDue = inPurok
+          .where((c) => c.overallStatus == VaccineStatus.due)
+          .length;
       final pOverdue = inPurok
           .where((c) => c.overallStatus == VaccineStatus.overdue)
           .length;
@@ -107,23 +115,26 @@ class PdfReportGenerator {
     }).toList();
 
     // Defaulters surveillance list
-    final activeDefaulters = defaulters ??
+    final activeDefaulters =
+        defaulters ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.overdue)
             .take(6)
-            .map((c) => DefaulterEntry(
-                  child: c,
-                  missedSchedule: ImmunizationSchedule(
-                    id: 'sched-${c.id}',
-                    childId: c.id,
-                    vaccineId: 'v-penta-3',
-                    vaccineName: 'Pentavalent (DPT-HepB-HiB 3)',
-                    scheduledDate: now.subtract(const Duration(days: 21)),
-                    status: VaccineStatus.overdue,
-                  ),
-                  daysOverdue: 21,
-                  assignedBhw: 'Maria Santos, BHW',
-                ))
+            .map(
+              (c) => DefaulterEntry(
+                child: c,
+                missedSchedule: ImmunizationSchedule(
+                  id: 'sched-${c.id}',
+                  childId: c.id,
+                  vaccineId: 'v-penta-3',
+                  vaccineName: 'Pentavalent (DPT-HepB-HiB 3)',
+                  scheduledDate: now.subtract(const Duration(days: 21)),
+                  status: VaccineStatus.overdue,
+                ),
+                daysOverdue: 21,
+                assignedBhw: 'Maria Santos, BHW',
+              ),
+            )
             .toList();
 
     // Custom modern color palette
@@ -191,10 +202,7 @@ class PdfReportGenerator {
                         ),
                         pw.Text(
                           'Expanded Program on Immunization (EPI) · Community Surveillance Post',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 9, color: textMuted),
                         ),
                       ],
                     ),
@@ -233,17 +241,11 @@ class PdfReportGenerator {
                         pw.SizedBox(height: 2),
                         pw.Text(
                           'Generated: $dateFormatted',
-                          style: pw.TextStyle(
-                            fontSize: 8,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 8, color: textMuted),
                         ),
                         pw.Text(
                           'Time: $timeFormatted',
-                          style: pw.TextStyle(
-                            fontSize: 8,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 8, color: textMuted),
                         ),
                       ],
                     ),
@@ -265,9 +267,7 @@ class PdfReportGenerator {
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('#EFF6FF'),
                     borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('#BFDBFE'),
-                    ),
+                    border: pw.Border.all(color: PdfColor.fromHex('#BFDBFE')),
                   ),
                   child: pw.Text(
                     'Exclusive Catchment: Barangay Puyat (7 Puroks)',
@@ -287,9 +287,7 @@ class PdfReportGenerator {
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('#F0FDF4'),
                     borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('#BBF7D0'),
-                    ),
+                    border: pw.Border.all(color: PdfColor.fromHex('#BBF7D0')),
                   ),
                   child: pw.Text(
                     'DOH Benchmark Target: 95.0% FIC',
@@ -369,10 +367,7 @@ class PdfReportGenerator {
             pw.SizedBox(height: 6),
 
             pw.Table(
-              border: pw.TableBorder.all(
-                color: borderSubtle,
-                width: 0.8,
-              ),
+              border: pw.TableBorder.all(color: borderSubtle, width: 0.8),
               children: [
                 // Header row
                 pw.TableRow(
@@ -418,22 +413,22 @@ class PdfReportGenerator {
                         textColor: purokMetrics[i].rate >= 90
                             ? successGreen
                             : (purokMetrics[i].rate >= 75
-                                ? primaryBlue
-                                : warningAmber),
+                                  ? primaryBlue
+                                  : warningAmber),
                       ),
                       _buildTableCell(
                         purokMetrics[i].rate >= 90
                             ? 'ON TARGET'
                             : (purokMetrics[i].rate >= 75
-                                ? 'MONITOR'
-                                : 'CATCH-UP'),
+                                  ? 'MONITOR'
+                                  : 'CATCH-UP'),
                         flex: 2,
                         isBold: true,
                         textColor: purokMetrics[i].rate >= 90
                             ? successGreen
                             : (purokMetrics[i].rate >= 75
-                                ? primaryBlue
-                                : errorRed),
+                                  ? primaryBlue
+                                  : errorRed),
                       ),
                     ],
                   ),
@@ -509,10 +504,7 @@ class PdfReportGenerator {
               )
             else
               pw.Table(
-                border: pw.TableBorder.all(
-                  color: borderSubtle,
-                  width: 0.8,
-                ),
+                border: pw.TableBorder.all(color: borderSubtle, width: 0.8),
                 children: [
                   pw.TableRow(
                     decoration: const pw.BoxDecoration(
@@ -765,10 +757,7 @@ class PdfReportGenerator {
         pw.Text(
           role,
           textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(
-            fontSize: 7,
-            color: PdfColor.fromHex('#64748B'),
-          ),
+          style: pw.TextStyle(fontSize: 7, color: PdfColor.fromHex('#64748B')),
         ),
       ],
     );

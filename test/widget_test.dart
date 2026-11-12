@@ -87,10 +87,7 @@ void main() {
       final dashboardPanel = tester.widget<Container>(
         find.byKey(const Key('dashboard-content-surface')),
       );
-      expect(
-        (dashboardPanel.decoration! as BoxDecoration).color,
-        theme.colorScheme.surfaceContainerLow,
-      );
+      expect(dashboardPanel.color, theme.scaffoldBackgroundColor);
     }
   });
 

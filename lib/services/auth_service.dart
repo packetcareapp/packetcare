@@ -11,8 +11,16 @@ import '../config/constants.dart';
 import '../data/locations/location_data.dart';
 import '../data/mock/mock_data.dart';
 import '../models/models.dart';
+import 'immunization_permissions.dart';
 import 'immunization_schedule_service.dart';
 import 'notification_service.dart';
+
+export 'immunization_permissions.dart'
+    show
+        ImmunizationAction,
+        ImmunizationPermissions,
+        PermissionDeniedException,
+        VaccinationValidationException;
 
 enum DataChangeType {
   child,
@@ -96,45 +104,73 @@ class AuthService {
     required String emailOrUsername,
     required String password,
   }) async {
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
-      try {
-        await Future.delayed(const Duration(milliseconds: 300));
-        final q = emailOrUsername.toLowerCase().trim();
-        final user = MockData.users.firstWhere(
-          (u) =>
-              (u.email?.toLowerCase() == q) ||
-              (u.username?.toLowerCase() == q) ||
-              (u.role == UserRole.admin &&
-                  (q == 'admin' || q.contains('admin'))) ||
-              (u.role == UserRole.bhw &&
-                  (q == 'bhw' || q == 'ana' || q.contains('bhw'))) ||
-              (u.role == UserRole.parent &&
-                  (q == 'parent' || q == 'maria' || q.contains('parent'))),
-        );
-        if (password != MockData.demoPassword) {
-          throw Exception('Invalid email/username or password');
-        }
-        await _saveUser(user);
-        return user;
-      } catch (_) {
-        throw Exception('Invalid email/username or password');
-      }
+    const invalid = 'Invalid email/username or password';
+    if (AppConfig.useMockData) {
+      // Demo build: accounts must be typed in exactly; no shortcuts.
+      await Future.delayed(const Duration(milliseconds: 300));
+      final q = emailOrUsername.toLowerCase().trim();
+      final user = MockData.users
+          .where(
+            (u) => u.email?.toLowerCase() == q || u.username?.toLowerCase() == q,
+          )
+          .firstOrNull;
+      if (user == null) throw Exception(invalid);
+      final prefs = await _prefs;
+      final expected =
+          prefs.getString('mock_password_${user.id}') ?? MockData.demoPassword;
+      if (password != expected) throw Exception(invalid);
+      _ensureActive(user);
+      await _saveUser(user);
+      return user;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception(
+        'PacketCare server is not configured for this build. '
+        'Contact the system administrator.',
+      );
     }
 
-    final response = await Supabase.instance.client.auth.signInWithPassword(
-      email: emailOrUsername.contains('@')
-          ? emailOrUsername
-          : '$emailOrUsername@paketcare.local',
-      password: password,
-    );
-    final profile = await Supabase.instance.client
+    final client = Supabase.instance.client;
+    try {
+      await client.auth.signInWithPassword(
+        email: emailOrUsername.contains('@')
+            ? emailOrUsername.trim()
+            : '${emailOrUsername.trim()}@paketcare.local',
+        password: password,
+      );
+    } on AuthException {
+      throw Exception(invalid);
+    }
+    final profile = await client
         .from('users')
         .select()
-        .eq('id', response.user!.id)
+        .eq('id', client.auth.currentUser!.id)
         .single();
     final user = AppUser.fromJson(profile);
+    try {
+      _ensureActive(user);
+    } catch (_) {
+      await client.auth.signOut();
+      rethrow;
+    }
     await _saveUser(user);
     return user;
+  }
+
+  /// Pending (unapproved) and disabled accounts cannot sign in.
+  static void _ensureActive(AppUser user) {
+    switch (user.status) {
+      case AccountStatus.pending:
+        throw Exception(
+          'Your account is awaiting approval by the RHU administrator.',
+        );
+      case AccountStatus.disabled:
+        throw Exception(
+          'This account has been disabled. Contact the RHU administrator.',
+        );
+      case AccountStatus.active:
+        return;
+    }
   }
 
   Future<AppUser> register({
@@ -145,12 +181,21 @@ class AuthService {
     required UserRole role,
     required String barangayId,
     required String purokId,
+    bool createdByAdmin = false,
   }) async {
     if (role == UserRole.admin) {
       throw Exception('Admin accounts cannot be created through registration');
     }
+    if (role == UserRole.nurse && !createdByAdmin) {
+      throw Exception('Nurse accounts are created by the RHU administrator.');
+    }
+    // Parents are active at once. Staff who sign themselves up wait for
+    // admin approval; staff created by the admin are active.
+    final status = role == UserRole.parent || createdByAdmin
+        ? AccountStatus.active
+        : AccountStatus.pending;
 
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       await Future.delayed(const Duration(milliseconds: 800));
       final barangay =
           LocationData.barangayById(barangayId) ??
@@ -171,11 +216,49 @@ class AuthService {
         municipalityName: barangay.municipality,
         barangayName: barangay.name,
         purokName: purok.name,
+        status: status,
         createdAt: DateTime.now(),
       );
       MockData.users.add(user);
-      await _saveUser(user);
+      final prefs = await _prefs;
+      await prefs.setString('mock_password_${user.id}', password);
+      // Only a parent signing themselves up is signed in straight away.
+      if (!createdByAdmin && status == AccountStatus.active) {
+        await _saveUser(user);
+      }
       return user;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+
+    if (createdByAdmin) {
+      // Done server-side so the admin's own session is untouched and the
+      // service-role key never reaches the app.
+      final res = await Supabase.instance.client.functions.invoke(
+        'admin-create-user',
+        body: {
+          'full_name': fullName,
+          'contact_number': contactNumber,
+          'email': emailOrUsername.contains('@')
+              ? emailOrUsername
+              : '$emailOrUsername@paketcare.local',
+          'username': emailOrUsername.contains('@') ? null : emailOrUsername,
+          'password': password,
+          'role': role.value,
+          'barangay_id': barangayId,
+          'purok_id': purokId,
+        },
+      );
+      if (res.status != 200) {
+        throw Exception(
+          (res.data is Map ? res.data['error'] : null) ??
+              'Could not create the account.',
+        );
+      }
+      return AppUser.fromJson(
+        Map<String, dynamic>.from(res.data['user'] as Map),
+      );
     }
 
     final email = emailOrUsername.contains('@')
@@ -193,6 +276,8 @@ class AuthService {
       'username': emailOrUsername.contains('@') ? null : emailOrUsername,
       'contact_number': contactNumber,
       'role': role.value,
+      // Staff accounts wait for admin approval (enforced by RLS).
+      'status': status.name,
       'barangay_id': barangayId,
       'purok_id': purokId,
     });
@@ -202,6 +287,11 @@ class AuthService {
         .eq('id', userId)
         .single();
     final user = AppUser.fromJson(profile);
+    if (user.status != AccountStatus.active) {
+      // Awaiting approval: no session until an admin activates the account.
+      await Supabase.instance.client.auth.signOut();
+      return user;
+    }
     await _saveUser(user);
     return user;
   }
@@ -284,6 +374,8 @@ class DataRepository {
   static const String _persistedRequestsKey = 'paketcare_persisted_requests_v1';
   static const String _persistedAnnouncementsKey =
       'paketcare_persisted_announcements_v1';
+  static const String _persistedAmendmentsKey =
+      'paketcare_persisted_amendments_v1';
 
   static bool _hasLoadedPersistedData = false;
   static RealtimeChannel? _supabaseRealtimeChannel;
@@ -373,6 +465,20 @@ class DataRepository {
         }
       }
 
+      // 8. Vaccination amendment audit trail
+      final rawAmendments = prefs.getString(_persistedAmendmentsKey);
+      if (rawAmendments != null && rawAmendments.isNotEmpty) {
+        final decoded = jsonDecode(rawAmendments) as List<dynamic>;
+        MockData.amendments.clear();
+        for (final item in decoded) {
+          MockData.amendments.add(
+            VaccinationAmendment.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          );
+        }
+      }
+
       _hasLoadedPersistedData = true;
       subscribeToSupabaseRealtimeData();
     } catch (_) {
@@ -438,6 +544,16 @@ class DataRepository {
         MockData.announcements.map((a) => a.toJson()).toList(),
       );
       await prefs.setString(_persistedAnnouncementsKey, data);
+    } catch (_) {}
+  }
+
+  Future<void> _persistAmendmentsLocally() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = jsonEncode(
+        MockData.amendments.map((a) => a.toJson()).toList(),
+      );
+      await prefs.setString(_persistedAmendmentsKey, data);
     } catch (_) {}
   }
 
@@ -551,6 +667,17 @@ class DataRepository {
   }) async {
     if (AppConfig.useMockData) {
       if (!_hasLoadedPersistedData) await loadPersistedData();
+      // Statuses depend on today's date, so refresh each child's overall
+      // status from its doses rather than trusting the stored value.
+      for (var i = 0; i < MockData.children.length; i++) {
+        final c = MockData.children[i];
+        final overall = ImmunizationScheduleService.computeChildOverallStatus(
+          await getSchedules(c.id),
+        );
+        if (overall != c.overallStatus) {
+          MockData.children[i] = c.copyWith(overallStatus: overall);
+        }
+      }
       var list = MockData.children.toList();
       if (parentId != null) {
         list = list.where((c) => c.parentId == parentId).toList();
@@ -596,10 +723,23 @@ class DataRepository {
     return list;
   }
 
+  /// BHW only: creates the child profile and initializes the child's
+  /// immunization record (one row per required vaccine dose).
   Future<Child> registerChild({
     required Child child,
     required List<Vaccine> vaccines,
+    required AppUser actor,
   }) async {
+    ImmunizationPermissions.ensure(actor, ImmunizationAction.createChild);
+    ImmunizationPermissions.ensure(
+      actor,
+      ImmunizationAction.createInitialRecord,
+    );
+    if (child.dateOfBirth.isAfter(DateTime.now())) {
+      throw const VaccinationValidationException(
+        'Date of birth cannot be in the future.',
+      );
+    }
     final schedules = ImmunizationScheduleService.generateSchedules(
       childId: child.id,
       dateOfBirth: child.dateOfBirth,
@@ -621,17 +761,18 @@ class DataRepository {
 
     await Supabase.instance.client
         .from('children')
-        .insert(updatedChild.toJson());
-    for (final schedule in schedules) {
-      await Supabase.instance.client
-          .from('immunization_schedules')
-          .insert(schedule.toJson());
-    }
+        .insert(updatedChild.toDbJson());
+    // All dose rows in one request.
+    await Supabase.instance.client
+        .from('immunization_schedules')
+        .insert(schedules.map((s) => s.toDbJson()).toList());
     notifyDataChanged(DataChangeType.child, updatedChild.id);
     return updatedChild;
   }
 
-  Future<Child> updateChild(Child child) async {
+  /// BHW only: updates the child's demographic and household information.
+  Future<Child> updateChild(Child child, {required AppUser actor}) async {
+    ImmunizationPermissions.ensure(actor, ImmunizationAction.updateChild);
     if (AppConfig.useMockData) {
       final index = MockData.children.indexWhere((c) => c.id == child.id);
       if (index != -1) {
@@ -643,60 +784,71 @@ class DataRepository {
     }
     await Supabase.instance.client
         .from('children')
-        .update(child.toJson())
+        .update(child.toDbJson())
         .eq('id', child.id);
     notifyDataChanged(DataChangeType.child, child.id);
     return child;
   }
 
-  Future<void> deleteChild(String childId) async {
-    if (AppConfig.useMockData) {
-      MockData.children.removeWhere((c) => c.id == childId);
-      MockData.childSchedules.remove(childId);
-      MockData.records.removeWhere((r) => r.childId == childId);
-      await _persistChildrenLocally();
-      await _persistSchedulesLocally();
-      await _persistRecordsLocally();
-      notifyDataChanged(DataChangeType.child, childId);
-      return;
-    }
-    await Supabase.instance.client
-        .from('immunization_records')
-        .delete()
-        .eq('child_id', childId);
-    await Supabase.instance.client
-        .from('immunization_schedules')
-        .delete()
-        .eq('child_id', childId);
-    await Supabase.instance.client.from('children').delete().eq('id', childId);
-    notifyDataChanged(DataChangeType.child, childId);
-  }
+  // Child profiles are never deleted (permission matrix: "Delete child
+  // profile: No" for every role), so there is no deleteChild operation.
 
   Future<List<ImmunizationSchedule>> getSchedules(String childId) async {
     if (AppConfig.useMockData) {
       if (!_hasLoadedPersistedData) await loadPersistedData();
-      final list = MockData.schedulesForChild(childId);
+      final list = await _backfillMissingDoses(
+        childId,
+        MockData.schedulesForChild(childId),
+      );
       return ImmunizationScheduleService.recalculateSchedulesWithIntervals(
         list,
       );
     }
     final data = await Supabase.instance.client
         .from('immunization_schedules')
-        .select('*, vaccines(vaccine_name, recommended_age)')
+        .select('*, vaccines(vaccine_name, recommended_age, dose_number)')
         .eq('child_id', childId)
         .order('scheduled_date');
     final raw = (data as List).map((e) {
       final vaccine = e['vaccines'] as Map<String, dynamic>?;
+      final name = vaccine?['vaccine_name'] as String?;
+      final dose = vaccine?['dose_number'] as int? ?? 1;
       return ImmunizationSchedule.fromJson({
         ...e,
-        'vaccine_name': vaccine?['vaccine_name'],
+        // Same label as the catalog's displayName, e.g. "Pentavalent (Dose 2)".
+        'vaccine_name': name == null || dose <= 1 ? name : '$name (Dose $dose)',
         'recommended_age': vaccine?['recommended_age'],
       });
     }).toList();
     return ImmunizationScheduleService.recalculateSchedulesWithIntervals(raw);
   }
 
-  Future<void> updateSchedule(ImmunizationSchedule schedule) async {
+  /// Adds any dose the configured program requires but the child's stored
+  /// record is missing. This covers records created before the program
+  /// changed, for example IPV dose 2 and MMR dose 2.
+  Future<List<ImmunizationSchedule>> _backfillMissingDoses(
+    String childId,
+    List<ImmunizationSchedule> existing,
+  ) async {
+    final child = MockData.children.where((c) => c.id == childId).firstOrNull;
+    if (child == null) return existing;
+    final present = existing.map((s) => s.vaccineId).toSet();
+    final missing = MockData.vaccines
+        .where((v) => v.isActive && !present.contains(v.id))
+        .toList();
+    if (missing.isEmpty) return existing;
+    final added = ImmunizationScheduleService.generateSchedules(
+      childId: childId,
+      dateOfBirth: child.dateOfBirth,
+      vaccines: missing,
+    );
+    final merged = [...existing, ...added];
+    MockData.childSchedules[childId] = merged;
+    await _persistSchedulesLocally();
+    return merged;
+  }
+
+  Future<void> _saveSchedule(ImmunizationSchedule schedule) async {
     if (AppConfig.useMockData) {
       final list =
           MockData.childSchedules[schedule.childId] ??
@@ -716,9 +868,36 @@ class DataRepository {
     }
     await Supabase.instance.client
         .from('immunization_schedules')
-        .update(schedule.toJson())
+        .update(schedule.toDbJson())
         .eq('id', schedule.id);
     notifyDataChanged(DataChangeType.schedule, schedule.childId);
+  }
+
+  /// Nurse only: moves a pending dose to a new return date ("petsa ng
+  /// pagbalik").
+  Future<void> rescheduleDose({
+    required ImmunizationSchedule schedule,
+    required DateTime newDate,
+    required AppUser actor,
+  }) async {
+    ImmunizationPermissions.ensure(
+      actor,
+      ImmunizationAction.recordAdministration,
+    );
+    if (schedule.status == VaccineStatus.completed) {
+      throw const VaccinationValidationException(
+        'A dose that has already been given cannot be rescheduled.',
+      );
+    }
+    await _saveSchedule(
+      schedule.copyWith(
+        scheduledDate: newDate,
+        status: ImmunizationScheduleService.computeStatus(
+          newDate,
+          DateTime.now(),
+        ),
+      ),
+    );
   }
 
   void _updateMockChildOverallStatus(
@@ -736,81 +915,348 @@ class DataRepository {
     }
   }
 
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Shared date rule: a vaccination date must be on or after the child's
+  /// birth date and no later than today.
+  static void validateVaccinationDate(DateTime? dateGiven, Child child) {
+    if (dateGiven == null) {
+      throw const VaccinationValidationException(
+        'Enter the actual date the vaccine was administered.',
+      );
+    }
+    final given = _dateOnly(dateGiven);
+    if (given.isAfter(_dateOnly(DateTime.now()))) {
+      throw const VaccinationValidationException(
+        'The vaccination date cannot be in the future.',
+      );
+    }
+    if (given.isBefore(_dateOnly(child.dateOfBirth))) {
+      throw const VaccinationValidationException(
+        "The vaccination date cannot be before the child's date of birth.",
+      );
+    }
+  }
+
+  /// Active (non-voided) administration entries for one child and dose.
+  Future<List<ImmunizationRecord>> _activeRecords(
+    String childId,
+    String vaccineId,
+  ) async {
+    if (AppConfig.useMockData) {
+      return MockData.records
+          .where(
+            (r) =>
+                r.childId == childId && r.vaccineId == vaccineId && !r.isVoided,
+          )
+          .toList();
+    }
+    final data = await Supabase.instance.client
+        .from('immunization_records')
+        .select()
+        .match({'child_id': childId, 'vaccine_id': vaccineId})
+        .isFilter('voided_at', null);
+    return (data as List)
+        .map((e) => ImmunizationRecord.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Vaccine catalog entry for a dose, plus the entry for the dose before it
+  /// in the same series (null for dose 1).
+  Future<({Vaccine? vaccine, Vaccine? previous})> _doseContext(
+    String vaccineId,
+  ) async {
+    final catalog = await getVaccines();
+    final vaccine = catalog.where((v) => v.id == vaccineId).firstOrNull;
+    if (vaccine == null || vaccine.doseNumber <= 1) {
+      return (vaccine: vaccine, previous: null);
+    }
+    final previous = catalog
+        .where(
+          (v) =>
+              v.vaccineName == vaccine.vaccineName &&
+              v.doseNumber == vaccine.doseNumber - 1,
+        )
+        .firstOrNull;
+    return (vaccine: vaccine, previous: previous);
+  }
+
+  /// Nurse only: records the actual administration of one vaccine dose
+  /// against an existing child profile and immunization record.
+  ///
+  /// Validates the vaccine, dose number and date, and blocks duplicate
+  /// entries for the same dose.
   Future<ImmunizationRecord> recordVaccination({
     required ImmunizationRecord record,
     required ImmunizationSchedule schedule,
+    required AppUser actor,
   }) async {
-    final updatedSchedule = schedule.copyWith(
+    ImmunizationPermissions.ensure(
+      actor,
+      ImmunizationAction.recordAdministration,
+    );
+
+    final child = await getChild(record.childId);
+    if (child == null) {
+      throw const VaccinationValidationException('Child record not found.');
+    }
+    validateVaccinationDate(record.dateGiven, child);
+
+    final schedules = await getSchedules(child.id);
+    final current = schedules.where((s) => s.id == schedule.id).firstOrNull;
+    if (current == null) {
+      throw const VaccinationValidationException(
+        "This dose is not part of the child's immunization record.",
+      );
+    }
+    if (current.vaccineId != record.vaccineId) {
+      throw const VaccinationValidationException(
+        'The selected vaccine does not match the selected dose.',
+      );
+    }
+    final doseLabel = current.vaccineName ?? 'This dose';
+    if (current.status == VaccineStatus.completed ||
+        (await _activeRecords(child.id, record.vaccineId)).isNotEmpty) {
+      throw VaccinationValidationException(
+        '$doseLabel is already recorded for ${child.fullName}. '
+        'Use a correction to change it.',
+      );
+    }
+
+    final ctx = await _doseContext(record.vaccineId);
+    if (ctx.previous != null) {
+      final prev = schedules
+          .where((s) => s.vaccineId == ctx.previous!.id)
+          .firstOrNull;
+      if (prev == null || prev.status != VaccineStatus.completed) {
+        throw VaccinationValidationException(
+          'Record ${ctx.previous!.displayName} before $doseLabel.',
+        );
+      }
+      if (prev.dateGiven != null &&
+          !_dateOnly(record.dateGiven!).isAfter(_dateOnly(prev.dateGiven!))) {
+        throw VaccinationValidationException(
+          '$doseLabel must be given after ${ctx.previous!.displayName} '
+          '(${DateFormat.yMMMd().format(prev.dateGiven!)}).',
+        );
+      }
+    }
+
+    final saved = record.copyWith(
+      recordedBy: actor.id,
       status: VaccineStatus.completed,
-      dateGiven: record.dateGiven,
+    );
+    final updatedSchedule = current.copyWith(
+      status: VaccineStatus.completed,
+      dateGiven: saved.dateGiven,
+      remarks: saved.remarks,
     );
     if (AppConfig.useMockData) {
-      MockData.records.add(record);
-      await updateSchedule(updatedSchedule);
+      MockData.records.add(saved);
+      await _saveSchedule(updatedSchedule);
       await _persistRecordsLocally();
-      notifyDataChanged(DataChangeType.record, record.childId);
-      return record;
+      notifyDataChanged(DataChangeType.record, saved.childId);
+      return saved;
     }
     await Supabase.instance.client
         .from('immunization_records')
-        .insert(record.toJson());
-    await updateSchedule(updatedSchedule);
-    notifyDataChanged(DataChangeType.record, record.childId);
-    return record;
+        .insert(saved.toDbJson());
+    await _saveSchedule(updatedSchedule);
+    notifyDataChanged(DataChangeType.record, saved.childId);
+    return saved;
   }
 
+  Future<void> _writeAmendment(VaccinationAmendment amendment) async {
+    if (AppConfig.useMockData) {
+      MockData.amendments.add(amendment);
+      await _persistAmendmentsLocally();
+      return;
+    }
+    await Supabase.instance.client
+        .from('vaccination_amendments')
+        .insert(amendment.toJson());
+  }
+
+  /// Audit trail for one child, newest first.
+  Future<List<VaccinationAmendment>> getAmendments(String childId) async {
+    if (AppConfig.useMockData) {
+      if (!_hasLoadedPersistedData) await loadPersistedData();
+      final list = MockData.amendments
+          .where((a) => a.childId == childId)
+          .toList();
+      list.sort((a, b) => b.amendedAt.compareTo(a.amendedAt));
+      return list;
+    }
+    final data = await Supabase.instance.client
+        .from('vaccination_amendments')
+        .select()
+        .eq('child_id', childId)
+        .order('amended_at', ascending: false);
+    return (data as List)
+        .map((e) => VaccinationAmendment.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static String _requireReason(String reason) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw const VaccinationValidationException(
+        'A reason is required for any change to a vaccination entry.',
+      );
+    }
+    return trimmed;
+  }
+
+  /// Nurse only: removes a recorded dose that was entered by mistake.
+  ///
+  /// Nothing is deleted. The entry is voided, the dose goes back to pending
+  /// and the reversal is written to the audit trail.
   Future<void> revertVaccination({
     required String childId,
     required String scheduleId,
-    String? reason,
-    String? revertedBy,
+    required String reason,
+    required AppUser actor,
   }) async {
+    ImmunizationPermissions.ensure(actor, ImmunizationAction.amendVaccination);
+    final why = _requireReason(reason);
     final schedules = await getSchedules(childId);
     final sched = schedules.firstWhere((s) => s.id == scheduleId);
-    final isPast = sched.scheduledDate.isBefore(DateTime.now());
-    final newStatus = isPast ? VaccineStatus.overdue : VaccineStatus.upcoming;
-    final updated = sched.copyWith(
-      status: newStatus,
-      clearDateGiven: true,
-      remarks: reason != null ? 'Reverted: $reason' : null,
-    );
-    await updateSchedule(updated);
-    if (AppConfig.useMockData) {
-      MockData.records.removeWhere(
-        (r) => r.childId == childId && r.vaccineId == sched.vaccineId,
+    if (sched.status != VaccineStatus.completed) {
+      throw const VaccinationValidationException(
+        'Only a recorded dose can be reversed.',
       );
+    }
+
+    // Keep the series consistent: a later dose must be reversed first.
+    final catalog = await getVaccines();
+    final vaccine = catalog.where((v) => v.id == sched.vaccineId).firstOrNull;
+    if (vaccine != null) {
+      final laterIds = catalog
+          .where(
+            (v) =>
+                v.vaccineName == vaccine.vaccineName &&
+                v.doseNumber > vaccine.doseNumber,
+          )
+          .map((v) => v.id)
+          .toSet();
+      final laterGiven = schedules.any(
+        (s) =>
+            laterIds.contains(s.vaccineId) &&
+            s.status == VaccineStatus.completed,
+      );
+      if (laterGiven) {
+        throw VaccinationValidationException(
+          'Reverse the later ${vaccine.vaccineName} dose(s) first.',
+        );
+      }
+    }
+
+    final now = DateTime.now();
+    final isPast = sched.scheduledDate.isBefore(now);
+    await _saveSchedule(
+      sched.copyWith(
+        status: isPast ? VaccineStatus.overdue : VaccineStatus.upcoming,
+        clearDateGiven: true,
+        remarks: 'Reversed: $why',
+      ),
+    );
+
+    if (AppConfig.useMockData) {
+      for (var i = 0; i < MockData.records.length; i++) {
+        final r = MockData.records[i];
+        if (r.childId == childId &&
+            r.vaccineId == sched.vaccineId &&
+            !r.isVoided) {
+          MockData.records[i] = r.copyWith(voidedAt: now, voidReason: why);
+        }
+      }
       await _persistRecordsLocally();
     } else {
       await Supabase.instance.client
           .from('immunization_records')
-          .delete()
-          .match({'child_id': childId, 'vaccine_id': sched.vaccineId});
+          .update({'voided_at': now.toIso8601String(), 'void_reason': why})
+          .match({'child_id': childId, 'vaccine_id': sched.vaccineId})
+          .isFilter('voided_at', null);
     }
+
+    await _writeAmendment(
+      VaccinationAmendment(
+        id: generateId(),
+        childId: childId,
+        scheduleId: sched.id,
+        vaccineId: sched.vaccineId,
+        vaccineName: sched.vaccineName,
+        action: AmendmentAction.reversal,
+        previousDateGiven: sched.dateGiven,
+        previousRemarks: sched.remarks,
+        reason: why,
+        amendedBy: actor.id,
+        amendedByName: actor.fullName,
+        amendedAt: now,
+      ),
+    );
     notifyDataChanged(DataChangeType.record, childId);
   }
 
+  /// Nurse only: corrects the date or remarks of a recorded dose. The
+  /// before and after values are kept in the audit trail.
   Future<void> updateVaccinationRecord({
     required String childId,
     required String scheduleId,
     required DateTime dateGiven,
     String? remarks,
+    required String reason,
+    required AppUser actor,
   }) async {
+    ImmunizationPermissions.ensure(actor, ImmunizationAction.amendVaccination);
+    final why = _requireReason(reason);
+    final child = await getChild(childId);
+    if (child == null) {
+      throw const VaccinationValidationException('Child record not found.');
+    }
+    validateVaccinationDate(dateGiven, child);
+
     final schedules = await getSchedules(childId);
     final sched = schedules.firstWhere((s) => s.id == scheduleId);
-    final updated = sched.copyWith(
-      status: VaccineStatus.completed,
-      dateGiven: dateGiven,
-      remarks: remarks ?? sched.remarks,
+    if (sched.status != VaccineStatus.completed) {
+      throw const VaccinationValidationException(
+        'Only a recorded dose can be corrected.',
+      );
+    }
+    final ctx = await _doseContext(sched.vaccineId);
+    if (ctx.previous != null) {
+      final prev = schedules
+          .where((s) => s.vaccineId == ctx.previous!.id)
+          .firstOrNull;
+      if (prev?.dateGiven != null &&
+          !_dateOnly(dateGiven).isAfter(_dateOnly(prev!.dateGiven!))) {
+        throw VaccinationValidationException(
+          '${sched.vaccineName} must be dated after '
+          '${ctx.previous!.displayName} '
+          '(${DateFormat.yMMMd().format(prev.dateGiven!)}).',
+        );
+      }
+    }
+
+    final newRemarks = remarks ?? sched.remarks;
+    await _saveSchedule(
+      sched.copyWith(
+        status: VaccineStatus.completed,
+        dateGiven: dateGiven,
+        remarks: newRemarks,
+      ),
     );
-    await updateSchedule(updated);
     if (AppConfig.useMockData) {
       final recIdx = MockData.records.indexWhere(
-        (r) => r.childId == childId && r.vaccineId == sched.vaccineId,
+        (r) =>
+            r.childId == childId &&
+            r.vaccineId == sched.vaccineId &&
+            !r.isVoided,
       );
       if (recIdx != -1) {
         MockData.records[recIdx] = MockData.records[recIdx].copyWith(
           dateGiven: dateGiven,
-          remarks: remarks,
+          remarks: newRemarks,
         );
         await _persistRecordsLocally();
       }
@@ -818,11 +1264,31 @@ class DataRepository {
       await Supabase.instance.client
           .from('immunization_records')
           .update({
-            'date_given': dateGiven.toIso8601String(),
-            'remarks': remarks,
+            'date_given': dateGiven.toIso8601String().split('T').first,
+            'remarks': newRemarks,
           })
-          .match({'child_id': childId, 'vaccine_id': sched.vaccineId});
+          .match({'child_id': childId, 'vaccine_id': sched.vaccineId})
+          .isFilter('voided_at', null);
     }
+
+    await _writeAmendment(
+      VaccinationAmendment(
+        id: generateId(),
+        childId: childId,
+        scheduleId: sched.id,
+        vaccineId: sched.vaccineId,
+        vaccineName: sched.vaccineName,
+        action: AmendmentAction.correction,
+        previousDateGiven: sched.dateGiven,
+        newDateGiven: dateGiven,
+        previousRemarks: sched.remarks,
+        newRemarks: newRemarks,
+        reason: why,
+        amendedBy: actor.id,
+        amendedByName: actor.fullName,
+        amendedAt: DateTime.now(),
+      ),
+    );
     notifyDataChanged(DataChangeType.record, childId);
   }
 
@@ -837,7 +1303,7 @@ class DataRepository {
         ? 'Follow-up done: $notes'
         : 'Follow-up completed on ${DateFormat('yyyy-MM-dd').format(DateTime.now())}';
     final updated = sched.copyWith(remarks: followUpNote);
-    await updateSchedule(updated);
+    await _saveSchedule(updated);
     notifyDataChanged(DataChangeType.schedule, childId);
   }
 

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/constants.dart';
 import '../models/models.dart';
+import '../services/admin_otp_service.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/sync_service.dart';
@@ -22,69 +23,70 @@ final realtimeDataChangeStreamProvider = StreamProvider<DataChangeEvent>((ref) {
 });
 
 final realtimeDataSyncObserverProvider = Provider<void>((ref) {
-  ref.listen<AsyncValue<DataChangeEvent>>(
-    realtimeDataChangeStreamProvider,
-    (previous, next) {
-      next.whenData((event) {
-        switch (event.type) {
-          case DataChangeType.child:
-            ref.invalidate(childrenProvider);
-            if (event.id != null) {
-              ref.invalidate(childProvider(event.id!));
-            }
-            ref.invalidate(defaultersProvider);
-            ref.invalidate(coverageStatsProvider);
-            ref.invalidate(municipalCoverageProvider);
-            break;
-          case DataChangeType.schedule:
-          case DataChangeType.record:
-            ref.invalidate(childrenProvider);
-            ref.invalidate(defaultersProvider);
-            ref.invalidate(coverageStatsProvider);
-            ref.invalidate(municipalCoverageProvider);
-            if (event.id != null) {
-              ref.invalidate(schedulesProvider(event.id!));
-              ref.invalidate(childProvider(event.id!));
-            }
-            break;
-          case DataChangeType.notification:
-            ref.invalidate(notificationsProvider);
-            final currentUser = ref.read(authStateProvider).value;
-            if (currentUser != null) {
-              ref.invalidate(notificationsProvider(currentUser.id));
-            }
-            break;
-          case DataChangeType.purok:
-            ref.invalidate(puroksProvider);
-            ref.invalidate(childrenProvider);
-            break;
-          case DataChangeType.user:
-            ref.invalidate(usersProvider);
-            break;
-          case DataChangeType.request:
-            ref.invalidate(serviceRequestsProvider);
-            break;
-          case DataChangeType.announcement:
-            ref.invalidate(announcementsProvider);
-            break;
-          case DataChangeType.all:
-            ref.invalidate(childrenProvider);
-            ref.invalidate(defaultersProvider);
-            ref.invalidate(coverageStatsProvider);
-            ref.invalidate(puroksProvider);
-            ref.invalidate(notificationsProvider);
-            final curUser = ref.read(authStateProvider).value;
-            if (curUser != null) {
-              ref.invalidate(notificationsProvider(curUser.id));
-            }
-            ref.invalidate(municipalCoverageProvider);
-            ref.invalidate(serviceRequestsProvider);
-            ref.invalidate(announcementsProvider);
-            break;
-        }
-      });
-    },
-  );
+  ref.listen<AsyncValue<DataChangeEvent>>(realtimeDataChangeStreamProvider, (
+    previous,
+    next,
+  ) {
+    next.whenData((event) {
+      switch (event.type) {
+        case DataChangeType.child:
+          ref.invalidate(childrenProvider);
+          if (event.id != null) {
+            ref.invalidate(childProvider(event.id!));
+          }
+          ref.invalidate(defaultersProvider);
+          ref.invalidate(coverageStatsProvider);
+          ref.invalidate(municipalCoverageProvider);
+          break;
+        case DataChangeType.schedule:
+        case DataChangeType.record:
+          ref.invalidate(childrenProvider);
+          ref.invalidate(defaultersProvider);
+          ref.invalidate(coverageStatsProvider);
+          ref.invalidate(municipalCoverageProvider);
+          if (event.id != null) {
+            ref.invalidate(schedulesProvider(event.id!));
+            ref.invalidate(amendmentsProvider(event.id!));
+            ref.invalidate(childProvider(event.id!));
+          }
+          break;
+        case DataChangeType.notification:
+          ref.invalidate(notificationsProvider);
+          final currentUser = ref.read(authStateProvider).value;
+          if (currentUser != null) {
+            ref.invalidate(notificationsProvider(currentUser.id));
+          }
+          break;
+        case DataChangeType.purok:
+          ref.invalidate(puroksProvider);
+          ref.invalidate(childrenProvider);
+          break;
+        case DataChangeType.user:
+          ref.invalidate(usersProvider);
+          break;
+        case DataChangeType.request:
+          ref.invalidate(serviceRequestsProvider);
+          break;
+        case DataChangeType.announcement:
+          ref.invalidate(announcementsProvider);
+          break;
+        case DataChangeType.all:
+          ref.invalidate(childrenProvider);
+          ref.invalidate(defaultersProvider);
+          ref.invalidate(coverageStatsProvider);
+          ref.invalidate(puroksProvider);
+          ref.invalidate(notificationsProvider);
+          final curUser = ref.read(authStateProvider).value;
+          if (curUser != null) {
+            ref.invalidate(notificationsProvider(curUser.id));
+          }
+          ref.invalidate(municipalCoverageProvider);
+          ref.invalidate(serviceRequestsProvider);
+          ref.invalidate(announcementsProvider);
+          break;
+      }
+    });
+  });
 });
 
 final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
@@ -127,6 +129,15 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 }
 
+final adminOtpServiceProvider = Provider<AdminOtpService>(
+  (ref) => AdminOtpService(),
+);
+
+/// True once an administrator has confirmed this session's sign-in code.
+/// Kept in memory only, so every app start asks again (production also
+/// checks the server, which is the real gate).
+final adminOtpVerifiedProvider = StateProvider<bool>((ref) => false);
+
 final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<AppUser?>>((ref) {
       return AuthNotifier(ref);
@@ -156,7 +167,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
+  void _resetAdminVerification() {
+    _ref.read(adminOtpVerifiedProvider.notifier).state = false;
+    _ref.read(adminOtpServiceProvider).reset();
+  }
+
   Future<void> login(String emailOrUsername, String password) async {
+    _resetAdminVerification();
     state = const AsyncValue.loading();
     try {
       final user = await _auth.login(
@@ -171,7 +188,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     }
   }
 
-  Future<void> register({
+  /// Returns the new account. A staff account awaiting approval is not
+  /// signed in (state stays signed out).
+  Future<AppUser> register({
     required String fullName,
     required String contactNumber,
     required String emailOrUsername,
@@ -191,8 +210,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
         barangayId: barangayId,
         purokId: purokId,
       );
+      if (user.status != AccountStatus.active) {
+        state = const AsyncValue.data(null);
+        return user;
+      }
       NotificationService.subscribeToUser(user.id);
       state = AsyncValue.data(user);
+      return user;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;
@@ -200,6 +224,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
   }
 
   Future<void> logout() async {
+    _resetAdminVerification();
     await _auth.logout();
     await NotificationService.unsubscribe();
     state = const AsyncValue.data(null);
@@ -343,22 +368,34 @@ class ServiceRequestFilter {
 
 final serviceRequestsProvider =
     FutureProvider.family<List<ServiceRequest>, ServiceRequestFilter>((
-  ref,
-  filter,
-) {
-  return ref.read(dataRepositoryProvider).getServiceRequests(
-        residentId: filter.residentId,
-        status: filter.status,
-      );
-});
+      ref,
+      filter,
+    ) {
+      return ref
+          .read(dataRepositoryProvider)
+          .getServiceRequests(
+            residentId: filter.residentId,
+            status: filter.status,
+          );
+    });
 
 final announcementsProvider =
     FutureProvider.family<List<BarangayAnnouncement>, bool>((
-  ref,
-  publishedOnly,
-) {
-  return ref.read(dataRepositoryProvider).getAnnouncements(
-        publishedOnly: publishedOnly,
-      );
+      ref,
+      publishedOnly,
+    ) {
+      return ref
+          .read(dataRepositoryProvider)
+          .getAnnouncements(publishedOnly: publishedOnly);
+    });
+
+/// Per-dose vaccine catalog (built from the configurable program).
+final vaccinesProvider = FutureProvider<List<Vaccine>>((ref) {
+  return ref.read(dataRepositoryProvider).getVaccines();
 });
 
+/// Vaccination amendment audit trail for one child, newest first.
+final amendmentsProvider =
+    FutureProvider.family<List<VaccinationAmendment>, String>((ref, childId) {
+      return ref.read(dataRepositoryProvider).getAmendments(childId);
+    });

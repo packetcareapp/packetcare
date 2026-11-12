@@ -44,6 +44,8 @@ class NotificationService {
 
   /// Initialize push messaging system (Firebase Cloud Messaging + Supabase Realtime).
   static Future<void> initialize() async {
+    // Web system: in-app realtime alerts only (no Firebase web config).
+    if (kIsWeb) return;
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
@@ -132,21 +134,27 @@ class NotificationService {
               value: userId,
             ),
             callback: (payload) {
-              debugPrint('Supabase Realtime notification insert received: ${payload.newRecord}');
+              debugPrint(
+                'Supabase Realtime notification insert received: ${payload.newRecord}',
+              );
               final record = payload.newRecord;
               if (record.isNotEmpty) {
                 try {
                   final notif = AppNotification.fromJson(record);
                   dispatchPushNotification(notif);
                 } catch (err) {
-                  debugPrint('Failed to parse realtime notification payload: $err');
+                  debugPrint(
+                    'Failed to parse realtime notification payload: $err',
+                  );
                 }
               }
             },
           );
 
       _supabaseSubscription?.subscribe();
-      debugPrint('Subscribed to Supabase Realtime notifications for user: $userId');
+      debugPrint(
+        'Subscribed to Supabase Realtime notifications for user: $userId',
+      );
     } catch (e) {
       debugPrint('Supabase Realtime subscription note: $e');
     }
@@ -158,7 +166,9 @@ class NotificationService {
       try {
         final messaging = _messaging;
         if (messaging != null) {
-          await messaging.unsubscribeFromTopic('user_$_currentSubscribedUserId');
+          await messaging.unsubscribeFromTopic(
+            'user_$_currentSubscribedUserId',
+          );
         }
       } catch (_) {}
     }
@@ -179,7 +189,9 @@ class NotificationService {
       HapticFeedback.heavyImpact();
     } catch (_) {}
 
-    debugPrint('🔔 DISPATCHING REAL-TIME PUSH: "${notification.title}" - ${notification.message}');
+    debugPrint(
+      '🔔 DISPATCHING REAL-TIME PUSH: "${notification.title}" - ${notification.message}',
+    );
     if (!_pushStreamController.isClosed) {
       _pushStreamController.add(notification);
     }
@@ -198,7 +210,8 @@ class NotificationService {
       userId: userId,
       childId: childId,
       title: title ?? '🔔 Routine Immunization Push',
-      message: message ??
+      message:
+          message ??
           'Barangay Puyat Health Center reminder: Upcoming vaccination session is scheduled for this week.',
       type: type,
       isRead: false,
@@ -213,21 +226,23 @@ class NotificationService {
     final notification = message.notification;
     final data = message.data;
 
-    final title = notification?.title ??
+    final title =
+        notification?.title ??
         data['title']?.toString() ??
         'Packet Care Notification';
-    final body = notification?.body ??
+    final body =
+        notification?.body ??
         data['message']?.toString() ??
         data['body']?.toString() ??
         'New real-time alert';
 
-    final typeStr = data['notification_type']?.toString() ??
-        data['type']?.toString();
+    final typeStr =
+        data['notification_type']?.toString() ?? data['type']?.toString();
 
-    final childId = data['child_id']?.toString() ??
-        data['childId']?.toString();
+    final childId = data['child_id']?.toString() ?? data['childId']?.toString();
 
-    final userId = data['user_id']?.toString() ??
+    final userId =
+        data['user_id']?.toString() ??
         data['userId']?.toString() ??
         _currentSubscribedUserId ??
         '';

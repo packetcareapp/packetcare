@@ -39,10 +39,10 @@ class PacketCareLogo extends StatelessWidget {
     this.showGlow = true,
     this.onTap,
     this.heroTag,
-  })  : variant = PacketCareLogoVariant.badgeOnly,
-        title = 'PACKET CARE',
-        subtitle = 'Maternal & Child Health Care',
-        isDarkBackground = true;
+  }) : variant = PacketCareLogoVariant.badgeOnly,
+       title = 'PACKET CARE',
+       subtitle = 'Maternal & Child Health Care',
+       isDarkBackground = true;
 
   /// Factory constructor for a vertical centered layout.
   const PacketCareLogo.vertical({
@@ -94,10 +94,7 @@ class PacketCareLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget mark = PacketCareLogoMark(
-      size: size,
-      showGlow: showGlow,
-    );
+    Widget mark = PacketCareLogoMark(size: size, showGlow: showGlow);
 
     if (heroTag != null) {
       mark = Hero(tag: heroTag!, child: mark);
@@ -138,14 +135,26 @@ class PacketCareLogo extends StatelessWidget {
         children: [
           mark,
           SizedBox(width: size * 0.32),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: titleStyle),
-              const SizedBox(height: 2),
-              Text(subtitle, style: subtitleStyle),
-            ],
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: titleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: subtitleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ],
       );
@@ -176,11 +185,7 @@ class PacketCareLogo extends StatelessWidget {
 
 /// The stand-alone vector badge mark for Packet Care.
 class PacketCareLogoMark extends StatelessWidget {
-  const PacketCareLogoMark({
-    super.key,
-    this.size = 40.0,
-    this.showGlow = true,
-  });
+  const PacketCareLogoMark({super.key, this.size = 40.0, this.showGlow = true});
 
   final double size;
   final bool showGlow;
@@ -342,4 +347,3 @@ class _PacketCareEmblemPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-

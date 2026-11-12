@@ -43,6 +43,7 @@ void main() {
         await repository.registerChild(
           child: newChild,
           vaccines: MockData.vaccines.take(2).toList(),
+          actor: MockData.users.firstWhere((u) => u.role == UserRole.bhw),
         );
 
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -82,6 +83,7 @@ void main() {
         await repository.recordVaccination(
           record: record,
           schedule: targetSchedule,
+          actor: MockData.users.firstWhere((u) => u.role == UserRole.nurse),
         );
 
         await Future<void>.delayed(const Duration(milliseconds: 50));
