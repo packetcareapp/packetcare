@@ -9,6 +9,7 @@ import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/immunization_schedule_service.dart';
+import '../../services/pdf_report_generator.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/immunization_widgets.dart';
 import '../../widgets/layout_widgets.dart';
@@ -1583,8 +1584,27 @@ class ChildDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final childAsync = ref.watch(childProvider(childId));
+    final child = childAsync.valueOrNull;
+
     return Scaffold(
-      appBar: const AppPageHeader(title: 'Resident Information'),
+      appBar: AppPageHeader(
+        title: 'Resident Information',
+        actions: [
+          if (child != null)
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: 'Print Child Immunization Record',
+              onPressed: () {
+                PdfReportGenerator.exportChildImmunizationCard(
+                  context,
+                  child: child,
+                  schedules: ref.read(schedulesProvider(childId)).valueOrNull,
+                  vaccines: ref.read(vaccinesProvider).valueOrNull,
+                );
+              },
+            ),
+        ],
+      ),
       body: ReadableWidth(
         child: childAsync.when(
           loading: () => const LoadingView(),

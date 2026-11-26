@@ -6,6 +6,7 @@ import 'package:paket_care/config/constants.dart';
 import 'package:paket_care/data/mock/mock_data.dart';
 import 'package:paket_care/models/models.dart';
 import 'package:paket_care/providers/providers.dart';
+import 'package:paket_care/screens/auth/auth_screens.dart';
 import 'package:paket_care/screens/parent/parent_screens.dart';
 import 'package:paket_care/widgets/common_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -147,5 +148,68 @@ void main() {
     // Each field also shows its own message.
     expect(find.text('Address is required'), findsOneWidget);
     expect(MockData.children.length, before, reason: 'nothing saved');
+  });
+
+  testWidgets('LoginScreen displays asterisks and enforces validation rules', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith(
+          (ref) => _MockAuthNotifier(const AsyncValue.data(null)),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Both Email or Username and Password have RequiredMark asterisks
+    expect(find.byType(RequiredMark), findsNWidgets(2));
+
+    // 2. Submit while empty -> triggers warning and inline required errors
+    final signIn = find.widgetWithText(PrimaryButton, 'Sign In');
+    await tester.tap(signIn);
+    await tester.pump();
+
+    expect(find.byKey(const Key('form-validation-warning')), findsOneWidget);
+    expect(find.text('Required fields cannot be left blank.'), findsOneWidget);
+    expect(find.text('Enter your email or username'), findsOneWidget);
+    expect(find.text('Enter your password'), findsOneWidget);
+
+    // 3. Test short password validation
+    final passwordFields = find.byType(TextField);
+    await tester.enterText(passwordFields.at(0), 'maria@email.com');
+    await tester.enterText(passwordFields.at(1), '123');
+    await tester.tap(signIn);
+    await tester.pump();
+
+    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+
+    // 4. Test invalid email validation
+    await tester.enterText(passwordFields.at(0), 'not-an-email@');
+    await tester.enterText(passwordFields.at(1), 'password123');
+    await tester.tap(signIn);
+    await tester.pump();
+
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+
+    // 5. Test short username validation
+    await tester.enterText(passwordFields.at(0), 'ab');
+    await tester.tap(signIn);
+    await tester.pump();
+
+    expect(find.text('Username must be at least 3 characters'), findsOneWidget);
   });
 }

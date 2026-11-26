@@ -38,6 +38,402 @@ class PdfReportGenerator {
     );
   }
 
+  /// Generate and present interactive PDF preview for an individual Child Immunization Record.
+  /// Exactly mirrors the official physical card (Child Immunization Record) used in Barangay Puyat.
+  static Future<void> exportChildImmunizationCard(
+    BuildContext context, {
+    required Child child,
+    List<ImmunizationSchedule>? schedules,
+    List<Vaccine>? vaccines,
+    String? healthWorkerName,
+  }) async {
+    final pdfBytes = await buildChildCardBytes(
+      child: child,
+      schedules: schedules,
+      vaccines: vaccines,
+      healthWorkerName: healthWorkerName,
+    );
+
+    if (!context.mounted) return;
+
+    final sanitizedName = child.fullName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+        .toLowerCase();
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => pdfBytes,
+      name: 'Child_Immunization_Record_$sanitizedName.pdf',
+    );
+  }
+
+  /// Build official Child Immunization Record PDF bytes following the physical DOH card.
+  static Future<Uint8List> buildChildCardBytes({
+    required Child child,
+    List<ImmunizationSchedule>? schedules,
+    List<Vaccine>? vaccines,
+    String? healthWorkerName,
+  }) async {
+    final doc = pw.Document();
+    final effectiveSchedules =
+        schedules ?? MockData.childSchedules[child.id] ?? [];
+    final effectiveVaccines = vaccines ?? MockData.vaccines;
+
+    final dobFormatted = DateFormat('MMMM d, yyyy').format(child.dateOfBirth);
+
+    final primaryBlue = PdfColor.fromHex('#1E40AF');
+    final darkNavy = PdfColor.fromHex('#0F172A');
+    final slateGrey = PdfColor.fromHex('#475569');
+    final cardBg = PdfColor.fromHex('#F8FAFC');
+    final borderColour = PdfColor.fromHex('#CBD5E1');
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Republic Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'REPUBLIC OF THE PHILIPPINES · DEPARTMENT OF HEALTH',
+                        style: pw.TextStyle(
+                          fontSize: 7.5,
+                          fontWeight: pw.FontWeight.bold,
+                          letterSpacing: 0.5,
+                          color: slateGrey,
+                        ),
+                      ),
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        'Municipality of Carmen · Barangay Puyat Health Station',
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                          color: primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColor.fromHex('#EFF6FF'),
+                      borderRadius: pw.BorderRadius.circular(6),
+                      border: pw.Border.all(
+                        color: PdfColor.fromHex('#93C5FD'),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: pw.Text(
+                      'EXPANDED PROGRAM ON IMMUNIZATION (EPI)',
+                      style: pw.TextStyle(
+                        fontSize: 7,
+                        fontWeight: pw.FontWeight.bold,
+                        color: primaryBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Title: Exactly matching the physical card
+              pw.Text(
+                'Child Immunization Record',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                  color: darkNavy,
+                ),
+              ),
+              pw.SizedBox(height: 10),
+
+              // 3-Column Physical Card Header Box
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: cardBg,
+                  borderRadius: pw.BorderRadius.circular(8),
+                  border: pw.Border.all(color: borderColour, width: 1),
+                ),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    // Left Column
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField("Child's name:", child.fullName),
+                          pw.SizedBox(height: 6),
+                          _buildCardField('Date of birth:', dobFormatted),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Place of birth:',
+                            child.birthplace?.trim().isNotEmpty == true
+                                ? child.birthplace!
+                                : 'Barangay Puyat, Carmen',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Address:',
+                            child.address?.trim().isNotEmpty == true
+                                ? child.address!
+                                : 'Barangay Puyat, Carmen, Surigao del Sur',
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 14),
+
+                    // Middle Column
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField(
+                            "Mother's name:",
+                            child.motherName ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            "Father's name:",
+                            child.fatherName ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Birth height:',
+                            child.birthHeightCm != null
+                                ? '${child.birthHeightCm!.toStringAsFixed(1)} cm'
+                                : '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Birth weight:',
+                            child.birthWeightKg != null
+                                ? '${child.birthWeightKg!.toStringAsFixed(2)} kg'
+                                : '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Sex:',
+                            child.sex.toLowerCase() == 'male'
+                                ? '[x] Male   [ ] Female'
+                                : '[ ] Male   [x] Female',
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 14),
+
+                    // Right Column
+                    pw.Expanded(
+                      flex: 3,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField(
+                            'Health Center:',
+                            child.healthCenter ??
+                                'Barangay Puyat Health Station',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Barangay:',
+                            child.barangayName ?? 'Barangay Puyat',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Family no.:',
+                            child.familyNumber ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Status:',
+                            child.overallStatus.name.toUpperCase(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 14),
+
+              // Table Title
+              pw.Text(
+                'DOH MANDATORY IMMUNIZATION SCHEDULE & DOSES ADMINISTERED',
+                style: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.5,
+                  color: primaryBlue,
+                ),
+              ),
+              pw.SizedBox(height: 6),
+
+              // Vaccine Table Header
+              pw.Container(
+                decoration: pw.BoxDecoration(
+                  color: primaryBlue,
+                  borderRadius: const pw.BorderRadius.vertical(
+                    top: pw.Radius.circular(6),
+                  ),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildTableHeaderCell('VACCINE / DOSE', flex: 3),
+                    _buildTableHeaderCell('TARGET AGE', flex: 2),
+                    _buildTableHeaderCell('DATE GIVEN', flex: 2),
+                    _buildTableHeaderCell('STATUS', flex: 2),
+                    _buildTableHeaderCell('ADMINISTERED BY / REMARKS', flex: 3),
+                  ],
+                ),
+              ),
+
+              // Vaccine Table Rows
+              ...effectiveSchedules.map((schedule) {
+                final vaccine = effectiveVaccines
+                    .where((v) => v.id == schedule.vaccineId)
+                    .firstOrNull;
+                final doseNum = vaccine?.doseNumber ?? 1;
+                final vName = vaccine != null
+                    ? '${vaccine.vaccineName} (Dose $doseNum)'
+                    : (schedule.vaccineName ?? 'Vaccine Dose $doseNum');
+                final isCompleted = schedule.status == VaccineStatus.completed;
+                final dateStr = isCompleted && schedule.dateGiven != null
+                    ? DateFormat('MM/dd/yyyy').format(schedule.dateGiven!)
+                    : DateFormat('MM/dd/yyyy').format(schedule.scheduledDate);
+                final targetAge = schedule.recommendedAge ??
+                    vaccine?.recommendedAge ??
+                    '—';
+
+                return pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: effectiveSchedules.indexOf(schedule) % 2 == 0
+                        ? PdfColors.white
+                        : PdfColor.fromHex('#F8FAFC'),
+                    border: pw.Border(
+                      bottom: pw.BorderSide(color: borderColour, width: 0.5),
+                      left: pw.BorderSide(color: borderColour, width: 0.5),
+                      right: pw.BorderSide(color: borderColour, width: 0.5),
+                    ),
+                  ),
+                  child: pw.Row(
+                    children: [
+                      _buildTableCell(vName, flex: 3, isBold: true),
+                      _buildTableCell(targetAge, flex: 2),
+                      _buildTableCell(
+                        dateStr,
+                        flex: 2,
+                        textColor: isCompleted
+                            ? PdfColor.fromHex('#166534')
+                            : PdfColor.fromHex('#475569'),
+                      ),
+                      _buildTableCell(
+                        schedule.status.name.toUpperCase(),
+                        flex: 2,
+                        textColor: isCompleted
+                            ? PdfColor.fromHex('#166534')
+                            : (schedule.status == VaccineStatus.overdue
+                                  ? PdfColor.fromHex('#DC2626')
+                                  : PdfColor.fromHex('#D97706')),
+                      ),
+                      _buildTableCell(
+                        schedule.remarks ??
+                            (isCompleted
+                                ? 'Administered at BHS'
+                                : 'Scheduled routine visit'),
+                        flex: 3,
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
+              pw.Spacer(),
+
+              // Signatures
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildSignatureLine(
+                    name: healthWorkerName ?? 'Ana Reyes, BHW',
+                    role: 'Barangay Health Worker / Recorder',
+                  ),
+                  _buildSignatureLine(
+                    name: 'Liza Mercado, RN',
+                    role: 'Public Health Nurse / Supervisor',
+                  ),
+                  _buildSignatureLine(
+                    name: child.guardianName ??
+                        child.motherName ??
+                        child.fatherName ??
+                        'Parent / Guardian',
+                    role: 'Parent / Legal Guardian',
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+
+              // Footer Note
+              pw.Center(
+                child: pw.Text(
+                  'PACKET CARE · Barangay Puyat Health Station, Carmen, Surigao del Sur · DOH EPI Official Standard',
+                  style: pw.TextStyle(
+                    fontSize: 7,
+                    color: PdfColor.fromHex('#94A3B8'),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return doc.save();
+  }
+
+  static pw.Widget _buildCardField(String label, String value) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontSize: 8,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColor.fromHex('#334155'),
+          ),
+        ),
+        pw.SizedBox(width: 4),
+        pw.Expanded(
+          child: pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 8,
+              color: PdfColor.fromHex('#0F172A'),
+            ),
+            maxLines: 2,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Build the complete multi-page or single-page executive A4 PDF document.
   static Future<Uint8List> buildPuyatReportBytes({
     CoverageStats? stats,

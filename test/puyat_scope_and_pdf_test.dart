@@ -200,5 +200,35 @@ void main() {
       final headerString = String.fromCharCodes(pdfBytes.take(5));
       expect(headerString, '%PDF-');
     });
+
+    test('buildChildCardBytes generates Child Immunization Record PDF with physical card fields', () async {
+      final child = Child(
+        id: 'child-test-1',
+        fullName: 'Baby Juan Dela Cruz',
+        dateOfBirth: DateTime(2025, 6, 15),
+        sex: 'Male',
+        birthplace: 'Carmen District Hospital',
+        address: 'Purok 1, Barangay Puyat, Carmen, Surigao del Sur',
+        motherName: 'Juana Dela Cruz',
+        fatherName: 'Pedro Dela Cruz',
+        birthHeightCm: 49.5,
+        birthWeightKg: 3.25,
+        healthCenter: 'Barangay Puyat Health Station',
+        barangayName: 'Barangay Puyat',
+        familyNumber: 'PUY-0042',
+        createdAt: DateTime(2025, 6, 15),
+      );
+
+      final pdfBytes = await PdfReportGenerator.buildChildCardBytes(
+        child: child,
+        healthWorkerName: 'Ana Reyes, BHW',
+      );
+
+      expect(pdfBytes, isNotNull);
+      expect(pdfBytes, isA<Uint8List>());
+      expect(pdfBytes.length, greaterThan(1500));
+      final headerString = String.fromCharCodes(pdfBytes.take(5));
+      expect(headerString, '%PDF-');
+    });
   });
 }

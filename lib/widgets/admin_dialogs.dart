@@ -1146,6 +1146,7 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Birthplace',
+                              isRequired: true,
                               controller: birthplaceController,
                               hint:
                                   'e.g. Carmen RHU / Danao Provincial Hospital',
@@ -1153,6 +1154,7 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Address',
+                              isRequired: true,
                               controller: addressController,
                             ),
                             const SizedBox(height: 14),
@@ -1194,6 +1196,7 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Health center',
+                              isRequired: true,
                               controller: healthCenterController,
                             ),
                             const SizedBox(height: 14),

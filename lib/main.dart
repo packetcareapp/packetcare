@@ -109,8 +109,10 @@ class PacketCareApp extends ConsumerWidget {
         return Overlay(
           initialEntries: [
             OverlayEntry(
-              builder: (context) => RealtimeNotificationOverlay(
-                child: child ?? const SizedBox.shrink(),
+              builder: (context) => Positioned.fill(
+                child: RealtimeNotificationOverlay(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ],

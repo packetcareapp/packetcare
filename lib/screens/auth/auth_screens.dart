@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _hasAttemptedSubmit = false;
   String? _error;
 
   @override
@@ -60,6 +61,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
+    setState(() => _hasAttemptedSubmit = true);
     if (!validateFormWithWarning(context, _formKey)) return;
     setState(() {
       _isLoading = true;
@@ -118,6 +120,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       subtitle: 'Sign in to manage vaccine records.',
       child: Form(
         key: _formKey,
+        autovalidateMode: _hasAttemptedSubmit
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -156,10 +161,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // Email / Username Input
             AppTextField(
               label: 'Email or Username',
+              isRequired: true,
               controller: _emailController,
               hint: 'Email or username',
               prefixIcon: Icons.alternate_email_rounded,
               keyboardType: TextInputType.emailAddress,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
                   return 'Enter your email or username';
@@ -169,6 +178,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     !AdvanceEmailField.realEmailRegex.hasMatch(text)) {
                   return 'Enter a valid email address';
                 }
+                if (!text.contains('@') && text.length < 3) {
+                  return 'Username must be at least 3 characters';
+                }
                 return null;
               },
             ),
@@ -177,10 +189,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // Password Input
             AppTextField(
               label: 'Password',
+              isRequired: true,
               controller: _passwordController,
               hint: 'Password',
               obscureText: _obscurePassword,
               prefixIcon: Icons.lock_outline_rounded,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               suffix: IconButton(
                 icon: Icon(
                   _obscurePassword
@@ -191,8 +207,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-              validator: (v) =>
-                  v == null || v.isEmpty ? 'Enter your password' : null,
+              validator: (v) {
+                if (v == null || v.isEmpty) {
+                  return 'Enter your password';
+                }
+                if (v.length < 6) {
+                  return 'Password must be at least 6 characters';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 12),
 
@@ -272,6 +295,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.security_rounded,
@@ -279,11 +303,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'DOH Data Privacy & Clinical Security Compliant',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      'DOH Data Privacy & Clinical Security Compliant',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],

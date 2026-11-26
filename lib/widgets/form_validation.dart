@@ -118,11 +118,20 @@ void showFormWarning(BuildContext context, List<String> fields) {
                       fontSize: 15,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Required fields cannot be left blank.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     shown.map((f) => '• $f').join('\n') +
                         (more > 0 ? '\n• and $more more' : ''),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: const TextStyle(color: Colors.white, fontSize: 13.5),
                   ),
                 ],
               ),

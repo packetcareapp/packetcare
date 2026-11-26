@@ -15,16 +15,22 @@ class AppConfig {
     defaultValue: 'YOUR_SEMAPHORE_API_KEY',
   );
 
-  /// Sample-data (demo) build.
+  /// Sample-data (demo) / offline fallback build.
   ///
-  /// Release builds are production by default: no sample data and no demo
-  /// accounts. A rehearsal build must opt in explicitly with
-  /// `--dart-define=USE_MOCK_DATA=true`. Debug builds default to sample data.
+  /// Release builds use Supabase when configured. When server credentials
+  /// are not provided at build time (e.g. standalone APK installation),
+  /// the app safely falls back to offline local storage and mock data so
+  /// it never hangs or crashes on launch.
   static const bool useMockData = bool.hasEnvironment('USE_MOCK_DATA')
       ? bool.fromEnvironment('USE_MOCK_DATA')
-      : !kReleaseMode;
+      : (!kReleaseMode ||
+          supabaseUrl == 'YOUR_SUPABASE_URL' ||
+          supabaseAnonKey == 'YOUR_SUPABASE_ANON_KEY');
 
-  static bool get isDemoBuild => useMockData;
+  static bool get isDemoBuild =>
+      useMockData &&
+      (supabaseUrl == 'YOUR_SUPABASE_URL' ||
+          supabaseAnonKey == 'YOUR_SUPABASE_ANON_KEY');
 
   static bool get isSupabaseConfigured =>
       !useMockData &&

@@ -2491,13 +2491,31 @@ class BhwChildDetailsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Child Immunization Record'),
         actions: [
-          // BHW maintains demographic data. Child profiles are never deleted.
+          // BHW maintains demographic data and can export/print the official record card.
           childAsync.maybeWhen(
             data: (child) => child != null
-                ? IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: 'Update child information',
-                    onPressed: () => showEditChildSheet(context, ref, child),
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.print_outlined),
+                        tooltip: 'Print Child Immunization Record',
+                        onPressed: () {
+                          PdfReportGenerator.exportChildImmunizationCard(
+                            context,
+                            child: child,
+                            schedules: schedulesAsync.valueOrNull,
+                            vaccines: vaccinesAsync.valueOrNull,
+                          );
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'Update child information',
+                        onPressed: () =>
+                            showEditChildSheet(context, ref, child),
+                      ),
+                    ],
                   )
                 : const SizedBox.shrink(),
             orElse: () => const SizedBox.shrink(),
