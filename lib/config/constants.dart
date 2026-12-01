@@ -35,16 +35,18 @@ extension UserRoleExt on UserRole {
     }
   }
 
-  static UserRole fromString(String value) {
-    switch (value.toLowerCase()) {
+  static UserRole fromString(String? value) {
+    switch (value?.toLowerCase()) {
       case 'bhw':
         return UserRole.bhw;
       case 'nurse':
         return UserRole.nurse;
       case 'admin':
         return UserRole.admin;
-      default:
+      case 'parent':
         return UserRole.parent;
+      default:
+        throw FormatException('Unknown user role: $value');
     }
   }
 }

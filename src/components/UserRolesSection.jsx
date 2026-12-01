@@ -1,20 +1,13 @@
 import React from 'react';
-import { USER_ROLES, PACKETCARE_CONFIG } from '../data/config';
-import { Baby, ShieldPlus, Check, KeyRound, Copy } from 'lucide-react';
+import { USER_ROLES } from '../data/config';
+import { Baby, ShieldPlus, Check } from 'lucide-react';
 
 const roleIcons = {
   parent: Baby,
   rhu: ShieldPlus,
 };
 
-export default function UserRolesSection({ onDownloadClick, onShowToast }) {
-  const copyDemoAccount = (email, password) => {
-    navigator.clipboard.writeText(`${email} | ${password}`);
-    if (onShowToast) {
-      onShowToast(`Credentials copied: ${email}`, "Demo Account Ready");
-    }
-  };
-
+export default function UserRolesSection({ onDownloadClick }) {
   return (
     <section id="roles" className="py-20 md:py-24 bg-navy-900/60 border-y border-slate-800/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -36,11 +29,6 @@ export default function UserRolesSection({ onDownloadClick, onShowToast }) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-5xl mx-auto">
           {USER_ROLES.map((role) => {
             const IconComponent = roleIcons[role.id] || Baby;
-            const demo = PACKETCARE_CONFIG.demoAccounts.find(d => 
-              d.role.toLowerCase().includes(role.id) || 
-              (role.id === 'rhu' && d.role.toLowerCase().includes('rhu'))
-            );
-
             return (
               <div
                 key={role.id}
@@ -93,32 +81,6 @@ export default function UserRolesSection({ onDownloadClick, onShowToast }) {
                     ))}
                   </div>
                 </div>
-
-                {/* Demo Credentials Box */}
-                {demo && (
-                  <div className="pt-5 border-t border-slate-800">
-                    <div className="p-3.5 rounded-2xl bg-navy-900 border border-slate-800 text-xs">
-                      <div className="flex items-center justify-between font-bold text-white mb-2">
-                        <span className="flex items-center gap-1.5 text-care-400 text-xs">
-                          <KeyRound className="w-3.5 h-3.5" />
-                          Demo Credentials
-                        </span>
-                        <button
-                          onClick={() => copyDemoAccount(demo.email, demo.password)}
-                          className="text-[10px] text-slate-300 hover:text-white bg-navy-800 hover:bg-navy-750 px-2 py-0.5 rounded-md border border-slate-700 flex items-center gap-1 font-medium transition-colors"
-                          title="Copy to clipboard"
-                        >
-                          <Copy className="w-3 h-3" />
-                          <span>Copy</span>
-                        </button>
-                      </div>
-                      <div className="font-mono text-[11px] text-slate-300 flex justify-between">
-                        <span>Email: <strong className="text-white">{demo.email}</strong></span>
-                        <span>Pass: <strong className="text-white">{demo.password}</strong></span>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })}

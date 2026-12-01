@@ -41,7 +41,7 @@ class AppUser {
       username: json['username'] as String?,
       contactNumber:
           json['contact_number'] as String? ?? json['contactNumber'] as String?,
-      role: UserRoleExt.fromString(json['role'] as String? ?? 'parent'),
+      role: UserRoleExt.fromString(json['role'] as String?),
       barangayId:
           json['barangay_id'] as String? ?? json['barangayId'] as String?,
       purokId: json['purok_id'] as String? ?? json['purokId'] as String?,

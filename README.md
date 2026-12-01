@@ -64,7 +64,7 @@ flutter run
 ```
 
 ### Builds: production vs. demo
-A **release build is production by default**: no sample data, no demo accounts, and it signs in against Supabase only.
+A **release build is production by default**: no sample data or demo accounts. It signs in against Supabase only and does not fall back to mock authentication when Supabase credentials are missing; sign-in reports that the server is not configured. Sample data is enabled only by explicitly setting `USE_MOCK_DATA=true` for a rehearsal build.
 
 ```bash
 # Production APK
@@ -81,16 +81,36 @@ The same Flutter app runs in the browser as the staff web system: desktop browse
 flutter run -d chrome                                   # develop
 flutter build web --release   --dart-define=SUPABASE_URL=https://<project>.supabase.co   --dart-define=SUPABASE_ANON_KEY=<anon key>            # -> build/web
 ```
+
+### Production verification
+Before a panel presentation, run the local release verifier with the real Supabase publishable configuration:
+
+```powershell
+.\scripts\verify-production.ps1 `
+  -SupabaseUrl "https://<project>.supabase.co" `
+  -SupabaseAnonKey "<publishable-or-anon-key>"
+```
+
+This verifies the React tests/build, the complete Flutter test suite and analyzer, and creates a production APK. It does not deploy Supabase or deliver live OTP messages.
 Host `build/web` as a static site (e.g. a separate Vercel project from the landing page). Routes use `#/` URLs, so no rewrite rules are needed.
 
+### Re-demonstration evidence
+- Complete the [BHW form and stakeholder sign-off](docs/bhw-form-and-stakeholder-signoff.md).
+- Use the [panel re-demonstration runbook](docs/panel-redemonstration-runbook.md).
+
 ### Supabase setup (fresh project)
-1. Run `supabase/schema.sql`, then every file in `supabase/migrations/` in name order.
-2. Deploy the Edge Functions and set their secrets:
+1. Link the hosted project with `npx supabase link --project-ref <project-ref>`.
+2. Push the ordered migrations with `npx supabase db push --linked --yes`.
+3. Deploy the Edge Functions and set their secrets:
    ```bash
    supabase functions deploy admin-otp
    supabase functions deploy admin-create-user
    supabase secrets set SEMAPHORE_API_KEY=<key>                 # admin codes by SMS
    supabase secrets set RESEND_API_KEY=<key> OTP_EMAIL_FROM="PacketCare <no-reply@your-domain>"  # by email
+   ```
+   Or use the repository deployment wrapper after setting `SUPABASE_ACCESS_TOKEN`:
+   ```powershell
+   .\scripts\deploy-supabase.ps1 -ProjectRef "<project-ref>"
    ```
 3. Create the first administrator in the Supabase dashboard (Auth → Add user), then insert its `users` row with `role = 'admin'`, `status = 'active'` and a mobile number or email for sign-in codes.
 

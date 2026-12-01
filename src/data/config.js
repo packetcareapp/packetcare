@@ -21,20 +21,6 @@ export const PACKETCARE_CONFIG = {
   fileName: "packetcare.apk",
   checksum: "SHA-256 Verified Official Build",
   supportEmail: "support@packetcare.gov.ph",
-  demoAccounts: [
-    {
-      role: "Parent View",
-      email: "maria@email.com",
-      password: "password123",
-      description: "Digital Bakuna card, countdowns, and automated SMS alerts."
-    },
-    {
-      role: "RHU Staff View",
-      email: "ana.bhw@email.com",
-      password: "password123",
-      description: "Child registry, overdue defaulters, and 1-click SMS dispatch."
-    }
-  ]
 };
 
 export const LIVE_STATS = [
@@ -410,6 +396,6 @@ export const FAQS = [
   },
   {
     question: "How do I install the Android APK?",
-    answer: "Tap 'Download APK', open packetcare.apk on your Android phone, allow 'Install Unknown Apps' if prompted, tap 'Install', and sign in with the ready demo accounts."
+    answer: "Tap 'Download APK', open packetcare.apk on your Android phone, allow 'Install Unknown Apps' if prompted, tap 'Install', then sign in with the valid account credentials created for you."
   }
 ];

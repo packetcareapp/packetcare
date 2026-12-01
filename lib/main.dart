@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,23 @@ import 'widgets/realtime_notification_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (kReleaseMode) {
+    final configIssues = AppConfig.productionReadinessIssues(
+      isReleaseMode: true,
+      supabaseUrl: AppConfig.supabaseUrl,
+      supabaseAnonKey: AppConfig.supabaseAnonKey,
+      explicitMockDataOverride: const bool.hasEnvironment('USE_MOCK_DATA')
+          ? const bool.fromEnvironment('USE_MOCK_DATA')
+          : null,
+    );
+    if (configIssues.isNotEmpty) {
+      debugPrint(
+        'PacketCare production configuration incomplete: '
+        '${configIssues.join(', ')}',
+      );
+    }
+  }
 
   // Ensure system navigation bar and status bar are detected in edge-to-edge mode
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
