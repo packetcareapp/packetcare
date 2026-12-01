@@ -1133,7 +1133,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: BoxConstraints(
+              maxWidth: isDesktopLayout(context) ? double.infinity : 920,
+            ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Form(

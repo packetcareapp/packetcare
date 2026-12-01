@@ -696,6 +696,47 @@ class _BhwQuickActionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final actions = [
+      _buildPill(
+        context,
+        icon: Icons.person_add_rounded,
+        label: 'Register Infant',
+        color: AppColors.primary,
+        onTap: () => context.push('/bhw/register-child'),
+      ),
+      _buildPill(
+        context,
+        icon: Icons.campaign_rounded,
+        label: 'Broadcast SMS',
+        color: AppColors.warning,
+        onTap: () => context.push('/bhw/defaulters'),
+      ),
+      _buildPill(
+        context,
+        icon: Icons.search_rounded,
+        label: 'Search Roster',
+        color: AppColors.info,
+        onTap: () => context.push('/bhw/search'),
+      ),
+    ];
+
+    if (isDesktopLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageHorizontal,
+          vertical: 8,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < actions.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: actions[i]),
+            ],
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(
@@ -704,29 +745,10 @@ class _BhwQuickActionsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _buildPill(
-            context,
-            icon: Icons.person_add_rounded,
-            label: 'Register Infant',
-            color: AppColors.primary,
-            onTap: () => context.push('/bhw/register-child'),
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            context,
-            icon: Icons.campaign_rounded,
-            label: 'Broadcast SMS',
-            color: AppColors.warning,
-            onTap: () => context.push('/bhw/defaulters'),
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            context,
-            icon: Icons.search_rounded,
-            label: 'Search Roster',
-            color: AppColors.info,
-            onTap: () => context.push('/bhw/search'),
-          ),
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            actions[i],
+          ],
         ],
       ),
     );
@@ -756,15 +778,20 @@ class _BhwQuickActionsBar extends StatelessWidget {
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: color,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                 ),
               ),
             ],
@@ -983,6 +1010,7 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
           }).toList();
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
               AppSearchBar(
@@ -1678,7 +1706,9 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: BoxConstraints(
+                maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+              ),
               child: Column(
                 children: [
                   Padding(
@@ -2334,7 +2364,9 @@ class BhwProfileScreen extends ConsumerWidget {
       header: const PageHeaderBar(title: 'Profile'),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(
+            maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+          ),
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [

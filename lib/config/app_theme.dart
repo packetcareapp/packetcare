@@ -405,6 +405,8 @@ class AppTheme {
         labelColor: tint,
         unselectedLabelColor: text2,
         indicatorColor: tint,
+        indicatorSize: TabBarIndicatorSize.tab,
+        tabAlignment: TabAlignment.fill,
         dividerColor: sep,
         labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         unselectedLabelStyle: const TextStyle(fontSize: 15),

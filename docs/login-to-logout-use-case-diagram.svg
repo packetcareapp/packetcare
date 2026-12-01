@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1080" viewBox="0 0 1200 1080" role="img" aria-labelledby="title description">
+  <title id="title">PacketCare numbered login-to-logout use case diagram</title>
+  <desc id="description">Numbered PacketCare use cases from login to logout, associated with Parent, BHW, Nurse, and RHU Admin actors.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #243746; }
+      .association { stroke: #77838d; stroke-width: 1.2; fill: none; }
+      .actor { stroke: #536b80; stroke-width: 1.8; fill: none; }
+      .use-case { fill: #fff; stroke: #556b7c; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect x="285" y="30" width="630" height="947" fill="#fff" stroke="#666" stroke-width="1.5"/>
+  <text x="600" y="68" text-anchor="middle" font-size="22" font-weight="700">PACKETCARE SYSTEM</text>
+
+  <g class="association">
+    <path d="M148 275 L428 110"/><path d="M148 275 L428 216"/><path d="M148 275 L428 269"/>
+    <path d="M148 275 L428 322"/><path d="M148 275 L428 905"/>
+    <path d="M148 755 L428 110"/><path d="M148 755 L428 216"/><path d="M148 755 L428 269"/>
+    <path d="M148 755 L428 375"/><path d="M148 755 L428 428"/><path d="M148 755 L428 481"/>
+    <path d="M148 755 L428 693"/><path d="M148 755 L428 746"/><path d="M148 755 L428 799"/>
+    <path d="M148 755 L428 852"/><path d="M148 755 L428 905"/>
+    <path d="M1052 275 L772 110"/><path d="M1052 275 L772 216"/><path d="M1052 275 L772 269"/>
+    <path d="M1052 275 L772 534"/><path d="M1052 275 L772 587"/><path d="M1052 275 L772 799"/>
+    <path d="M1052 275 L772 905"/>
+    <path d="M1052 755 L772 110"/><path d="M1052 755 L772 163"/><path d="M1052 755 L772 216"/>
+    <path d="M1052 755 L772 269"/><path d="M1052 755 L772 640"/><path d="M1052 755 L772 693"/>
+    <path d="M1052 755 L772 746"/><path d="M1052 755 L772 799"/><path d="M1052 755 L772 905"/>
+  </g>
+
+  <g class="use-case">
+    <ellipse cx="600" cy="110" rx="172" ry="22"/>
+    <ellipse cx="600" cy="163" rx="172" ry="22"/>
+    <ellipse cx="600" cy="216" rx="172" ry="22"/>
+    <ellipse cx="600" cy="269" rx="172" ry="22"/>
+    <ellipse cx="600" cy="322" rx="172" ry="22"/>
+    <ellipse cx="600" cy="375" rx="172" ry="22"/>
+    <ellipse cx="600" cy="428" rx="172" ry="22"/>
+    <ellipse cx="600" cy="481" rx="172" ry="22"/>
+    <ellipse cx="600" cy="534" rx="172" ry="22"/>
+    <ellipse cx="600" cy="587" rx="172" ry="22"/>
+    <ellipse cx="600" cy="640" rx="172" ry="22"/>
+    <ellipse cx="600" cy="693" rx="172" ry="22"/>
+    <ellipse cx="600" cy="746" rx="172" ry="22"/>
+    <ellipse cx="600" cy="799" rx="172" ry="22"/>
+    <ellipse cx="600" cy="852" rx="172" ry="22"/>
+    <ellipse cx="600" cy="905" rx="172" ry="22"/>
+  </g>
+
+  <g font-size="15" text-anchor="middle">
+    <text x="600" y="115">1. Log In</text>
+    <text x="600" y="168">2. Verify Admin One-Time Code</text>
+    <text x="600" y="221">3. View Child Schedule and Records</text>
+    <text x="600" y="274">4. Receive Notifications</text>
+    <text x="600" y="327">5. Receive Vaccine Reminders (Parent)</text>
+    <text x="600" y="380">6. Register Child (BHW)</text>
+    <text x="600" y="433">7. Initialize Immunization Record (BHW)</text>
+    <text x="600" y="486">8. Send Vaccine Reminders (BHW)</text>
+    <text x="600" y="539">9. Record Vaccine Doses (Nurse)</text>
+    <text x="600" y="592">10. Correct Vaccine Records (Nurse)</text>
+    <text x="600" y="645">11. Manage User Accounts (RHU Admin)</text>
+    <text x="600" y="698">12. Monitor Coverage and Defaulters</text>
+    <text x="600" y="751">13. Generate Reports</text>
+    <text x="600" y="804">14. Manage Profile</text>
+    <text x="600" y="857">15. Sync Offline Changes (BHW)</text>
+    <text x="600" y="910">16. Log Out</text>
+  </g>
+
+  <g class="actor">
+    <circle cx="120" cy="225" r="17"/>
+    <path d="M120 242 V294 M92 260 H148 M120 294 L98 328 M120 294 L142 328"/>
+    <circle cx="120" cy="705" r="17"/>
+    <path d="M120 722 V774 M92 740 H148 M120 774 L98 808 M120 774 L142 808"/>
+    <circle cx="1080" cy="225" r="17"/>
+    <path d="M1080 242 V294 M1052 260 H1108 M1080 294 L1058 328 M1080 294 L1102 328"/>
+    <circle cx="1080" cy="705" r="17"/>
+    <path d="M1080 722 V774 M1052 740 H1108 M1080 774 L1058 808 M1080 774 L1102 808"/>
+  </g>
+
+  <g font-size="15" font-weight="700" text-anchor="middle">
+    <text x="120" y="355">Parent / Guardian</text>
+    <text x="120" y="835">BHW</text>
+    <text x="1080" y="355">Nurse</text>
+    <text x="1080" y="835">RHU Admin</text>
+  </g>
+
+  <text x="600" y="1002" text-anchor="middle" font-size="13" fill="#536b80">Access and available actions depend on the user's assigned role.</text>
+</svg>

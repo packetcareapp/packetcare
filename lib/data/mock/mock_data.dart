@@ -66,7 +66,7 @@ class MockData {
     AppUser(
       id: 'user-admin-1',
       fullName: 'Dr. Juan Dela Cruz',
-      email: 'admin@paketcare.gov',
+      email: 'packetcareapp@gmail.com',
       username: 'admin',
       contactNumber: '09191234567',
       role: UserRole.admin,

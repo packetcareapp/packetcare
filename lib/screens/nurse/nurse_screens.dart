@@ -1083,7 +1083,9 @@ class _RecordVaccinationScreenState
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: BoxConstraints(
+              maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+            ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(

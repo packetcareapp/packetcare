@@ -592,6 +592,62 @@ class _AdminQuickActionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chips = [
+      _AdminQuickActionChip(
+        icon: Icons.person_add_rounded,
+        label: 'Add BHW',
+        color: AppColors.primary,
+        onTap: () => showAddBhwDialog(context, ref),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.file_download_rounded,
+        label: 'Export CSV',
+        color: AppColors.success,
+        onTap: () => exportAdminCoverageCsvModal(context),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.analytics_rounded,
+        label: 'Deep Analytics',
+        color: AppColors.parentAccent,
+        onTap: () => context.go('/admin/analytics'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.warning_rounded,
+        label: 'Defaulters',
+        color: AppColors.error,
+        onTap: () => context.push('/admin/defaulters'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.map_rounded,
+        label: 'Catchment',
+        color: const Color(0xFF0D9488),
+        onTap: () => context.push('/admin/barangay-data'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.assessment_rounded,
+        label: 'Reports',
+        color: AppColors.warning,
+        onTap: () => context.push('/admin/reports'),
+      ),
+    ];
+
+    if (isDesktopLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageHorizontal,
+          vertical: 4,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: chips[i]),
+            ],
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(
@@ -600,47 +656,10 @@ class _AdminQuickActionsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _AdminQuickActionChip(
-            icon: Icons.person_add_rounded,
-            label: 'Add BHW',
-            color: AppColors.primary,
-            onTap: () => showAddBhwDialog(context, ref),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.file_download_rounded,
-            label: 'Export CSV',
-            color: AppColors.success,
-            onTap: () => exportAdminCoverageCsvModal(context),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.analytics_rounded,
-            label: 'Deep Analytics',
-            color: AppColors.parentAccent,
-            onTap: () => context.go('/admin/analytics'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.warning_rounded,
-            label: 'Defaulters',
-            color: AppColors.error,
-            onTap: () => context.push('/admin/defaulters'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.map_rounded,
-            label: 'Catchment',
-            color: const Color(0xFF0D9488),
-            onTap: () => context.push('/admin/barangay-data'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.assessment_rounded,
-            label: 'Reports',
-            color: AppColors.warning,
-            onTap: () => context.push('/admin/reports'),
-          ),
+          for (var i = 0; i < chips.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            chips[i],
+          ],
         ],
       ),
     );
@@ -681,6 +700,7 @@ class _AdminQuickActionChip extends StatelessWidget {
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
@@ -691,11 +711,15 @@ class _AdminQuickActionChip extends StatelessWidget {
                 child: Icon(icon, size: 16, color: color),
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -1680,6 +1704,7 @@ class _AllChildrenRecordsListState
         }).toList();
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -2453,6 +2478,7 @@ class _AdminDefaultersListState extends ConsumerState<AdminDefaultersList> {
         }).toList();
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -2970,7 +2996,9 @@ class AdminProfileScreen extends ConsumerWidget {
       header: const PageHeaderBar(title: 'Profile and Settings'),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(
+            maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+          ),
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [

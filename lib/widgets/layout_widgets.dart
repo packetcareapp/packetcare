@@ -56,17 +56,7 @@ class AppNavShell extends StatelessWidget {
               onSelect: select,
             ),
             VerticalDivider(width: 0.5, color: scheme.outlineVariant),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: kDesktopContentMaxWidth,
-                  ),
-                  child: navigationShell,
-                ),
-              ),
-            ),
+            Expanded(child: navigationShell),
           ],
         ),
       );
@@ -1196,11 +1186,10 @@ class HeroScrollPage extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final body = LayoutBuilder(
       builder: (context, constraints) {
-        // Phones/tablets: one readable column. Desktop: wider dashboard.
-        final cap = isDesktopLayout(context) ? 960.0 : 720.0;
-        final maxContentWidth = constraints.maxWidth > cap
-            ? cap
-            : constraints.maxWidth;
+        // Phones/tablets: one readable column. Desktop: full width.
+        final maxContentWidth = isDesktopLayout(context)
+            ? constraints.maxWidth
+            : (constraints.maxWidth > 720.0 ? 720.0 : constraints.maxWidth);
         return Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxContentWidth),
@@ -1619,6 +1608,7 @@ class ReadableWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopLayout(context)) return child;
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(

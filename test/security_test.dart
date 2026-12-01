@@ -182,7 +182,7 @@ void main() {
 
     test('admin-created nurse is active and keeps the admin signed in', () async {
       final admin = await auth.login(
-        emailOrUsername: 'admin@paketcare.gov',
+        emailOrUsername: 'packetcareapp@gmail.com',
         password: MockData.demoPassword,
       );
       final u = await auth.register(
