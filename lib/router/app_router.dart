@@ -37,6 +37,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
       final authState = ref.read(authStateProvider);
 
+      // Recovery links must survive startup, onboarding, and platform guards.
+      if (location == '/reset-password') return null;
+
       // 1. While auth state is initializing from storage, keep on /splash
       if (authState.isLoading) {
         return location == '/splash' ? null : '/splash';
@@ -111,6 +114,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/forgot-password',
         builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, _) => const ResetPasswordScreen(),
       ),
 
       // Parent routes

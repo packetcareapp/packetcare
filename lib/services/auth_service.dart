@@ -76,6 +76,8 @@ class AuthService {
   final _uuid = const Uuid();
   final bool _isWebPlatform;
 
+  bool get isWebPlatform => _isWebPlatform;
+
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
   Future<bool> isOnboardingComplete() async {
@@ -386,7 +388,7 @@ class AuthService {
     return user;
   }
 
-  Future<void> resetPassword(String emailOrContact) async {
+  Future<void> resetPassword(String email) async {
     if (AppConfig.useMockData) {
       await Future.delayed(const Duration(milliseconds: 600));
       return;
@@ -394,7 +396,23 @@ class AuthService {
     if (!AppConfig.isSupabaseConfigured) {
       throw Exception('PacketCare server is not configured for this build.');
     }
-    await Supabase.instance.client.auth.resetPasswordForEmail(emailOrContact);
+    await Supabase.instance.client.auth.resetPasswordForEmail(
+      email,
+      redirectTo: AppConfig.passwordRecoveryRedirectUrl,
+    );
+  }
+
+  Future<void> updatePassword({required String newPassword}) async {
+    if (AppConfig.useMockData) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      return;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+    await Supabase.instance.client.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
   }
 
   Future<AppUser> updateProfile(AppUser user) async {

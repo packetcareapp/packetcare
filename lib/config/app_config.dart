@@ -10,6 +10,10 @@ class AppConfig {
     'SUPABASE_ANON_KEY',
     defaultValue: 'YOUR_SUPABASE_ANON_KEY',
   );
+  static const String passwordRecoveryRedirectUrl = String.fromEnvironment(
+    'PASSWORD_RECOVERY_REDIRECT_URL',
+    defaultValue: 'https://packetcare-health-system.vercel.app/reset-password',
+  );
   static const String semaphoreApiKey = String.fromEnvironment(
     'SEMAPHORE_API_KEY',
     defaultValue: 'YOUR_SEMAPHORE_API_KEY',

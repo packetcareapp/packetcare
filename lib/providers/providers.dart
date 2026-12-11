@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -154,6 +155,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
 
   Future<void> _init() async {
     try {
+      if (kIsWeb && Uri.base.path == '/reset-password') {
+        state = const AsyncValue.data(null);
+        return;
+      }
+
       final user = await _auth.getCurrentUser().timeout(
         const Duration(seconds: 2),
       );

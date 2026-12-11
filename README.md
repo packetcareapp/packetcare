@@ -98,7 +98,7 @@ Before a panel presentation, run the local release verifier with the real Supaba
 ```
 
 This verifies the React tests/build, the complete Flutter test suite and analyzer, and creates a production APK. It does not deploy Supabase or deliver live OTP messages.
-Host `build/web` as a static site (e.g. a separate Vercel project from the landing page). Routes use `#/` URLs, so no rewrite rules are needed.
+Host `build/web` as a static site (e.g. the separate `packetcare-health-system` Vercel project). The Flutter web app uses path URLs so Supabase recovery links can open `/reset-password`; its Vercel rewrite serves the Flutter entry point for app routes. Add `https://packetcare-health-system.vercel.app/reset-password` to Supabase Auth's Redirect URLs. On mobile, recovery opens the web request form in the external browser so the PKCE verifier is available when the email link is opened in that same browser. `PASSWORD_RECOVERY_REDIRECT_URL` can override the callback URL for another environment.
 
 ### Re-demonstration evidence
 - Complete the [BHW form and stakeholder sign-off](docs/bhw-form-and-stakeholder-signoff.md).

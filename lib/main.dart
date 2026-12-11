@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,13 +17,15 @@ import 'widgets/realtime_notification_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) usePathUrlStrategy();
 
   if (kReleaseMode) {
     final configIssues = AppConfig.productionReadinessIssues(
       isReleaseMode: true,
       supabaseUrl: AppConfig.supabaseUrl,
       supabaseAnonKey: AppConfig.supabaseAnonKey,
-      explicitMockDataOverride: const bool.hasEnvironment('ENABLE_TEST_FIXTURES')
+      explicitMockDataOverride:
+          const bool.hasEnvironment('ENABLE_TEST_FIXTURES')
           ? const bool.fromEnvironment('ENABLE_TEST_FIXTURES')
           : null,
     );

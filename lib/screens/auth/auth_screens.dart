@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
@@ -1179,9 +1181,11 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _controller = TextEditingController();
   bool _sent = false;
   bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -1190,90 +1194,345 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    if (_controller.text.trim().isEmpty) return;
-    setState(() => _loading = true);
-    await ref.read(authServiceProvider).resetPassword(_controller.text.trim());
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _loading = false;
-      _sent = true;
+      _loading = true;
+      _error = null;
     });
+    try {
+      await ref
+          .read(authServiceProvider)
+          .resetPassword(_controller.text.trim());
+      if (mounted) setState(() => _sent = true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openWebRecovery() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final webRecoveryUrl = Uri.parse(
+        AppConfig.passwordRecoveryRedirectUrl,
+      ).replace(path: '/forgot-password', query: null, fragment: null);
+      final opened = await launchUrl(
+        webRecoveryUrl,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) {
+        throw Exception('Unable to open the browser. Please try again.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWebPlatform = ref.read(authServiceProvider).isWebPlatform;
+    return AuthLayout(
+      title: 'Reset Password',
+      subtitle: isWebPlatform
+          ? 'Enter the email address linked to your PacketCare account.'
+          : 'Continue in your browser to request a secure reset link.',
+      child: isWebPlatform
+          ? Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_error != null) ...[
+                    AlertStrip(
+                      message: _error!,
+                      icon: Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      bgColor: AppColors.errorLight,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.shield_rounded,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'If an account exists for this email, we will send a secure password reset link.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  AppTextField(
+                    label: 'Email address',
+                    isRequired: true,
+                    controller: _controller,
+                    hint: 'name@example.com',
+                    prefixIcon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      final email = value?.trim() ?? '';
+                      if (email.isEmpty) return 'Enter your email address';
+                      if (!AdvanceEmailField.realEmailRegex.hasMatch(email)) {
+                        return 'Enter a valid email address';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  if (_sent) ...[
+                    AlertStrip(
+                      message:
+                          'If the address is registered, a reset link is on its way. Check your email inbox.',
+                      icon: Icons.check_circle_rounded,
+                      color: AppColors.success,
+                      bgColor: AppColors.successLight,
+                    ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => context.go('/login'),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                        label: const Text('Return to Sign In'),
+                      ),
+                    ),
+                  ] else ...[
+                    PrimaryButton(
+                      label: 'Send Recovery Link',
+                      onPressed: _send,
+                      isLoading: _loading,
+                    ),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => context.pop(),
+                        child: const Text('Back to Sign In'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error != null) ...[
+                  AlertStrip(
+                    message: _error!,
+                    icon: Icons.error_outline_rounded,
+                    color: AppColors.error,
+                    bgColor: AppColors.errorLight,
+                  ),
+                  const SizedBox(height: 20),
+                ],
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        color: AppColors.primary,
+                        size: 24,
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'For security, request and open your reset email in the same browser. Continue to PacketCare web to start.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                PrimaryButton(
+                  label: 'Continue in Browser',
+                  onPressed: _openWebRecovery,
+                  isLoading: _loading,
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: TextButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('Back to Sign In'),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class ResetPasswordScreen extends ConsumerStatefulWidget {
+  const ResetPasswordScreen({super.key});
+
+  @override
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmationController = TextEditingController();
+  bool _loading = false;
+  bool _updated = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authServiceProvider)
+          .updatePassword(newPassword: _passwordController.text);
+      await ref.read(authStateProvider.notifier).logout();
+      if (mounted) setState(() => _updated = true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthLayout(
-      title: 'Reset Password',
-      subtitle:
-          'Enter your registered email or Philippine mobile number to receive a secure recovery code.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.3),
+      title: 'Set a new password',
+      subtitle: 'Choose a new password for your PacketCare account.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_error != null) ...[
+              AlertStrip(
+                message: _error!,
+                icon: Icons.error_outline_rounded,
+                color: AppColors.error,
+                bgColor: AppColors.errorLight,
               ),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.shield_rounded, color: AppColors.primary, size: 24),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'We will dispatch a secure 6-digit recovery code via SMS and email.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          AppTextField(
-            label: 'Email or Mobile Number',
-            controller: _controller,
-            hint: 'e.g. maria@email.com or 09171234567',
-            prefixIcon: Icons.mail_outline_rounded,
-          ),
-          const SizedBox(height: 24),
-          if (_sent) ...[
-            AlertStrip(
-              message:
-                  'Recovery instructions dispatched. Please check your SMS messages or email inbox.',
-              icon: Icons.check_circle_rounded,
-              color: AppColors.success,
-              bgColor: AppColors.successLight,
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: TextButton.icon(
+              const SizedBox(height: 20),
+            ],
+            if (_updated) ...[
+              const AlertStrip(
+                message: 'Password updated. You can now sign in.',
+                icon: Icons.check_circle_rounded,
+                color: AppColors.success,
+                bgColor: AppColors.successLight,
+              ),
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Return to Sign In',
                 onPressed: () => context.go('/login'),
-                icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                label: const Text('Return to Sign In'),
               ),
-            ),
-          ] else ...[
-            PrimaryButton(
-              label: 'Send Recovery Code',
-              onPressed: _send,
-              isLoading: _loading,
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: TextButton(
-                onPressed: () => context.pop(),
-                child: const Text('Back to Sign In'),
+            ] else ...[
+              AppTextField(
+                label: 'New password',
+                controller: _passwordController,
+                obscureText: true,
+                isRequired: true,
+                validator: (value) {
+                  if ((value ?? '').length < 8) {
+                    return 'Password must be at least 8 characters';
+                  }
+                  return null;
+                },
               ),
-            ),
+              const SizedBox(height: 18),
+              AppTextField(
+                label: 'Confirm new password',
+                controller: _confirmationController,
+                obscureText: true,
+                isRequired: true,
+                validator: (value) {
+                  if ((value ?? '').isEmpty) {
+                    return 'Confirm your new password';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 24),
+              PrimaryButton(
+                label: 'Save New Password',
+                onPressed: _save,
+                isLoading: _loading,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
