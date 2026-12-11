@@ -14,10 +14,7 @@ import '../services/notification_service.dart';
 /// 1. Real-time push notification banners across all screens.
 /// 2. Modern online/offline status notifications informing all views of connection state.
 class RealtimeNotificationOverlay extends StatefulWidget {
-  const RealtimeNotificationOverlay({
-    super.key,
-    required this.child,
-  });
+  const RealtimeNotificationOverlay({super.key, required this.child});
 
   final Widget child;
 
@@ -57,26 +54,19 @@ class _RealtimeNotificationOverlayState
       duration: const Duration(milliseconds: 320),
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, -1.2),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      ),
-    );
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0, -1.2), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _animController,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        );
 
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: Curves.easeOut,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
 
     _subscription = NotificationService.pushStream.listen(_showNotification);
     _initConnectivity();
@@ -218,79 +208,79 @@ class _RealtimeNotificationOverlayState
       children: [
         widget.child,
 
-              // Connectivity Status Banner / Pill at top of all views
-              if (showConnectivityHeader)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 540),
-                          child: ConnectivityBannerCard(
-                            isOnline: _isOnline,
-                            isCollapsed: _collapsedOfflinePill,
-                            onToggleCollapse: () {
-                              setState(() {
-                                _collapsedOfflinePill = !_collapsedOfflinePill;
-                              });
-                            },
-                            onDismissOnlineBanner: () {
-                              setState(() {
-                                _showOnlineRestoredBanner = false;
-                              });
-                            },
-                          ),
-                        ),
-                      ),
+        // Connectivity Status Banner / Pill at top of all views
+        if (showConnectivityHeader)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: ConnectivityBannerCard(
+                      isOnline: _isOnline,
+                      isCollapsed: _collapsedOfflinePill,
+                      onToggleCollapse: () {
+                        setState(() {
+                          _collapsedOfflinePill = !_collapsedOfflinePill;
+                        });
+                      },
+                      onDismissOnlineBanner: () {
+                        setState(() {
+                          _showOnlineRestoredBanner = false;
+                        });
+                      },
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
 
-              // Realtime Push Notification heads-up banner
-              if (notif != null)
-                Positioned(
-                  top: (showConnectivityHeader && !_collapsedOfflinePill) ? 68 : 0,
-                  left: 0,
-                  right: 0,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: SlideTransition(
-                            position: _slideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: GestureDetector(
-                                onVerticalDragUpdate: (details) {
-                                  if (details.primaryDelta != null &&
-                                      details.primaryDelta! < -4) {
-                                    _dismissBanner();
-                                  }
-                                },
-                                onTap: _handleBannerTap,
-                                child: _NotificationBannerCard(
-                                  notification: notif,
-                                  dismissProgress: _dismissProgress,
-                                  onClose: _dismissBanner,
-                                ),
-                              ),
-                            ),
+        // Realtime Push Notification heads-up banner
+        if (notif != null)
+          Positioned(
+            top: (showConnectivityHeader && !_collapsedOfflinePill) ? 68 : 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: GestureDetector(
+                          onVerticalDragUpdate: (details) {
+                            if (details.primaryDelta != null &&
+                                details.primaryDelta! < -4) {
+                              _dismissBanner();
+                            }
+                          },
+                          onTap: _handleBannerTap,
+                          child: _NotificationBannerCard(
+                            notification: notif,
+                            dismissProgress: _dismissProgress,
+                            onClose: _dismissBanner,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
-          );
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -369,19 +359,6 @@ class _NotificationBannerCard extends StatelessWidget {
                 : accent.withValues(alpha: 0.28),
             width: 1.2,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: (isDark ? Colors.black : const Color(0xFF0F172A))
-                  .withValues(alpha: 0.16),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-            BoxShadow(
-              color: accent.withValues(alpha: 0.10),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -400,11 +377,7 @@ class _NotificationBannerCard extends StatelessWidget {
                       color: accent.withValues(alpha: isDark ? 0.22 : 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      _iconData(),
-                      color: accent,
-                      size: 22,
-                    ),
+                    child: Icon(_iconData(), color: accent, size: 22),
                   ),
                   const SizedBox(width: 12),
                   // Notification texts
@@ -424,20 +397,24 @@ class _NotificationBannerCard extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'PACKET CARE • ${_typeLabel()}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                                color: accent,
+                            Expanded(
+                              child: Text(
+                                'PACKET CARE • ${_typeLabel()}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.3,
+                                  color: accent,
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             const Text(
                               'Just now',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w500,
                                 color: Colors.grey,
                               ),
@@ -452,7 +429,9 @@ class _NotificationBannerCard extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.2,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF0F172A),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -552,13 +531,6 @@ class ConnectivityBannerCard extends StatelessWidget {
               color: AppColors.success.withValues(alpha: 0.35),
               width: 1.2,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
           child: Row(
             children: [
@@ -583,8 +555,8 @@ class ConnectivityBannerCard extends StatelessWidget {
                     Text(
                       'ONLINE MODE · CONNECTED',
                       style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
                         color: isDark ? Colors.white : AppColors.success,
                       ),
@@ -593,8 +565,9 @@ class ConnectivityBannerCard extends StatelessWidget {
                       'Connected to Barangay Puyat Health Center. All records synced.',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color:
-                            isDark ? Colors.white70 : const Color(0xFF065F46),
+                        color: isDark
+                            ? Colors.white70
+                            : const Color(0xFF065F46),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -635,21 +608,12 @@ class ConnectivityBannerCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF78350F)
-                  : const Color(0xFFFEF3C7),
+              color: isDark ? const Color(0xFF78350F) : const Color(0xFFFEF3C7),
               borderRadius: BorderRadius.circular(AppRadius.pill),
               border: Border.all(
                 color: AppColors.warning.withValues(alpha: 0.4),
                 width: 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
@@ -692,13 +656,6 @@ class ConnectivityBannerCard extends StatelessWidget {
             color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
             width: 1.2,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -726,8 +683,8 @@ class ConnectivityBannerCard extends StatelessWidget {
                       Text(
                         'OFFLINE MODE · OPERATING LOCALLY',
                         style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                           color: isDark
                               ? const Color(0xFFFDE68A)

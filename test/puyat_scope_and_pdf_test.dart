@@ -48,7 +48,7 @@ void main() {
       );
 
       // Verify dropdown field displays
-      expect(find.text('PUROK (BARANGAY PUYAT)'), findsOneWidget);
+      expect(find.text('Purok (Barangay Puyat)'), findsOneWidget);
       expect(find.text('Purok 1'), findsOneWidget);
 
       // Verify there are no manual add/deduct buttons
@@ -118,11 +118,11 @@ void main() {
         ),
       );
 
-      expect(find.text("CHILD'S FULL NAME"), findsOneWidget);
-      expect(find.text('FIRST NAME'), findsOneWidget);
+      expect(find.text("Child's Full Name"), findsOneWidget);
+      expect(find.text('First name'), findsOneWidget);
       expect(find.text('M.I.'), findsOneWidget);
-      expect(find.text('LAST NAME'), findsOneWidget);
-      expect(find.text('SUFFIX'), findsOneWidget);
+      expect(find.text('Last name'), findsOneWidget);
+      expect(find.text('Suffix'), findsOneWidget);
       expect(find.text('Full Name: John A. Doe Jr'), findsOneWidget);
     });
   });
@@ -196,6 +196,36 @@ void main() {
       expect(pdfBytes, isNotNull);
       expect(pdfBytes, isA<Uint8List>());
       // PDF documents must start with %PDF- header magic bytes
+      expect(pdfBytes.length, greaterThan(1500));
+      final headerString = String.fromCharCodes(pdfBytes.take(5));
+      expect(headerString, '%PDF-');
+    });
+
+    test('buildChildCardBytes generates Child Immunization Record PDF with physical card fields', () async {
+      final child = Child(
+        id: 'child-test-1',
+        fullName: 'Baby Juan Dela Cruz',
+        dateOfBirth: DateTime(2025, 6, 15),
+        sex: 'Male',
+        birthplace: 'Carmen District Hospital',
+        address: 'Purok 1, Barangay Puyat, Carmen, Surigao del Sur',
+        motherName: 'Juana Dela Cruz',
+        fatherName: 'Pedro Dela Cruz',
+        birthHeightCm: 49.5,
+        birthWeightKg: 3.25,
+        healthCenter: 'Barangay Puyat Health Station',
+        barangayName: 'Barangay Puyat',
+        familyNumber: 'PUY-0042',
+        createdAt: DateTime(2025, 6, 15),
+      );
+
+      final pdfBytes = await PdfReportGenerator.buildChildCardBytes(
+        child: child,
+        healthWorkerName: 'Ana Reyes, BHW',
+      );
+
+      expect(pdfBytes, isNotNull);
+      expect(pdfBytes, isA<Uint8List>());
       expect(pdfBytes.length, greaterThan(1500));
       final headerString = String.fromCharCodes(pdfBytes.take(5));
       expect(headerString, '%PDF-');

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,13 +11,20 @@ import '../config/constants.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import '../screens/admin/admin_screens.dart';
+import '../screens/auth/admin_otp_screen.dart';
 import '../screens/auth/auth_screens.dart';
+import '../screens/auth/mobile_app_notice_screen.dart';
 import '../screens/bhw/bhw_screens.dart';
+import '../screens/nurse/nurse_screens.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/parent/parent_screens.dart';
+import '../services/auth_service.dart';
 import '../widgets/common_widgets.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Whether the app runs as the web system. Overridable in tests.
+bool isWebPlatform = kIsWeb;
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
@@ -28,6 +36,9 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) async {
       final location = state.matchedLocation;
       final authState = ref.read(authStateProvider);
+
+      // Recovery links must survive startup, onboarding, and platform guards.
+      if (location == '/reset-password') return null;
 
       // 1. While auth state is initializing from storage, keep on /splash
       if (authState.isLoading) {
@@ -71,20 +82,42 @@ final routerProvider = Provider<GoRouter>((ref) {
           location == '/register' ||
           location == '/forgot-password';
 
+      // The web system is for health personnel; parents use the mobile app.
+      if (isWebPlatform && user.role == UserRole.parent) {
+        return location == '/mobile-app' ? null : '/mobile-app';
+      }
+      if (!isRoleAllowedForPlatform(user.role, isWebPlatform: isWebPlatform)) {
+        return location == '/login' ? null : '/login';
+      }
+      if (location == '/mobile-app') return _homeForRole(user.role);
+
+      // Administrators must confirm a one-time code before anything else.
+      if (user.role == UserRole.admin && !ref.read(adminOtpVerifiedProvider)) {
+        return location == '/admin/verify' ? null : '/admin/verify';
+      }
+      if (location == '/admin/verify') return _homeForRole(user.role);
+
       if (isEntryOrAuthRoute) {
         return _homeForRole(user.role);
       }
 
-      return _guardRoleRoute(user.role, location);
+      return guardRoleRoute(user.role, location);
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (_, _) => RegisterScreen(isWebPlatform: isWebPlatform),
+      ),
       GoRoute(
         path: '/forgot-password',
         builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, _) => const ResetPasswordScreen(),
       ),
 
       // Parent routes
@@ -126,10 +159,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(
-        path: '/parent/register-child',
-        builder: (_, _) => const RegisterChildScreen(),
-      ),
+      // Parents are view-only: only a BHW registers children.
+      GoRoute(path: '/parent/register-child', redirect: (_, _) => '/parent'),
       GoRoute(
         path: '/parent/child/:id',
         builder: (_, state) =>
@@ -185,7 +216,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/bhw/register-child',
-        builder: (_, _) => const RegisterChildScreen(isBhw: true),
+        builder: (_, _) => const RegisterChildScreen(),
       ),
       GoRoute(path: '/bhw/records', redirect: (_, _) => '/bhw/children'),
       GoRoute(
@@ -194,17 +225,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           isPicker: state.uri.queryParameters['picker'] == 'true',
         ),
       ),
+      // Recording a vaccine is the nurse's job. Old BHW links go to the
+      // read-only record.
       GoRoute(
         path: '/bhw/record-vaccination',
-        builder: (_, state) => RecordVaccinationScreen(
-          childId: state.uri.queryParameters['childId'],
-          vaccineId: state.uri.queryParameters['vaccineId'],
-        ),
+        redirect: (_, state) {
+          final id = state.uri.queryParameters['childId'];
+          return id != null ? '/bhw/child/$id' : '/bhw/children';
+        },
       ),
       GoRoute(
         path: '/bhw/update/:id',
-        builder: (_, state) =>
-            UpdateRecordScreen(childId: state.pathParameters['id']!),
+        redirect: (_, state) => '/bhw/child/${state.pathParameters['id']}',
       ),
       GoRoute(
         path: '/bhw/child/:id',
@@ -216,6 +248,57 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const BhwReportsScreen(),
       ),
       GoRoute(path: '/bhw/sync', builder: (_, _) => const SyncStatusScreen()),
+
+      // Nurse routes
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) =>
+            NurseShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/nurse',
+                builder: (_, _) => const NurseDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/nurse/children',
+                builder: (_, _) => const NurseChildrenListScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/nurse/profile',
+                builder: (_, _) => const NurseProfileScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/nurse/search',
+        builder: (_, state) => SearchChildScreen(
+          isPicker: state.uri.queryParameters['picker'] == 'true',
+          routePrefix: '/nurse',
+        ),
+      ),
+      GoRoute(
+        path: '/nurse/child/:id',
+        builder: (_, state) =>
+            NurseChildRecordScreen(childId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/nurse/record-vaccination',
+        builder: (_, state) => RecordVaccinationScreen(
+          childId: state.uri.queryParameters['childId'],
+          vaccineId: state.uri.queryParameters['vaccineId'],
+        ),
+      ),
 
       // Admin routes
       StatefulShellRoute.indexedStack(
@@ -265,6 +348,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/mobile-app',
+        builder: (_, _) => const MobileAppNoticeScreen(),
+      ),
+      GoRoute(path: '/admin/verify', builder: (_, _) => const AdminOtpScreen()),
+      GoRoute(
         path: '/admin/bhw-accounts',
         builder: (_, _) => const ManageBhwAccountsScreen(),
       ),
@@ -296,6 +384,8 @@ String _homeForRole(UserRole role) {
   switch (role) {
     case UserRole.bhw:
       return '/bhw';
+    case UserRole.nurse:
+      return '/nurse';
     case UserRole.admin:
       return '/admin';
     case UserRole.parent:
@@ -303,15 +393,19 @@ String _homeForRole(UserRole role) {
   }
 }
 
-String? _guardRoleRoute(UserRole role, String location) {
-  if (role == UserRole.parent && location.startsWith('/bhw')) return '/parent';
-  if (role == UserRole.parent && location.startsWith('/admin')) {
-    return '/parent';
+/// Keeps every role inside its own route tree.
+String? guardRoleRoute(UserRole role, String location) {
+  const roots = {
+    UserRole.parent: '/parent',
+    UserRole.bhw: '/bhw',
+    UserRole.nurse: '/nurse',
+    UserRole.admin: '/admin',
+  };
+  final home = roots[role]!;
+  for (final root in roots.values) {
+    if (root == home) continue;
+    if (location == root || location.startsWith('$root/')) return home;
   }
-  if (role == UserRole.bhw && location.startsWith('/admin')) return '/bhw';
-  if (role == UserRole.bhw && location.startsWith('/parent')) return '/bhw';
-  if (role == UserRole.admin && location.startsWith('/parent')) return '/admin';
-  if (role == UserRole.admin && location.startsWith('/bhw')) return '/admin';
   return null;
 }
 
@@ -323,6 +417,7 @@ class _RouterNotifier extends ChangeNotifier {
       authStateProvider,
       (_, _) => notifyListeners(),
     );
+    _ref.listen<bool>(adminOtpVerifiedProvider, (_, _) => notifyListeners());
   }
 }
 

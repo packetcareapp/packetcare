@@ -1,4 +1,8 @@
 -- PAKET CARE Supabase PostgreSQL Schema with RLS
+--
+-- Fresh install: run this file, then every file in supabase/migrations/ in
+-- name order (the Child Immunization Module adds the nurse role, card
+-- fields, audit trail and the module's RLS policies).
 
 CREATE TYPE user_role AS ENUM ('parent', 'bhw', 'admin');
 CREATE TYPE account_status AS ENUM ('active', 'disabled', 'pending');
@@ -9,10 +13,12 @@ CREATE TYPE notification_status AS ENUM ('unread', 'read');
 CREATE TYPE report_type AS ENUM ('immunization', 'coverage', 'defaulter', 'bhw_performance');
 CREATE TYPE sync_action AS ENUM ('insert', 'update', 'delete');
 
+-- Location ids are readable text keys shared with the app
+-- (lib/data/locations/location_data.dart), e.g. 'brgy-mun-carmen-puyat'.
 CREATE TABLE municipalities (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  province TEXT NOT NULL DEFAULT 'Cebu',
+  province TEXT NOT NULL DEFAULT 'Surigao del Sur',
   is_primary BOOLEAN DEFAULT FALSE,
   target_coverage INT NOT NULL DEFAULT 80,
   current_coverage NUMERIC(5,2) DEFAULT 0,
@@ -20,10 +26,10 @@ CREATE TABLE municipalities (
 );
 
 CREATE TABLE barangays (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   municipality TEXT NOT NULL,
-  municipality_id UUID REFERENCES municipalities(id),
+  municipality_id TEXT REFERENCES municipalities(id),
   child_count INT DEFAULT 0,
   coverage_percent NUMERIC(5,2),
   assigned_bhw TEXT,
@@ -31,8 +37,8 @@ CREATE TABLE barangays (
 );
 
 CREATE TABLE puroks (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  barangay_id UUID NOT NULL REFERENCES barangays(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY,
+  barangay_id TEXT NOT NULL REFERENCES barangays(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -44,9 +50,9 @@ CREATE TABLE users (
   username TEXT UNIQUE,
   contact_number TEXT,
   role user_role NOT NULL DEFAULT 'parent',
-  municipality_id UUID REFERENCES municipalities(id),
-  barangay_id UUID REFERENCES barangays(id),
-  purok_id UUID REFERENCES puroks(id),
+  municipality_id TEXT REFERENCES municipalities(id),
+  barangay_id TEXT REFERENCES barangays(id),
+  purok_id TEXT REFERENCES puroks(id),
   status account_status NOT NULL DEFAULT 'active',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -60,8 +66,8 @@ CREATE TABLE children (
   date_of_birth DATE NOT NULL,
   sex TEXT NOT NULL,
   birthplace TEXT,
-  barangay_id UUID REFERENCES barangays(id),
-  purok_id UUID REFERENCES puroks(id),
+  barangay_id TEXT REFERENCES barangays(id),
+  purok_id TEXT REFERENCES puroks(id),
   birth_history TEXT,
   guardian_name TEXT,
   contact_number TEXT,
@@ -122,7 +128,7 @@ CREATE TABLE reports (
   report_type report_type NOT NULL,
   date_from DATE,
   date_to DATE,
-  barangay_id UUID REFERENCES barangays(id),
+  barangay_id TEXT REFERENCES barangays(id),
   file_url TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -149,10 +155,12 @@ ALTER TABLE barangays ENABLE ROW LEVEL SECURITY;
 ALTER TABLE puroks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
 
+-- Role of the signed-in user. Only ACTIVE accounts get a role, so pending
+-- (unapproved) or disabled accounts have no access through any policy.
 CREATE OR REPLACE FUNCTION get_user_role()
 RETURNS user_role AS $$
-  SELECT role FROM users WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+  SELECT role FROM users WHERE id = auth.uid() AND status = 'active';
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
 
 -- Users: read own profile; admin manages all
 CREATE POLICY users_select ON users FOR SELECT USING (
@@ -161,6 +169,22 @@ CREATE POLICY users_select ON users FOR SELECT USING (
 CREATE POLICY users_update ON users FOR UPDATE USING (
   id = auth.uid() OR get_user_role() = 'admin'
 );
+
+-- Sign-up creates the caller's own profile. Parents are active at once;
+-- a self-registered BHW stays 'pending' until an admin approves it.
+-- Nurse and admin accounts cannot be self-created.
+CREATE POLICY users_insert ON users FOR INSERT WITH CHECK (
+  id = auth.uid()
+  AND (
+    (role = 'parent' AND status = 'active')
+    OR (role = 'bhw' AND status = 'pending')
+  )
+);
+
+-- Locations: readable by any signed-in user.
+CREATE POLICY municipalities_select ON municipalities FOR SELECT TO authenticated USING (true);
+CREATE POLICY barangays_select ON barangays FOR SELECT TO authenticated USING (true);
+CREATE POLICY puroks_select ON puroks FOR SELECT TO authenticated USING (true);
 
 -- Children: parent sees own; BHW sees assigned barangay; admin sees all
 CREATE POLICY children_select ON children FOR SELECT USING (
@@ -179,6 +203,15 @@ CREATE POLICY children_update ON children FOR UPDATE USING (
   parent_id = auth.uid()
   OR get_user_role() IN ('bhw', 'admin')
 );
+
+-- Seed the Barangay Puyat catchment (ids match the app's LocationData).
+INSERT INTO municipalities (id, name, province, is_primary, target_coverage) VALUES
+  ('mun-carmen', 'Carmen', 'Surigao del Sur', TRUE, 95);
+INSERT INTO barangays (id, name, municipality, municipality_id) VALUES
+  ('brgy-mun-carmen-puyat', 'Barangay Puyat', 'Carmen', 'mun-carmen');
+INSERT INTO puroks (id, barangay_id, name)
+SELECT 'purok-brgy-mun-carmen-puyat-' || n, 'brgy-mun-carmen-puyat', 'Purok ' || n
+FROM generate_series(1, 7) AS n;
 
 -- Seed DOH EPI vaccines
 INSERT INTO vaccines (vaccine_name, description, recommended_age, dose_number, age_in_days) VALUES

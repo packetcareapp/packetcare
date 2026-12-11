@@ -8,7 +8,6 @@ import 'package:printing/printing.dart';
 
 import '../config/constants.dart';
 import '../data/locations/location_data.dart';
-import '../data/mock/mock_data.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 
@@ -38,6 +37,401 @@ class PdfReportGenerator {
     );
   }
 
+  /// Generate and present interactive PDF preview for an individual Child Immunization Record.
+  /// Exactly mirrors the official physical card (Child Immunization Record) used in Barangay Puyat.
+  static Future<void> exportChildImmunizationCard(
+    BuildContext context, {
+    required Child child,
+    List<ImmunizationSchedule>? schedules,
+    List<Vaccine>? vaccines,
+    String? healthWorkerName,
+  }) async {
+    final pdfBytes = await buildChildCardBytes(
+      child: child,
+      schedules: schedules,
+      vaccines: vaccines,
+      healthWorkerName: healthWorkerName,
+    );
+
+    if (!context.mounted) return;
+
+    final sanitizedName = child.fullName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+        .toLowerCase();
+    await Printing.layoutPdf(
+      onLayout: (PdfPageFormat format) async => pdfBytes,
+      name: 'Child_Immunization_Record_$sanitizedName.pdf',
+    );
+  }
+
+  /// Build official Child Immunization Record PDF bytes following the physical DOH card.
+  static Future<Uint8List> buildChildCardBytes({
+    required Child child,
+    List<ImmunizationSchedule>? schedules,
+    List<Vaccine>? vaccines,
+    String? healthWorkerName,
+  }) async {
+    final doc = pw.Document();
+    final effectiveSchedules = schedules ?? const [];
+    final effectiveVaccines = vaccines ?? const [];
+
+    final dobFormatted = DateFormat('MMMM d, yyyy').format(child.dateOfBirth);
+
+    final primaryBlue = PdfColor.fromHex('#1E40AF');
+    final darkNavy = PdfColor.fromHex('#0F172A');
+    final slateGrey = PdfColor.fromHex('#475569');
+    final cardBg = PdfColor.fromHex('#F8FAFC');
+    final borderColour = PdfColor.fromHex('#CBD5E1');
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(28),
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              // Republic Header
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        'REPUBLIC OF THE PHILIPPINES · DEPARTMENT OF HEALTH',
+                        style: pw.TextStyle(
+                          fontSize: 7.5,
+                          fontWeight: pw.FontWeight.bold,
+                          letterSpacing: 0.5,
+                          color: slateGrey,
+                        ),
+                      ),
+                      pw.SizedBox(height: 2),
+                      pw.Text(
+                        'Municipality of Carmen · Barangay Puyat Health Station',
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                          color: primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: pw.BoxDecoration(
+                      color: PdfColor.fromHex('#EFF6FF'),
+                      borderRadius: pw.BorderRadius.circular(6),
+                      border: pw.Border.all(
+                        color: PdfColor.fromHex('#93C5FD'),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: pw.Text(
+                      'EXPANDED PROGRAM ON IMMUNIZATION (EPI)',
+                      style: pw.TextStyle(
+                        fontSize: 7,
+                        fontWeight: pw.FontWeight.bold,
+                        color: primaryBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 10),
+
+              // Title: Exactly matching the physical card
+              pw.Text(
+                'Child Immunization Record',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                  color: darkNavy,
+                ),
+              ),
+              pw.SizedBox(height: 10),
+
+              // 3-Column Physical Card Header Box
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: cardBg,
+                  borderRadius: pw.BorderRadius.circular(8),
+                  border: pw.Border.all(color: borderColour, width: 1),
+                ),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    // Left Column
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField("Child's name:", child.fullName),
+                          pw.SizedBox(height: 6),
+                          _buildCardField('Date of birth:', dobFormatted),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Place of birth:',
+                            child.birthplace?.trim().isNotEmpty == true
+                                ? child.birthplace!
+                                : 'Barangay Puyat, Carmen',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Address:',
+                            child.address?.trim().isNotEmpty == true
+                                ? child.address!
+                                : 'Barangay Puyat, Carmen, Surigao del Sur',
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 14),
+
+                    // Middle Column
+                    pw.Expanded(
+                      flex: 4,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField(
+                            "Mother's name:",
+                            child.motherName ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            "Father's name:",
+                            child.fatherName ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Birth height:',
+                            child.birthHeightCm != null
+                                ? '${child.birthHeightCm!.toStringAsFixed(1)} cm'
+                                : '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Birth weight:',
+                            child.birthWeightKg != null
+                                ? '${child.birthWeightKg!.toStringAsFixed(2)} kg'
+                                : '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Sex:',
+                            child.sex.toLowerCase() == 'male'
+                                ? '[x] Male   [ ] Female'
+                                : '[ ] Male   [x] Female',
+                          ),
+                        ],
+                      ),
+                    ),
+                    pw.SizedBox(width: 14),
+
+                    // Right Column
+                    pw.Expanded(
+                      flex: 3,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          _buildCardField(
+                            'Health Center:',
+                            child.healthCenter ??
+                                'Barangay Puyat Health Station',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Barangay:',
+                            child.barangayName ?? 'Barangay Puyat',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Family no.:',
+                            child.familyNumber ?? '—',
+                          ),
+                          pw.SizedBox(height: 6),
+                          _buildCardField(
+                            'Status:',
+                            child.overallStatus.name.toUpperCase(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 14),
+
+              // Table Title
+              pw.Text(
+                'DOH MANDATORY IMMUNIZATION SCHEDULE & DOSES ADMINISTERED',
+                style: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 0.5,
+                  color: primaryBlue,
+                ),
+              ),
+              pw.SizedBox(height: 6),
+
+              // Vaccine Table Header
+              pw.Container(
+                decoration: pw.BoxDecoration(
+                  color: primaryBlue,
+                  borderRadius: const pw.BorderRadius.vertical(
+                    top: pw.Radius.circular(6),
+                  ),
+                ),
+                child: pw.Row(
+                  children: [
+                    _buildTableHeaderCell('VACCINE / DOSE', flex: 3),
+                    _buildTableHeaderCell('TARGET AGE', flex: 2),
+                    _buildTableHeaderCell('DATE GIVEN', flex: 2),
+                    _buildTableHeaderCell('STATUS', flex: 2),
+                    _buildTableHeaderCell('ADMINISTERED BY / REMARKS', flex: 3),
+                  ],
+                ),
+              ),
+
+              // Vaccine Table Rows
+              ...effectiveSchedules.map((schedule) {
+                final vaccine = effectiveVaccines
+                    .where((v) => v.id == schedule.vaccineId)
+                    .firstOrNull;
+                final doseNum = vaccine?.doseNumber ?? 1;
+                final vName = vaccine != null
+                    ? '${vaccine.vaccineName} (Dose $doseNum)'
+                    : (schedule.vaccineName ?? 'Vaccine Dose $doseNum');
+                final isCompleted = schedule.status == VaccineStatus.completed;
+                final dateStr = isCompleted && schedule.dateGiven != null
+                    ? DateFormat('MM/dd/yyyy').format(schedule.dateGiven!)
+                    : DateFormat('MM/dd/yyyy').format(schedule.scheduledDate);
+                final targetAge = schedule.recommendedAge ??
+                    vaccine?.recommendedAge ??
+                    '—';
+
+                return pw.Container(
+                  decoration: pw.BoxDecoration(
+                    color: effectiveSchedules.indexOf(schedule) % 2 == 0
+                        ? PdfColors.white
+                        : PdfColor.fromHex('#F8FAFC'),
+                    border: pw.Border(
+                      bottom: pw.BorderSide(color: borderColour, width: 0.5),
+                      left: pw.BorderSide(color: borderColour, width: 0.5),
+                      right: pw.BorderSide(color: borderColour, width: 0.5),
+                    ),
+                  ),
+                  child: pw.Row(
+                    children: [
+                      _buildTableCell(vName, flex: 3, isBold: true),
+                      _buildTableCell(targetAge, flex: 2),
+                      _buildTableCell(
+                        dateStr,
+                        flex: 2,
+                        textColor: isCompleted
+                            ? PdfColor.fromHex('#166534')
+                            : PdfColor.fromHex('#475569'),
+                      ),
+                      _buildTableCell(
+                        schedule.status.name.toUpperCase(),
+                        flex: 2,
+                        textColor: isCompleted
+                            ? PdfColor.fromHex('#166534')
+                            : (schedule.status == VaccineStatus.overdue
+                                  ? PdfColor.fromHex('#DC2626')
+                                  : PdfColor.fromHex('#D97706')),
+                      ),
+                      _buildTableCell(
+                        schedule.remarks ??
+                            (isCompleted
+                                ? 'Administered at BHS'
+                                : 'Scheduled routine visit'),
+                        flex: 3,
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
+              pw.Spacer(),
+
+              // Signatures
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildSignatureLine(
+                    name: healthWorkerName ?? 'Ana Reyes, BHW',
+                    role: 'Barangay Health Worker / Recorder',
+                  ),
+                  _buildSignatureLine(
+                    name: 'Liza Mercado, RN',
+                    role: 'Public Health Nurse / Supervisor',
+                  ),
+                  _buildSignatureLine(
+                    name: child.guardianName ??
+                        child.motherName ??
+                        child.fatherName ??
+                        'Parent / Guardian',
+                    role: 'Parent / Legal Guardian',
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 8),
+
+              // Footer Note
+              pw.Center(
+                child: pw.Text(
+                  'PACKET CARE · Barangay Puyat Health Station, Carmen, Surigao del Sur · DOH EPI Official Standard',
+                  style: pw.TextStyle(
+                    fontSize: 7,
+                    color: PdfColor.fromHex('#94A3B8'),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return doc.save();
+  }
+
+  static pw.Widget _buildCardField(String label, String value) {
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          label,
+          style: pw.TextStyle(
+            fontSize: 8,
+            fontWeight: pw.FontWeight.bold,
+            color: PdfColor.fromHex('#334155'),
+          ),
+        ),
+        pw.SizedBox(width: 4),
+        pw.Expanded(
+          child: pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 8,
+              color: PdfColor.fromHex('#0F172A'),
+            ),
+            maxLines: 2,
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Build the complete multi-page or single-page executive A4 PDF document.
   static Future<Uint8List> buildPuyatReportBytes({
     CoverageStats? stats,
@@ -54,27 +448,33 @@ class PdfReportGenerator {
         'PUYAT-EPI-${DateFormat('yyyyMM').format(now)}-${now.millisecondsSinceEpoch.toString().substring(7)}';
 
     // Aggregate statistics
-    final allChildren = children ?? MockData.children;
+    final allChildren = children ?? const [];
     final puyatChildren = allChildren
-        .where((c) =>
-            c.barangayId == LocationData.defaultBarangayId ||
-            (c.barangayName != null &&
-                c.barangayName!.toLowerCase().contains('puyat')))
+        .where(
+          (c) =>
+              c.barangayId == LocationData.defaultBarangayId ||
+              (c.barangayName != null &&
+                  c.barangayName!.toLowerCase().contains('puyat')),
+        )
         .toList();
 
-    final effectiveChildren =
-        puyatChildren.isNotEmpty ? puyatChildren : allChildren;
+    final effectiveChildren = puyatChildren.isNotEmpty
+        ? puyatChildren
+        : allChildren;
 
     final totalCount = stats?.totalChildren ?? effectiveChildren.length;
-    final completedCount = stats?.completed ??
+    final completedCount =
+        stats?.completed ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.completed)
             .length;
-    final dueCount = stats?.due ??
+    final dueCount =
+        stats?.due ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.due)
             .length;
-    final overdueCount = stats?.overdue ??
+    final overdueCount =
+        stats?.overdue ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.overdue)
             .length;
@@ -84,14 +484,16 @@ class PdfReportGenerator {
 
     // Calculate metrics for each of the 7 official Puyat Puroks
     final purokMetrics = PuyatPuroks.list.map((p) {
-      final inPurok =
-          effectiveChildren.where((c) => c.purokId == p.id).toList();
+      final inPurok = effectiveChildren
+          .where((c) => c.purokId == p.id)
+          .toList();
       final pTotal = inPurok.length;
       final pCompleted = inPurok
           .where((c) => c.overallStatus == VaccineStatus.completed)
           .length;
-      final pDue =
-          inPurok.where((c) => c.overallStatus == VaccineStatus.due).length;
+      final pDue = inPurok
+          .where((c) => c.overallStatus == VaccineStatus.due)
+          .length;
       final pOverdue = inPurok
           .where((c) => c.overallStatus == VaccineStatus.overdue)
           .length;
@@ -107,23 +509,26 @@ class PdfReportGenerator {
     }).toList();
 
     // Defaulters surveillance list
-    final activeDefaulters = defaulters ??
+    final activeDefaulters =
+        defaulters ??
         effectiveChildren
             .where((c) => c.overallStatus == VaccineStatus.overdue)
             .take(6)
-            .map((c) => DefaulterEntry(
-                  child: c,
-                  missedSchedule: ImmunizationSchedule(
-                    id: 'sched-${c.id}',
-                    childId: c.id,
-                    vaccineId: 'v-penta-3',
-                    vaccineName: 'Pentavalent (DPT-HepB-HiB 3)',
-                    scheduledDate: now.subtract(const Duration(days: 21)),
-                    status: VaccineStatus.overdue,
-                  ),
-                  daysOverdue: 21,
-                  assignedBhw: 'Maria Santos, BHW',
-                ))
+            .map(
+              (c) => DefaulterEntry(
+                child: c,
+                missedSchedule: ImmunizationSchedule(
+                  id: 'sched-${c.id}',
+                  childId: c.id,
+                  vaccineId: 'v-penta-3',
+                  vaccineName: 'Pentavalent (DPT-HepB-HiB 3)',
+                  scheduledDate: now.subtract(const Duration(days: 21)),
+                  status: VaccineStatus.overdue,
+                ),
+                daysOverdue: 21,
+                assignedBhw: 'Maria Santos, BHW',
+              ),
+            )
             .toList();
 
     // Custom modern color palette
@@ -191,10 +596,7 @@ class PdfReportGenerator {
                         ),
                         pw.Text(
                           'Expanded Program on Immunization (EPI) · Community Surveillance Post',
-                          style: pw.TextStyle(
-                            fontSize: 9,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 9, color: textMuted),
                         ),
                       ],
                     ),
@@ -233,17 +635,11 @@ class PdfReportGenerator {
                         pw.SizedBox(height: 2),
                         pw.Text(
                           'Generated: $dateFormatted',
-                          style: pw.TextStyle(
-                            fontSize: 8,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 8, color: textMuted),
                         ),
                         pw.Text(
                           'Time: $timeFormatted',
-                          style: pw.TextStyle(
-                            fontSize: 8,
-                            color: textMuted,
-                          ),
+                          style: pw.TextStyle(fontSize: 8, color: textMuted),
                         ),
                       ],
                     ),
@@ -265,9 +661,7 @@ class PdfReportGenerator {
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('#EFF6FF'),
                     borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('#BFDBFE'),
-                    ),
+                    border: pw.Border.all(color: PdfColor.fromHex('#BFDBFE')),
                   ),
                   child: pw.Text(
                     'Exclusive Catchment: Barangay Puyat (7 Puroks)',
@@ -287,9 +681,7 @@ class PdfReportGenerator {
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('#F0FDF4'),
                     borderRadius: pw.BorderRadius.circular(4),
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('#BBF7D0'),
-                    ),
+                    border: pw.Border.all(color: PdfColor.fromHex('#BBF7D0')),
                   ),
                   child: pw.Text(
                     'DOH Benchmark Target: 95.0% FIC',
@@ -369,10 +761,7 @@ class PdfReportGenerator {
             pw.SizedBox(height: 6),
 
             pw.Table(
-              border: pw.TableBorder.all(
-                color: borderSubtle,
-                width: 0.8,
-              ),
+              border: pw.TableBorder.all(color: borderSubtle, width: 0.8),
               children: [
                 // Header row
                 pw.TableRow(
@@ -418,22 +807,22 @@ class PdfReportGenerator {
                         textColor: purokMetrics[i].rate >= 90
                             ? successGreen
                             : (purokMetrics[i].rate >= 75
-                                ? primaryBlue
-                                : warningAmber),
+                                  ? primaryBlue
+                                  : warningAmber),
                       ),
                       _buildTableCell(
                         purokMetrics[i].rate >= 90
                             ? 'ON TARGET'
                             : (purokMetrics[i].rate >= 75
-                                ? 'MONITOR'
-                                : 'CATCH-UP'),
+                                  ? 'MONITOR'
+                                  : 'CATCH-UP'),
                         flex: 2,
                         isBold: true,
                         textColor: purokMetrics[i].rate >= 90
                             ? successGreen
                             : (purokMetrics[i].rate >= 75
-                                ? primaryBlue
-                                : errorRed),
+                                  ? primaryBlue
+                                  : errorRed),
                       ),
                     ],
                   ),
@@ -509,10 +898,7 @@ class PdfReportGenerator {
               )
             else
               pw.Table(
-                border: pw.TableBorder.all(
-                  color: borderSubtle,
-                  width: 0.8,
-                ),
+                border: pw.TableBorder.all(color: borderSubtle, width: 0.8),
                 children: [
                   pw.TableRow(
                     decoration: const pw.BoxDecoration(
@@ -765,10 +1151,7 @@ class PdfReportGenerator {
         pw.Text(
           role,
           textAlign: pw.TextAlign.center,
-          style: pw.TextStyle(
-            fontSize: 7,
-            color: PdfColor.fromHex('#64748B'),
-          ),
+          style: pw.TextStyle(fontSize: 7, color: PdfColor.fromHex('#64748B')),
         ),
       ],
     );

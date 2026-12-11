@@ -72,7 +72,11 @@ class _EditProfileSheetContentState
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    final missing = validateFormInline(_formKey);
+    if (missing != null) {
+      setState(() => _error = missing);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -291,7 +295,11 @@ class _ChangePasswordDialogContentState
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final missing = validateFormInline(_formKey);
+    if (missing != null) {
+      setState(() => _error = missing);
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;

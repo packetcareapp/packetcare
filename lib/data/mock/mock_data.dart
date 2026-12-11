@@ -1,4 +1,5 @@
 import '../../config/constants.dart';
+import '../../config/immunization_program.dart';
 import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../services/immunization_schedule_service.dart';
@@ -11,99 +12,12 @@ class MockData {
   static final Map<String, List<ImmunizationSchedule>> childSchedules = {};
   static final List<ImmunizationRecord> records = [];
 
-  static final vaccines = [
-    const Vaccine(
-      id: 'v1',
-      vaccineName: 'BCG',
-      recommendedAge: 'At birth',
-      doseNumber: 1,
-      ageInDays: 0,
-    ),
-    const Vaccine(
-      id: 'v2',
-      vaccineName: 'Hepatitis B',
-      recommendedAge: 'At birth',
-      doseNumber: 1,
-      ageInDays: 0,
-    ),
-    const Vaccine(
-      id: 'v3',
-      vaccineName: 'Pentavalent',
-      recommendedAge: '6 weeks',
-      doseNumber: 1,
-      ageInDays: 42,
-    ),
-    const Vaccine(
-      id: 'v4',
-      vaccineName: 'Pentavalent',
-      recommendedAge: '10 weeks',
-      doseNumber: 2,
-      ageInDays: 70,
-    ),
-    const Vaccine(
-      id: 'v5',
-      vaccineName: 'Pentavalent',
-      recommendedAge: '14 weeks',
-      doseNumber: 3,
-      ageInDays: 98,
-    ),
-    const Vaccine(
-      id: 'v6',
-      vaccineName: 'OPV',
-      recommendedAge: '6 weeks',
-      doseNumber: 1,
-      ageInDays: 42,
-    ),
-    const Vaccine(
-      id: 'v7',
-      vaccineName: 'OPV',
-      recommendedAge: '10 weeks',
-      doseNumber: 2,
-      ageInDays: 70,
-    ),
-    const Vaccine(
-      id: 'v8',
-      vaccineName: 'OPV',
-      recommendedAge: '14 weeks',
-      doseNumber: 3,
-      ageInDays: 98,
-    ),
-    const Vaccine(
-      id: 'v9',
-      vaccineName: 'IPV',
-      recommendedAge: '14 weeks',
-      doseNumber: 1,
-      ageInDays: 98,
-    ),
-    const Vaccine(
-      id: 'v10',
-      vaccineName: 'PCV',
-      recommendedAge: '6 weeks',
-      doseNumber: 1,
-      ageInDays: 42,
-    ),
-    const Vaccine(
-      id: 'v11',
-      vaccineName: 'PCV',
-      recommendedAge: '10 weeks',
-      doseNumber: 2,
-      ageInDays: 70,
-    ),
-    const Vaccine(
-      id: 'v12',
-      vaccineName: 'PCV',
-      recommendedAge: '14 weeks',
-      doseNumber: 3,
-      ageInDays: 98,
-    ),
-    const Vaccine(
-      id: 'v13',
-      vaccineName: 'MMR',
-      recommendedAge: '9 months',
-      doseNumber: 1,
-      ageInDays: 270,
-    ),
-  ];
+  /// Per-dose vaccine catalog, generated from the configurable program.
+  static final List<Vaccine> vaccines = ImmunizationProgram.current
+      .buildCatalog();
+
+  /// Audit trail of amendments to clinical vaccination entries (mock store).
+  static final List<VaccinationAmendment> amendments = [];
 
   static final users = [
     AppUser(
@@ -137,9 +51,22 @@ class MockData {
       createdAt: DateTime(2024, 1, 10),
     ),
     AppUser(
+      id: 'user-nurse-1',
+      fullName: 'Liza Mercado, RN',
+      email: 'nurse@paketcare.gov',
+      username: 'nurse_liza',
+      contactNumber: '09201234567',
+      role: UserRole.nurse,
+      municipalityId: 'mun-carmen',
+      barangayId: 'brgy-mun-carmen-puyat',
+      municipalityName: 'Carmen',
+      barangayName: 'Barangay Puyat',
+      createdAt: DateTime(2024, 1, 8),
+    ),
+    AppUser(
       id: 'user-admin-1',
       fullName: 'Dr. Juan Dela Cruz',
-      email: 'admin@paketcare.gov',
+      email: 'packetcareapp@gmail.com',
       username: 'admin',
       contactNumber: '09191234567',
       role: UserRole.admin,
@@ -154,7 +81,7 @@ class MockData {
     Child(
       id: 'child-1',
       parentId: 'user-parent-1',
-      registeredBy: 'user-parent-1',
+      registeredBy: 'user-bhw-1',
       fullName: 'Sofia Santos',
       dateOfBirth: DateTime(2024, 6, 15),
       sex: 'Female',
@@ -165,6 +92,13 @@ class MockData {
       purokName: 'Purok 1',
       guardianName: 'Maria Santos',
       contactNumber: '09171234567',
+      address: 'Purok 1, Barangay Puyat, Carmen, Surigao del Sur',
+      motherName: 'Maria Santos',
+      fatherName: 'Jose Santos',
+      birthHeightCm: 49.5,
+      birthWeightKg: 3.1,
+      healthCenter: 'Barangay Puyat Health Station',
+      familyNumber: 'PUY-0001',
       overallStatus: VaccineStatus.due,
       createdAt: DateTime(2024, 6, 20),
     ),
@@ -182,6 +116,13 @@ class MockData {
       purokName: 'Purok 2',
       guardianName: 'Maria Santos',
       contactNumber: '09171234567',
+      address: 'Purok 2, Barangay Puyat, Carmen, Surigao del Sur',
+      motherName: 'Maria Santos',
+      fatherName: 'Jose Santos',
+      birthHeightCm: 50.0,
+      birthWeightKg: 3.3,
+      healthCenter: 'Barangay Puyat Health Station',
+      familyNumber: 'PUY-0001',
       overallStatus: VaccineStatus.overdue,
       createdAt: DateTime(2023, 3, 15),
     ),
@@ -236,7 +177,16 @@ class MockData {
       return VaccineStatus.upcoming;
     }
     if (childId == 'child-2') {
-      if (['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8'].contains(vaccineId)) {
+      if ([
+        'v1',
+        'v2',
+        'v3',
+        'v4',
+        'v5',
+        'v6',
+        'v7',
+        'v8',
+      ].contains(vaccineId)) {
         return VaccineStatus.completed;
       }
       if (['v9', 'v12'].contains(vaccineId)) return VaccineStatus.overdue;
@@ -296,9 +246,11 @@ class MockData {
       childId: 'child-1',
       childName: 'Sofia Santos',
       type: ServiceRequestType.vaccineCertificate,
-      notes: 'Requesting official Barangay Puyat stamped immunization certificate for preschool enrollment.',
+      notes:
+          'Requesting official Barangay Puyat stamped immunization certificate for preschool enrollment.',
       status: RequestStatus.processing,
-      staffNotes: 'Validated immunization card records. Ready for health officer signature.',
+      staffNotes:
+          'Validated immunization card records. Ready for health officer signature.',
       assignedStaffName: 'Ana Reyes (BHW)',
       submissionDate: DateTime.now().subtract(const Duration(days: 2)),
       lastUpdate: DateTime.now().subtract(const Duration(hours: 5)),
@@ -313,7 +265,8 @@ class MockData {
       childId: 'child-2',
       childName: 'Miguel Santos',
       type: ServiceRequestType.clinicAppointment,
-      notes: 'Consultation appointment for overdue IPV catch-up dose at Barangay Puyat Health Station.',
+      notes:
+          'Consultation appointment for overdue IPV catch-up dose at Barangay Puyat Health Station.',
       status: RequestStatus.submitted,
       staffNotes: null,
       assignedStaffName: null,

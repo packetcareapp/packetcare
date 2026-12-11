@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,6 +17,25 @@ import 'widgets/realtime_notification_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) usePathUrlStrategy();
+
+  if (kReleaseMode) {
+    final configIssues = AppConfig.productionReadinessIssues(
+      isReleaseMode: true,
+      supabaseUrl: AppConfig.supabaseUrl,
+      supabaseAnonKey: AppConfig.supabaseAnonKey,
+      explicitMockDataOverride:
+          const bool.hasEnvironment('ENABLE_TEST_FIXTURES')
+          ? const bool.fromEnvironment('ENABLE_TEST_FIXTURES')
+          : null,
+    );
+    if (configIssues.isNotEmpty) {
+      debugPrint(
+        'PacketCare production configuration incomplete: '
+        '${configIssues.join(', ')}',
+      );
+    }
+  }
 
   // Ensure system navigation bar and status bar are detected in edge-to-edge mode
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -72,13 +93,15 @@ Future<void> main() async {
     );
   } catch (_) {}
 
-  // Load offline persisted data safely with timeout
-  try {
-    await DataRepository().loadPersistedData().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => false,
-    );
-  } catch (_) {}
+  // Load offline persisted test fixtures only when test-fixture mode is enabled.
+  if (AppConfig.useMockData) {
+    try {
+      await DataRepository().loadPersistedData().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+    } catch (_) {}
+  }
 
   runApp(
     ProviderScope(
@@ -109,8 +132,10 @@ class PacketCareApp extends ConsumerWidget {
         return Overlay(
           initialEntries: [
             OverlayEntry(
-              builder: (context) => RealtimeNotificationOverlay(
-                child: child ?? const SizedBox.shrink(),
+              builder: (context) => Positioned.fill(
+                child: RealtimeNotificationOverlay(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ],

@@ -13,9 +13,10 @@ import '../../services/pdf_report_generator.dart';
 import '../../services/sms_service.dart';
 import '../../widgets/admin_dialogs.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/data_tables.dart';
+import '../../widgets/immunization_widgets.dart';
 import '../../widgets/layout_widgets.dart';
 import '../../widgets/profile_dialogs.dart';
-import '../parent/parent_screens.dart';
 
 class BhwShell extends StatelessWidget {
   const BhwShell({super.key, required this.navigationShell});
@@ -69,8 +70,8 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
 
     final effectiveBarangayId =
         (user.barangayId != null && user.barangayId!.isNotEmpty)
-            ? user.barangayId!
-            : LocationData.defaultBarangayId;
+        ? user.barangayId!
+        : LocationData.defaultBarangayId;
     final effectiveBarangayName = user.barangayName ?? 'Barangay Puyat';
 
     final children = ref.watch(
@@ -100,13 +101,16 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
             ? 0.0
             : (completedCount / filteredList.length) * 100;
         final needsAttention = filteredList
-            .where((c) =>
-                c.overallStatus == VaccineStatus.overdue ||
-                c.overallStatus == VaccineStatus.due)
+            .where(
+              (c) =>
+                  c.overallStatus == VaccineStatus.overdue ||
+                  c.overallStatus == VaccineStatus.due,
+            )
             .toList();
 
-        final availablePuroks =
-            LocationData.puroksForBarangay(effectiveBarangayId);
+        final availablePuroks = LocationData.puroksForBarangay(
+          effectiveBarangayId,
+        );
 
         return HeroScrollPage(
           onRefresh: () async {
@@ -124,7 +128,7 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
             subtitle: '$effectiveBarangayName Health Post',
             badge: 'BHW',
             trailing: IconButton(
-              icon: const Icon(Icons.sync, color: Colors.white),
+              icon: const Icon(Icons.sync),
               tooltip: 'Sync Hub',
               onPressed: () => context.push('/bhw/sync'),
             ),
@@ -160,7 +164,7 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                 onTap: () => context.push('/bhw/sync'),
               ),
               loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
+              error: (error, _) => ErrorView(message: error.toString()),
             ),
             _BhwPurokFilterBar(
               puroks: availablePuroks,
@@ -192,9 +196,7 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
               ),
             ),
             const _BhwQuickActionsBar(),
-            _BhwCommunityRequestsTriageSection(
-              currentStaffName: user.fullName,
-            ),
+            _BhwCommunityRequestsTriageSection(currentStaffName: user.fullName),
             SectionHeader(
               title: _selectedPurokId == null
                   ? 'Needs attention'
@@ -212,7 +214,10 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                   accentColor: AppColors.success,
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle_outline, color: AppColors.success),
+                      const Icon(
+                        Icons.check_circle_outline,
+                        color: AppColors.success,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -225,9 +230,9 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                 ),
               )
             else
-              ...needsAttention.take(3).map(
-                    (child) => _BhwTriageCard(child: child),
-                  ),
+              ...needsAttention
+                  .take(3)
+                  .map((child) => _BhwTriageCard(child: child)),
           ],
         );
       },
@@ -260,7 +265,9 @@ class _BhwPurokFilterBar extends StatelessWidget {
       height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageHorizontal,
+        ),
         children: [
           _buildChip(
             context,
@@ -305,16 +312,17 @@ class _BhwPurokFilterBar extends StatelessWidget {
     final bgColor = isSelected
         ? AppColors.primary
         : (isDark
-            ? theme.colorScheme.surfaceContainerHigh
-            : theme.colorScheme.surfaceContainerLow);
+              ? theme.colorScheme.surfaceContainerHigh
+              : theme.colorScheme.surfaceContainerLow);
     final textColor = isSelected ? Colors.white : theme.colorScheme.onSurface;
     final badgeBg = isSelected
         ? Colors.white.withValues(alpha: 0.22)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : theme.colorScheme.outlineVariant);
-    final badgeTextColor =
-        isSelected ? Colors.white : theme.colorScheme.onSurfaceVariant;
+              ? Colors.white.withValues(alpha: 0.1)
+              : theme.colorScheme.outlineVariant);
+    final badgeTextColor = isSelected
+        ? Colors.white
+        : theme.colorScheme.onSurfaceVariant;
 
     return Material(
       color: Colors.transparent,
@@ -333,15 +341,6 @@ class _BhwPurokFilterBar extends StatelessWidget {
                   : theme.colorScheme.outlineVariant.withValues(alpha: 0.8),
               width: 1.2,
             ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -364,7 +363,7 @@ class _BhwPurokFilterBar extends StatelessWidget {
                 child: Text(
                   '$count',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: badgeTextColor,
                   ),
@@ -396,10 +395,10 @@ class _SyncStatusCapsule extends StatelessWidget {
     final label = isOffline
         ? 'Offline Mode Active · Changes Saved Locally'
         : (isPending
-            ? 'Online · Changes Pending Cloud Sync'
-            : (isFailed
-                ? 'Sync Interrupted · Tap to Retry'
-                : 'Cloud Synchronized · Database Up to Date'));
+              ? 'Online · Changes Pending Cloud Sync'
+              : (isFailed
+                    ? 'Sync Interrupted · Tap to Retry'
+                    : 'Cloud Synchronized · Database Up to Date'));
 
     return InkWell(
       onTap: onTap,
@@ -488,19 +487,9 @@ class _BhwBentoRadar extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF2C1518),
-                                  const Color(0xFF1E1114)
-                                ]
-                              : [
-                                  const Color(0xFFFFF1F2),
-                                  const Color(0xFFFFE4E6)
-                                ],
-                        ),
+                        color: isDark
+                            ? const Color(0xFF2C1518)
+                            : const Color(0xFFFFF1F2),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: AppColors.error.withValues(alpha: 0.3),
@@ -515,7 +504,9 @@ class _BhwBentoRadar extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: AppColors.error.withValues(alpha: 0.15),
+                                  color: AppColors.error.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -537,7 +528,7 @@ class _BhwBentoRadar extends StatelessWidget {
                             '$overdueCount',
                             style: const TextStyle(
                               fontSize: 26,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.error,
                               letterSpacing: -0.5,
                             ),
@@ -552,8 +543,9 @@ class _BhwBentoRadar extends StatelessWidget {
                           ),
                           Text(
                             'Follow-up needed',
-                            style:
-                                theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                            ),
                           ),
                         ],
                       ),
@@ -571,19 +563,9 @@ class _BhwBentoRadar extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF2B2012),
-                                  const Color(0xFF1F170B)
-                                ]
-                              : [
-                                  const Color(0xFFFFFBEB),
-                                  const Color(0xFFFEF3C7)
-                                ],
-                        ),
+                        color: isDark
+                            ? const Color(0xFF2B2012)
+                            : const Color(0xFFFFFBEB),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: AppColors.warning.withValues(alpha: 0.35),
@@ -598,8 +580,9 @@ class _BhwBentoRadar extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color:
-                                      AppColors.warning.withValues(alpha: 0.15),
+                                  color: AppColors.warning.withValues(
+                                    alpha: 0.15,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -621,7 +604,7 @@ class _BhwBentoRadar extends StatelessWidget {
                             '$dueCount',
                             style: const TextStyle(
                               fontSize: 26,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.warning,
                               letterSpacing: -0.5,
                             ),
@@ -636,8 +619,9 @@ class _BhwBentoRadar extends StatelessWidget {
                           ),
                           Text(
                             'Scheduled visits',
-                            style:
-                                theme.textTheme.bodySmall?.copyWith(fontSize: 11),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                            ),
                           ),
                         ],
                       ),
@@ -712,6 +696,47 @@ class _BhwQuickActionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final actions = [
+      _buildPill(
+        context,
+        icon: Icons.person_add_rounded,
+        label: 'Register Infant',
+        color: AppColors.primary,
+        onTap: () => context.push('/bhw/register-child'),
+      ),
+      _buildPill(
+        context,
+        icon: Icons.campaign_rounded,
+        label: 'Broadcast SMS',
+        color: AppColors.warning,
+        onTap: () => context.push('/bhw/defaulters'),
+      ),
+      _buildPill(
+        context,
+        icon: Icons.search_rounded,
+        label: 'Search Roster',
+        color: AppColors.info,
+        onTap: () => context.push('/bhw/search'),
+      ),
+    ];
+
+    if (isDesktopLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageHorizontal,
+          vertical: 8,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < actions.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: actions[i]),
+            ],
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(
@@ -720,37 +745,10 @@ class _BhwQuickActionsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _buildPill(
-            context,
-            icon: Icons.person_add_rounded,
-            label: 'Register Infant',
-            color: AppColors.primary,
-            onTap: () => context.push('/bhw/register-child'),
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            context,
-            icon: Icons.vaccines_rounded,
-            label: 'Record Dose',
-            color: AppColors.success,
-            onTap: () => context.push('/bhw/record-vaccination'),
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            context,
-            icon: Icons.campaign_rounded,
-            label: 'Broadcast SMS',
-            color: AppColors.warning,
-            onTap: () => context.push('/bhw/defaulters'),
-          ),
-          const SizedBox(width: 8),
-          _buildPill(
-            context,
-            icon: Icons.search_rounded,
-            label: 'Search Roster',
-            color: AppColors.info,
-            onTap: () => context.push('/bhw/search'),
-          ),
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            actions[i],
+          ],
         ],
       ),
     );
@@ -780,15 +778,20 @@ class _BhwQuickActionsBar extends StatelessWidget {
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: color,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                 ),
               ),
             ],
@@ -843,7 +846,7 @@ class _BhwTriageCard extends StatelessWidget {
                         ? child.fullName[0].toUpperCase()
                         : 'C',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: isOverdue ? AppColors.error : AppColors.warning,
                     ),
                   ),
@@ -858,7 +861,7 @@ class _BhwTriageCard extends StatelessWidget {
                       child.fullName,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -922,11 +925,9 @@ class _BhwTriageCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   backgroundColor: AppColors.success,
                 ),
-                icon: const Icon(Icons.vaccines, size: 14),
+                icon: const Icon(Icons.assignment_outlined, size: 14),
                 label: const Text('Record', style: TextStyle(fontSize: 12)),
-                onPressed: () => context.push(
-                  '/bhw/record-vaccination?childId=${child.id}',
-                ),
+                onPressed: () => context.push('/bhw/child/${child.id}'),
               ),
             ],
           ),
@@ -962,10 +963,7 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
 
     final childrenAsync = ref.watch(
       childrenProvider(
-        ChildFilter(
-          barangayId: user.barangayId,
-          status: _statusFilter,
-        ),
+        ChildFilter(barangayId: user.barangayId, status: _statusFilter),
       ),
     );
 
@@ -978,24 +976,20 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
             tooltip: 'Register resident',
             onPressed: () => context.push('/bhw/register-child'),
           ),
-          IconButton(
-            icon: const Icon(Icons.vaccines_outlined),
-            tooltip: 'Record dose',
-            onPressed: () => context.push('/bhw/record-vaccination'),
-          ),
         ],
       ),
       body: childrenAsync.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(message: e.toString()),
         data: (list) {
-          final puroks = list
-              .map((c) => c.purokName)
-              .whereType<String>()
-              .where((p) => p.isNotEmpty)
-              .toSet()
-              .toList()
-            ..sort();
+          final puroks =
+              list
+                  .map((c) => c.purokName)
+                  .whereType<String>()
+                  .where((p) => p.isNotEmpty)
+                  .toSet()
+                  .toList()
+                ..sort();
 
           final query = _searchController.text.trim().toLowerCase();
           final filtered = list.where((c) {
@@ -1004,16 +998,19 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
             }
             if (query.isNotEmpty) {
               final nameMatch = c.fullName.toLowerCase().contains(query);
-              final guardianMatch =
-                  (c.guardianName ?? '').toLowerCase().contains(query);
-              final purokMatch =
-                  (c.purokName ?? '').toLowerCase().contains(query);
+              final guardianMatch = (c.guardianName ?? '')
+                  .toLowerCase()
+                  .contains(query);
+              final purokMatch = (c.purokName ?? '').toLowerCase().contains(
+                query,
+              );
               if (!nameMatch && !guardianMatch && !purokMatch) return false;
             }
             return true;
           }).toList();
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 12),
               AppSearchBar(
@@ -1068,8 +1065,9 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
                       ),
                       onSelected: (selected) {
                         setState(() {
-                          _statusFilter =
-                              selected ? VaccineStatus.overdue : null;
+                          _statusFilter = selected
+                              ? VaccineStatus.overdue
+                              : null;
                         });
                       },
                     ),
@@ -1099,6 +1097,11 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
               Expanded(
                 child: filtered.isEmpty
                     ? const EmptyState(message: 'No matching residents found.')
+                    : isDesktopLayout(context)
+                    ? ChildRecordsTable(
+                        children: filtered,
+                        onOpen: (c) => context.push('/bhw/child/${c.id}'),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 24, top: 4),
                         itemCount: filtered.length,
@@ -1137,82 +1140,85 @@ class _BhwChildrenListScreenState extends ConsumerState<BhwChildrenListScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4.5,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Filter by Status',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Filter by Status',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    if (_statusFilter != null)
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _statusFilter = null);
-                          Navigator.pop(ctx);
-                        },
-                        child: const Text('Reset'),
-                      ),
-                  ],
+                      if (_statusFilter != null)
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _statusFilter = null);
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text('Reset'),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                leading: Icon(
-                  Icons.all_inclusive_rounded,
-                  color: _statusFilter == null
-                      ? AppColors.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                title: const Text('All Statuses'),
-                trailing: _statusFilter == null
-                    ? const Icon(Icons.check, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  setState(() => _statusFilter = null);
-                  Navigator.pop(ctx);
-                },
-              ),
-              ...VaccineStatus.values.map(
-                (s) => ListTile(
+                const SizedBox(height: 8),
+                ListTile(
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  leading: StatusChip(status: s, compact: true),
-                  title: Text(s.label),
-                  trailing: _statusFilter == s
+                  leading: Icon(
+                    Icons.all_inclusive_rounded,
+                    color: _statusFilter == null
+                        ? AppColors.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: const Text('All Statuses'),
+                  trailing: _statusFilter == null
                       ? const Icon(Icons.check, color: AppColors.primary)
                       : null,
                   onTap: () {
-                    setState(() => _statusFilter = s);
+                    setState(() => _statusFilter = null);
                     Navigator.pop(ctx);
                   },
                 ),
-              ),
-            ],
+                ...VaccineStatus.values.map(
+                  (s) => ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    leading: StatusChip(status: s, compact: true),
+                    title: Text(s.label),
+                    trailing: _statusFilter == s
+                        ? const Icon(Icons.check, color: AppColors.primary)
+                        : null,
+                    onTap: () {
+                      setState(() => _statusFilter = s);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -1226,8 +1232,8 @@ class _BhwResidentCard extends StatelessWidget {
     final statusColor = child.overallStatus == VaccineStatus.completed
         ? AppColors.success
         : (child.overallStatus == VaccineStatus.overdue
-            ? AppColors.error
-            : AppColors.warning);
+              ? AppColors.error
+              : AppColors.warning);
 
     return Container(
       margin: const EdgeInsets.symmetric(
@@ -1237,10 +1243,7 @@ class _BhwResidentCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant,
-          width: 1,
-        ),
+        border: Border.all(color: theme.colorScheme.outlineVariant, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
@@ -1268,7 +1271,7 @@ class _BhwResidentCard extends StatelessWidget {
                           : 'R',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: statusColor,
                       ),
                     ),
@@ -1292,13 +1295,18 @@ class _BhwResidentCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          StatusChip(status: child.overallStatus, compact: true),
+                          StatusChip(
+                            status: child.overallStatus,
+                            compact: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 3),
                       Text(
                         '${child.ageLabel} · ${child.purokName ?? "Purok"} · Guardian: ${child.guardianName ?? "Not specified"}',
-                        style: theme.textTheme.bodySmall?.copyWith(fontSize: 12),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1317,9 +1325,16 @@ class _BhwResidentCard extends StatelessWidget {
 }
 
 class SearchChildScreen extends ConsumerStatefulWidget {
-  const SearchChildScreen({super.key, this.isPicker = false});
+  const SearchChildScreen({
+    super.key,
+    this.isPicker = false,
+    this.routePrefix = '/bhw',
+  });
 
   final bool isPicker;
+
+  /// Route tree to open a child in ('/bhw' or '/nurse').
+  final String routePrefix;
 
   @override
   ConsumerState<SearchChildScreen> createState() => _SearchChildScreenState();
@@ -1384,7 +1399,7 @@ class _SearchChildScreenState extends ConsumerState<SearchChildScreen> {
                       if (widget.isPicker) {
                         context.pop(child.id);
                       } else {
-                        context.push('/bhw/child/${child.id}');
+                        context.push('${widget.routePrefix}/child/${child.id}');
                       }
                     },
                   );
@@ -1397,997 +1412,12 @@ class _SearchChildScreenState extends ConsumerState<SearchChildScreen> {
   }
 }
 
-class RecordVaccinationScreen extends ConsumerStatefulWidget {
-  const RecordVaccinationScreen({super.key, this.childId, this.vaccineId});
-
-  final String? childId;
-  final String? vaccineId;
-
-  @override
-  ConsumerState<RecordVaccinationScreen> createState() =>
-      _RecordVaccinationScreenState();
-}
-
-class _RecordVaccinationScreenState
-    extends ConsumerState<RecordVaccinationScreen> {
-  Child? _child;
-  List<ImmunizationSchedule> _pendingSchedules = [];
-  final Set<String> _selectedScheduleIds = {};
-  DateTime? _dateGiven;
-  final _remarksController = TextEditingController();
-  bool _loading = false;
-  bool _loadingSchedules = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _dateGiven = DateTime.now();
-    if (widget.childId != null) {
-      _loadChild(widget.childId!);
-    }
-  }
-
-  Future<void> _loadChild(String childId) async {
-    setState(() => _loading = true);
-    final child = await ref
-        .read(dataRepositoryProvider)
-        .getChild(childId);
-    if (!mounted) return;
-    setState(() {
-      _child = child;
-      _loading = false;
-    });
-    if (child != null) {
-      await _loadSchedules(child.id);
-    }
-  }
-
-  Future<void> _loadSchedules(String childId) async {
-    setState(() => _loadingSchedules = true);
-    final schedules = await ref
-        .read(dataRepositoryProvider)
-        .getSchedules(childId);
-    if (!mounted) return;
-    final pending = schedules
-        .where((s) => s.status != VaccineStatus.completed)
-        .toList();
-    setState(() {
-      _pendingSchedules = pending;
-      _selectedScheduleIds.clear();
-      if (widget.vaccineId != null) {
-        final match = pending
-            .where((s) => s.vaccineId == widget.vaccineId)
-            .firstOrNull;
-        if (match != null) {
-          _selectedScheduleIds.add(match.id);
-        }
-      }
-      if (_selectedScheduleIds.isEmpty && pending.isNotEmpty) {
-        final dueOrOverdue = pending
-            .where((s) =>
-                s.status == VaccineStatus.overdue ||
-                s.status == VaccineStatus.due)
-            .toList();
-        if (dueOrOverdue.isNotEmpty) {
-          _selectedScheduleIds.add(dueOrOverdue.first.id);
-        } else {
-          _selectedScheduleIds.add(pending.first.id);
-        }
-      }
-      _loadingSchedules = false;
-    });
-  }
-
-  @override
-  void dispose() {
-    _remarksController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save({bool offline = false}) async {
-    if (_child == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a child')),
-      );
-      return;
-    }
-    if (_selectedScheduleIds.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Select a vaccine dose'),
-        ),
-      );
-      return;
-    }
-    if (_dateGiven == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select the date given')),
-      );
-      return;
-    }
-
-    setState(() => _loading = true);
-    final user = ref.read(authStateProvider).value!;
-    final repo = ref.read(dataRepositoryProvider);
-    final syncService = ref.read(syncServiceProvider);
-
-    final selectedSchedules = _pendingSchedules
-        .where((s) => _selectedScheduleIds.contains(s.id))
-        .toList();
-
-    for (final schedule in selectedSchedules) {
-      final record = ImmunizationRecord(
-        id: repo.generateId(),
-        childId: _child!.id,
-        vaccineId: schedule.vaccineId,
-        vaccineName: schedule.vaccineName,
-        scheduledDate: schedule.scheduledDate,
-        dateGiven: _dateGiven,
-        recordedBy: user.id,
-        status: VaccineStatus.completed,
-        remarks: _remarksController.text.trim().isNotEmpty
-            ? _remarksController.text.trim()
-            : null,
-        syncStatus: offline ? SyncStatus.pending : SyncStatus.synced,
-        createdAt: DateTime.now(),
-      );
-
-      await repo.recordVaccination(
-        record: record,
-        schedule: schedule.copyWith(
-          status: VaccineStatus.completed,
-          dateGiven: _dateGiven,
-        ),
-      );
-
-      if (offline) {
-        await syncService.saveRecordOffline(record);
-      }
-    }
-
-    // Dispatch real-time push notification to parent
-    if (_child!.parentId != null &&
-        _child!.parentId!.isNotEmpty &&
-        selectedSchedules.isNotEmpty) {
-      final vaccineNames =
-          selectedSchedules.map((s) => s.vaccineName ?? 'Vaccine').join(', ');
-      await repo.createNotification(
-        userId: _child!.parentId!,
-        childId: _child!.id,
-        title: 'Vaccine Administered: ${_child!.fullName}',
-        message:
-            '$vaccineNames administered on ${DateFormat.yMMMd().format(_dateGiven!)} at Barangay Puyat Health Center.',
-        type: NotificationType.update,
-      );
-    }
-
-    ref.invalidate(schedulesProvider(_child!.id));
-    ref.invalidate(childrenProvider);
-    ref.invalidate(coverageStatsProvider);
-    ref.invalidate(childProvider(_child!.id));
-    ref.invalidate(defaultersProvider(null));
-    if (user.barangayId != null) {
-      ref.invalidate(defaultersProvider(user.barangayId));
-    }
-
-    if (mounted) {
-      final count = selectedSchedules.length;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            offline
-                ? '$count dose(s) saved offline and queued for sync'
-                : '$count dose(s) recorded successfully',
-          ),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      context.pop();
-    }
-    setState(() => _loading = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Record Vaccination')),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_child == null)
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.person_search_outlined,
-                              size: 48,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Select Resident to Record',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Choose a registered child to view due vaccines and record administration.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            PrimaryButton(
-                              label: 'Search & Select Child',
-                              onPressed: () async {
-                                final id = await context.push<String>(
-                                  '/bhw/search?picker=true',
-                                );
-                                if (id != null && context.mounted) {
-                                  _loadChild(id);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else ...[
-                    Card(
-                      elevation: 0,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 24,
-                              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                              child: const Icon(
-                                Icons.child_care,
-                                color: AppColors.primary,
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _child!.fullName,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Born: ${DateFormat.yMMMd().format(_child!.dateOfBirth)} · ${_child!.sex.toUpperCase()}',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_child!.purokName != null ? "${_child!.purokName}, " : ""}${_child!.barangayName ?? ""}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (widget.childId == null)
-                              TextButton.icon(
-                                icon: const Icon(Icons.swap_horiz, size: 18),
-                                label: const Text('Change'),
-                                onPressed: () async {
-                                  final id = await context.push<String>(
-                                    '/bhw/search?picker=true',
-                                  );
-                                  if (id != null && context.mounted) {
-                                    _loadChild(id);
-                                  }
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Vaccines Administered',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (_pendingSchedules.isNotEmpty)
-                          Text(
-                            '${_selectedScheduleIds.length} of ${_pendingSchedules.length} selected',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Check all doses co-administered during this health center visit.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (_pendingSchedules.isNotEmpty)
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          ActionChip(
-                            label: const Text('Select Due / Overdue'),
-                            avatar: const Icon(Icons.playlist_add_check, size: 16),
-                            onPressed: () {
-                              setState(() {
-                                final dueOrOverdue = _pendingSchedules
-                                    .where((s) =>
-                                        s.status == VaccineStatus.overdue ||
-                                        s.status == VaccineStatus.due)
-                                    .map((s) => s.id);
-                                _selectedScheduleIds.addAll(dueOrOverdue);
-                              });
-                            },
-                          ),
-                          ActionChip(
-                            label: const Text('Select All'),
-                            onPressed: () {
-                              setState(() {
-                                _selectedScheduleIds.addAll(
-                                  _pendingSchedules.map((s) => s.id),
-                                );
-                              });
-                            },
-                          ),
-                          if (_selectedScheduleIds.isNotEmpty)
-                            ActionChip(
-                              label: const Text('Clear'),
-                              onPressed: () {
-                                setState(() {
-                                  _selectedScheduleIds.clear();
-                                });
-                              },
-                            ),
-                        ],
-                      ),
-                    const SizedBox(height: 12),
-                    if (_loadingSchedules)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: CircularProgressIndicator(),
-                        ),
-                      )
-                    else if (_pendingSchedules.isEmpty)
-                      Card(
-                        elevation: 0,
-                        color: AppColors.successLight,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Icon(Icons.check_circle, color: AppColors.success),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'All scheduled vaccines for this resident have already been completed.',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.success,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      Card(
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _pendingSchedules.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, i) {
-                            final s = _pendingSchedules[i];
-                            final isSelected = _selectedScheduleIds.contains(s.id);
-                            return CheckboxListTile(
-                              value: isSelected,
-                              title: Text(
-                                s.vaccineName ?? 'Vaccine Dose',
-                                style: TextStyle(
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                ),
-                              ),
-                              subtitle: Text(
-                                'Scheduled: ${DateFormat.yMMMd().format(s.scheduledDate)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              secondary: StatusChip(
-                                status: s.status,
-                                compact: true,
-                              ),
-                              onChanged: (checked) {
-                                setState(() {
-                                  if (checked == true) {
-                                    _selectedScheduleIds.add(s.id);
-                                  } else {
-                                    _selectedScheduleIds.remove(s.id);
-                                  }
-                                });
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Administration Details',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    AppTextField(
-                      label: 'Date Given',
-                      readOnly: true,
-                      controller: TextEditingController(
-                        text: _dateGiven != null
-                            ? DateFormat('MMMM d, yyyy').format(_dateGiven!)
-                            : '',
-                      ),
-                      onTap: () async {
-                        final earliestAllowed = _child?.dateOfBirth ?? DateTime(2015);
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: _dateGiven ?? DateTime.now(),
-                          firstDate: earliestAllowed,
-                          lastDate: DateTime.now(),
-                        );
-                        if (date != null) setState(() => _dateGiven = date);
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      label: 'Clinical Remarks / Notes',
-                      controller: _remarksController,
-                      maxLines: 2,
-                      hint: 'Remarks or batch number',
-                    ),
-                    const SizedBox(height: 24),
-                    PrimaryButton(
-                      label: _selectedScheduleIds.isEmpty
-                          ? 'Select Doses to Save'
-                          : 'Save ${_selectedScheduleIds.length} Vaccination${_selectedScheduleIds.length > 1 ? "s" : ""}',
-                      onPressed: _selectedScheduleIds.isEmpty ? null : _save,
-                      isLoading: _loading,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: (_loading || _selectedScheduleIds.isEmpty)
-                          ? null
-                          : () => _save(offline: true),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 52),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        _selectedScheduleIds.isEmpty
-                            ? 'Save Offline'
-                            : 'Save ${_selectedScheduleIds.length} Offline (Queue Sync)',
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class UpdateRecordScreen extends ConsumerWidget {
-  const UpdateRecordScreen({super.key, required this.childId});
-
-  final String childId;
-
-  void _onScheduleTapped(
-    BuildContext context,
-    WidgetRef ref,
-    Child child,
-    ImmunizationSchedule s,
-  ) {
-    final theme = Theme.of(context);
-    if (s.status == VaccineStatus.completed) {
-      showModalBottomSheet(
-        context: context,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => SafeArea(
-          top: false,
-          child: Material(
-            color: theme.colorScheme.surface,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                12,
-                20,
-                16 + MediaQuery.of(ctx).padding.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4.5,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    s.vaccineName ?? 'Vaccine Dose',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Given on: ${s.dateGiven != null ? DateFormat.yMMMd().format(s.dateGiven!) : "Recorded"}${s.remarks != null && s.remarks!.isNotEmpty ? "\nRemarks: ${s.remarks}" : ""}',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
-                  ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(
-                      Icons.edit_calendar_outlined,
-                      color: AppColors.primary,
-                    ),
-                    title: const Text('Edit Dose'),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _showEditDoseDialog(context, ref, child, s);
-                    },
-                  ),
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(
-                      Icons.undo_outlined,
-                      color: AppColors.error,
-                    ),
-                    title: const Text('Mark Dose Not Given'),
-                    subtitle: const Text(
-                      'Reverts dose back to pending / overdue',
-                    ),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _showRevertDoseConfirmation(context, ref, child, s);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      showModalBottomSheet(
-        context: context,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) => SafeArea(
-          top: false,
-          child: Material(
-            color: theme.colorScheme.surface,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                12,
-                20,
-                16 + MediaQuery.of(ctx).padding.bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4.5,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    s.vaccineName ?? 'Vaccine Dose',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Scheduled: ${DateFormat.yMMMd().format(s.scheduledDate)} · Status: ${s.status.label}',
-                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
-                  ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(
-                      Icons.vaccines_outlined,
-                      color: AppColors.success,
-                    ),
-                    title: const Text('Record Dose'),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      context.push(
-                        '/bhw/record-vaccination?childId=${child.id}&vaccineId=${s.vaccineId}',
-                      );
-                    },
-                  ),
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(
-                      Icons.calendar_month_outlined,
-                      color: AppColors.primary,
-                    ),
-                    title: const Text('Reschedule Dose'),
-                    onTap: () async {
-                      Navigator.pop(ctx);
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: s.scheduledDate,
-                        firstDate: DateTime(2018),
-                        lastDate: DateTime.now().add(const Duration(days: 730)),
-                      );
-                      if (picked != null) {
-                        await ref
-                            .read(dataRepositoryProvider)
-                            .updateSchedule(s.copyWith(scheduledDate: picked));
-                        ref.invalidate(schedulesProvider(child.id));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Schedule updated')),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
-  void _showEditDoseDialog(
-    BuildContext context,
-    WidgetRef ref,
-    Child child,
-    ImmunizationSchedule s,
-  ) {
-    DateTime dateGiven = s.dateGiven ?? DateTime.now();
-    final remarksController = TextEditingController(text: s.remarks ?? '');
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text('Edit ${s.vaccineName}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppTextField(
-                label: 'Date Given',
-                readOnly: true,
-                controller: TextEditingController(
-                  text: DateFormat.yMMMd().format(dateGiven),
-                ),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: dateGiven,
-                    firstDate: DateTime(2018),
-                    lastDate: DateTime.now(),
-                  );
-                  if (picked != null) {
-                    setDialogState(() => dateGiven = picked);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              AppTextField(
-                label: 'Remarks',
-                controller: remarksController,
-                maxLines: 2,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                await ref
-                    .read(dataRepositoryProvider)
-                    .updateVaccinationRecord(
-                      childId: child.id,
-                      scheduleId: s.id,
-                      dateGiven: dateGiven,
-                      remarks: remarksController.text.trim(),
-                    );
-                ref.invalidate(schedulesProvider(child.id));
-                ref.invalidate(coverageStatsProvider);
-                if (context.mounted) {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Vaccination record updated')),
-                  );
-                }
-              },
-              child: const Text('Save Changes'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRevertDoseConfirmation(
-    BuildContext context,
-    WidgetRef ref,
-    Child child,
-    ImmunizationSchedule s,
-  ) {
-    String selectedReason = 'Data entry error / wrong resident';
-    final customReasonController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: AppColors.error),
-              SizedBox(width: 8),
-              Text('Revert Vaccination'),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Are you sure you want to mark ${s.vaccineName} as unadministered for ${child.fullName}?\n\nThis will remove the completion record and set the schedule back to pending / overdue.',
-                  style: const TextStyle(fontSize: 14),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Clinical Justification (Required):',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(labelText: 'Reason for Reversion'),
-                  initialValue: selectedReason,
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Data entry error / wrong resident',
-                      child: Text('Data entry error / wrong resident'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Incorrect vaccine or dose recorded',
-                      child: Text('Incorrect vaccine or dose recorded'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Dose rejected / patient contraindication',
-                      child: Text('Dose rejected / patient contraindication'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Other reason',
-                      child: Text('Other reason'),
-                    ),
-                  ],
-                  onChanged: (v) => setDlgState(() => selectedReason = v ?? selectedReason),
-                ),
-                if (selectedReason == 'Other reason') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: customReasonController,
-                    decoration: const InputDecoration(
-                      labelText: 'Specify reason',
-                      hintText: 'Enter specific details...',
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-              onPressed: () async {
-                final reason = selectedReason == 'Other reason'
-                    ? customReasonController.text.trim()
-                    : selectedReason;
-                Navigator.pop(ctx);
-                final currentUser = ref.read(authStateProvider).value;
-                await ref.read(dataRepositoryProvider).revertVaccination(
-                  childId: child.id,
-                  scheduleId: s.id,
-                  reason: reason.isNotEmpty ? reason : 'Administrative correction',
-                  revertedBy: currentUser?.fullName ?? 'BHW Staff',
-                );
-                ref.invalidate(schedulesProvider(child.id));
-                ref.invalidate(childrenProvider);
-                ref.invalidate(coverageStatsProvider);
-                ref.invalidate(childProvider(child.id));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Dose reverted (${reason.isNotEmpty ? reason : "Reverted"})'),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Revert Dose'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final childAsync = ref.watch(childProvider(childId));
-    final schedules = ref.watch(schedulesProvider(childId));
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Update Record')),
-      body: SafeArea(
-        top: false,
-        child: childAsync.when(
-          loading: () => const LoadingView(),
-          error: (e, _) => ErrorView(message: e.toString()),
-          data: (child) {
-            if (child == null) {
-              return const EmptyState(message: 'Child not found');
-            }
-            return schedules.when(
-              loading: () => const LoadingView(),
-              error: (e, _) => ErrorView(message: e.toString()),
-              data: (list) => ListView(
-                children: [
-                  ListRow(
-                    title: 'Child',
-                    subtitle: child.fullName,
-                    showDivider: true,
-                  ),
-                  const SectionHeader(title: 'Vaccination Records'),
-                  ...list.map(
-                    (s) => ListRow(
-                      title: s.vaccineName ?? '',
-                      subtitle:
-                          '${s.status.label} · ${DateFormat('MMM d, yyyy').format(s.scheduledDate)}'
-                          '${s.dateGiven != null ? "\nAdministered: ${DateFormat.yMMMd().format(s.dateGiven!)}" : ""}',
-                      trailing: StatusChip(status: s.status),
-                      onTap: () => _onScheduleTapped(context, ref, child, s),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
 class DefaulterListScreen extends ConsumerStatefulWidget {
   const DefaulterListScreen({super.key});
 
   @override
-  ConsumerState<DefaulterListScreen> createState() => _DefaulterListScreenState();
+  ConsumerState<DefaulterListScreen> createState() =>
+      _DefaulterListScreenState();
 }
 
 class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
@@ -2422,14 +1452,16 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 
     // Also dispatch real-time push notification
     if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
-      await ref.read(dataRepositoryProvider).createNotification(
-        userId: d.child.parentId!,
-        childId: d.child.id,
-        title: 'Overdue Alert: ${d.child.fullName}',
-        message:
-            '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Visit Barangay Puyat Health Center.',
-        type: NotificationType.overdue,
-      );
+      await ref
+          .read(dataRepositoryProvider)
+          .createNotification(
+            userId: d.child.parentId!,
+            childId: d.child.id,
+            title: 'Overdue Alert: ${d.child.fullName}',
+            message:
+                '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Visit Barangay Puyat Health Center.',
+            type: NotificationType.overdue,
+          );
     }
 
     if (context.mounted) {
@@ -2456,9 +1488,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Record Follow-up'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2488,7 +1518,9 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           FilledButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              await ref.read(dataRepositoryProvider).markDefaulterFollowUpDone(
+              await ref
+                  .read(dataRepositoryProvider)
+                  .markDefaulterFollowUpDone(
                     childId: d.child.id,
                     scheduleId: d.missedSchedule.id,
                     notes: notesController.text.trim(),
@@ -2513,9 +1545,11 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 
   Future<void> _showBroadcastDialog(List<DefaulterEntry> list) async {
     final contactable = list
-        .where((d) =>
-            d.child.contactNumber != null &&
-            d.child.contactNumber!.trim().isNotEmpty)
+        .where(
+          (d) =>
+              d.child.contactNumber != null &&
+              d.child.contactNumber!.trim().isNotEmpty,
+        )
         .toList();
 
     if (!mounted) return;
@@ -2532,9 +1566,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
             Icon(Icons.campaign_outlined, color: AppColors.primary),
@@ -2577,14 +1609,16 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
       if (ok) {
         successCount++;
         if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
-          await ref.read(dataRepositoryProvider).createNotification(
-            userId: d.child.parentId!,
-            childId: d.child.id,
-            title: 'Overdue Alert: ${d.child.fullName}',
-            message:
-                '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
-            type: NotificationType.overdue,
-          );
+          await ref
+              .read(dataRepositoryProvider)
+              .createNotification(
+                userId: d.child.parentId!,
+                childId: d.child.id,
+                title: 'Overdue Alert: ${d.child.fullName}',
+                message:
+                    '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
+                type: NotificationType.overdue,
+              );
         }
       } else {
         failedCount++;
@@ -2653,8 +1687,9 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
               final vacMatch = (d.missedSchedule.vaccineName ?? '')
                   .toLowerCase()
                   .contains(query);
-              final purokMatch =
-                  (d.child.purokName ?? '').toLowerCase().contains(query);
+              final purokMatch = (d.child.purokName ?? '')
+                  .toLowerCase()
+                  .contains(query);
               if (!nameMatch && !vacMatch && !purokMatch) return false;
             }
             return true;
@@ -2662,14 +1697,18 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 
           final urgentCount = list.where((d) => d.daysOverdue >= 30).length;
           final contactableCount = list
-              .where((d) =>
-                  d.child.contactNumber != null &&
-                  d.child.contactNumber!.trim().isNotEmpty)
+              .where(
+                (d) =>
+                    d.child.contactNumber != null &&
+                    d.child.contactNumber!.trim().isNotEmpty,
+              )
               .length;
 
           return Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: BoxConstraints(
+                maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+              ),
               child: Column(
                 children: [
                   Padding(
@@ -2731,9 +1770,9 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                           '$contactableCount phone${contactableCount == 1 ? "" : "s"}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -2742,7 +1781,9 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                   const SizedBox(height: 6),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const EmptyState(message: 'No matching defaulters found.')
+                        ? const EmptyState(
+                            message: 'No matching defaulters found.',
+                          )
                         : ListView.builder(
                             padding: const EdgeInsets.only(bottom: 24, top: 4),
                             itemCount: filtered.length,
@@ -2751,15 +1792,10 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                               return _DefaulterActionCard(
                                 d: d,
                                 onSms: () => _sendSingleSms(context, d),
-                                onFollowUp: () => _recordFollowUp(
-                                  context,
-                                  ref,
-                                  d,
-                                  user,
-                                ),
-                                onRecord: () => context.push(
-                                  '/bhw/record-vaccination?childId=${d.child.id}&vaccineId=${d.missedSchedule.vaccineId}',
-                                ),
+                                onFollowUp: () =>
+                                    _recordFollowUp(context, ref, d, user),
+                                onRecord: () =>
+                                    context.push('/bhw/child/${d.child.id}'),
                               );
                             },
                           ),
@@ -2790,7 +1826,8 @@ class _DefaulterActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final hasPhone = d.child.contactNumber != null &&
+    final hasPhone =
+        d.child.contactNumber != null &&
         d.child.contactNumber!.trim().isNotEmpty;
     final isUrgent = d.daysOverdue >= 30;
     final accentColor = isUrgent ? AppColors.error : AppColors.warning;
@@ -2804,13 +1841,6 @@ class _DefaulterActionCard extends StatelessWidget {
           color: accentColor.withValues(alpha: 0.35),
           width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: accentColor.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -2842,7 +1872,7 @@ class _DefaulterActionCard extends StatelessWidget {
                               : 'D',
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: accentColor,
                           ),
                         ),
@@ -2857,7 +1887,7 @@ class _DefaulterActionCard extends StatelessWidget {
                             d.child.fullName,
                             style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -2897,7 +1927,7 @@ class _DefaulterActionCard extends StatelessWidget {
                         '${d.daysOverdue}d Overdue',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: accentColor,
                         ),
                       ),
@@ -2906,11 +1936,14 @@ class _DefaulterActionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.45),
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.45,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -2958,8 +1991,8 @@ class _DefaulterActionCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         color: hasPhone
-                          ? theme.colorScheme.onSurfaceVariant
-                          : AppColors.error,
+                            ? theme.colorScheme.onSurfaceVariant
+                            : AppColors.error,
                       ),
                     ),
                     const Spacer(),
@@ -3041,8 +2074,8 @@ class _DefaulterActionCard extends StatelessWidget {
                         backgroundColor: AppColors.success,
                         visualDensity: VisualDensity.compact,
                       ),
-                      icon: const Icon(Icons.vaccines_outlined, size: 14),
-                      label: const Text('Record'),
+                      icon: const Icon(Icons.assignment_outlined, size: 14),
+                      label: const Text('View record'),
                       onPressed: onRecord,
                     ),
                   ],
@@ -3063,10 +2096,16 @@ class BhwReportsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
     final stats = ref.watch(coverageStatsProvider);
-    final children = ref.watch(
-      childrenProvider(ChildFilter(barangayId: LocationData.defaultBarangayId)),
-    ).value;
-    final defaulters = ref.watch(defaultersProvider(LocationData.defaultBarangayId)).value;
+    final children = ref
+        .watch(
+          childrenProvider(
+            ChildFilter(barangayId: LocationData.defaultBarangayId),
+          ),
+        )
+        .value;
+    final defaulters = ref
+        .watch(defaultersProvider(LocationData.defaultBarangayId))
+        .value;
 
     return Scaffold(
       appBar: AppBar(
@@ -3098,7 +2137,7 @@ class BhwReportsScreen extends ConsumerWidget {
               margin: const EdgeInsets.all(AppSpacing.pageHorizontal),
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: AppColors.heroGradient,
+                color: AppColors.primary,
                 borderRadius: BorderRadius.circular(AppRadius.xl),
               ),
               child: Column(
@@ -3119,7 +2158,7 @@ class BhwReportsScreen extends ConsumerWidget {
                           'BARANGAY PUYAT HEALTH STATION',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
                           ),
@@ -3139,16 +2178,13 @@ class BhwReportsScreen extends ConsumerWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'Municipality of Carmen · 7 Puroks Official Catchment',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12.5,
-                    ),
+                    style: TextStyle(color: Colors.white70, fontSize: 12.5),
                   ),
                 ],
               ),
@@ -3328,7 +2364,9 @@ class BhwProfileScreen extends ConsumerWidget {
       header: const PageHeaderBar(title: 'Profile'),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(
+            maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+          ),
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
@@ -3341,7 +2379,8 @@ class BhwProfileScreen extends ConsumerWidget {
                 infoItems: [
                   ProfileInfoItem(
                     label: 'Contact Number',
-                    value: user.contactNumber != null &&
+                    value:
+                        user.contactNumber != null &&
                             user.contactNumber!.isNotEmpty
                         ? user.contactNumber!
                         : 'No phone registered',
@@ -3439,14 +2478,14 @@ class BhwRecordsTabScreen extends ConsumerWidget {
       body: ListView(
         children: [
           QuickActionRow(
-            icon: Icons.vaccines_outlined,
-            label: 'Record Vaccination',
-            onTap: () => context.push('/bhw/record-vaccination'),
+            icon: Icons.person_add_outlined,
+            label: 'Register Child',
+            onTap: () => context.push('/bhw/register-child'),
           ),
           const AppDivider(),
           QuickActionRow(
-            icon: Icons.edit_note_outlined,
-            label: 'Update Record',
+            icon: Icons.manage_search_outlined,
+            label: 'Find Child Record',
             onTap: () => context.push('/bhw/search'),
           ),
           const AppDivider(),
@@ -3475,33 +2514,38 @@ class BhwChildDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final childAsync = ref.watch(childProvider(childId));
+    final schedulesAsync = ref.watch(schedulesProvider(childId));
+    final vaccinesAsync = ref.watch(vaccinesProvider);
+    final amendmentsAsync = ref.watch(amendmentsProvider(childId));
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Child Record'),
+        title: const Text('Child Immunization Record'),
         actions: [
+          // BHW maintains demographic data and can export/print the official record card.
           childAsync.maybeWhen(
             data: (child) => child != null
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: 'Edit Child Details',
-                        onPressed: () =>
-                            showEditChildSheet(context, ref, child),
+                        icon: const Icon(Icons.print_outlined),
+                        tooltip: 'Print Child Immunization Record',
+                        onPressed: () {
+                          PdfReportGenerator.exportChildImmunizationCard(
+                            context,
+                            child: child,
+                            schedules: schedulesAsync.valueOrNull,
+                            vaccines: vaccinesAsync.valueOrNull,
+                          );
+                        },
                       ),
                       IconButton(
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: AppColors.error,
-                        ),
-                        tooltip: 'Delete Child Record',
-                        onPressed: () => showDeleteChildConfirmation(
-                          context,
-                          ref,
-                          child,
-                          onDeleted: () => Navigator.pop(context),
-                        ),
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'Update child information',
+                        onPressed: () =>
+                            showEditChildSheet(context, ref, child),
                       ),
                     ],
                   )
@@ -3510,49 +2554,74 @@ class BhwChildDetailsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: childAsync.when(
-        loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: e.toString()),
-        data: (child) {
-          if (child == null) {
-            return const EmptyState(message: 'Child not found');
-          }
-          return Column(
-            children: [
-              Expanded(
-                child: ChildDetailsBody(
-                  child: child,
-                  childId: childId,
-                  showActions: false,
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      PrimaryButton(
-                        label: 'Record Vaccination',
-                        onPressed: () => context.push(
-                          '/bhw/record-vaccination?childId=$childId',
+      body: ReadableWidth(
+        child: childAsync.when(
+          loading: () => const LoadingView(),
+          error: (e, _) => ErrorView(message: e.toString()),
+          data: (child) {
+            if (child == null) {
+              return const EmptyState(message: 'Child not found');
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        child.fullName,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: () => context.push('/bhw/update/$childId'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 52),
-                        ),
-                        child: const Text('Update Record'),
-                      ),
-                    ],
-                  ),
+                    ),
+                    StatusChip(status: child.overallStatus),
+                  ],
                 ),
-              ),
-            ],
-          );
-        },
+                const SizedBox(height: 12),
+                ChildRegistrationSummary(child: child),
+                const SizedBox(height: 18),
+                const Text(
+                  'Immunization history',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'View only. Vaccines are recorded by the health center nurse.',
+                  style: TextStyle(fontSize: 12.5, color: muted),
+                ),
+                const SizedBox(height: 10),
+                switch ((schedulesAsync, vaccinesAsync)) {
+                  (
+                    AsyncData(value: final schedules),
+                    AsyncData(value: final vaccines),
+                  ) =>
+                    ImmunizationRecordCard(
+                      schedules: schedules,
+                      vaccines: vaccines,
+                    ),
+                  (AsyncError(:final error), _) ||
+                  (
+                    _,
+                    AsyncError(:final error),
+                  ) => ErrorView(message: error.toString()),
+                  _ => const LoadingView(),
+                },
+                const SizedBox(height: 18),
+                const Text(
+                  'Correction history',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                amendmentsAsync.when(
+                  loading: () => const LoadingView(),
+                  error: (e, _) => ErrorView(message: e.toString()),
+                  data: (list) => AmendmentHistoryList(amendments: list),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -3563,9 +2632,7 @@ class BhwChildDetailsScreen extends ConsumerWidget {
 // =============================================================================
 
 class _BhwCommunityRequestsTriageSection extends ConsumerWidget {
-  const _BhwCommunityRequestsTriageSection({
-    required this.currentStaffName,
-  });
+  const _BhwCommunityRequestsTriageSection({required this.currentStaffName});
 
   final String currentStaffName;
 
@@ -3593,23 +2660,22 @@ class _BhwCommunityRequestsTriageSection extends ConsumerWidget {
             SectionHeader(
               title: 'Requests',
               actionLabel: 'View all (${pending.length})',
-              onAction: () => _showAllRequestsTriageSheet(
-                context,
-                ref,
-                currentStaffName,
-              ),
+              onAction: () =>
+                  _showAllRequestsTriageSheet(context, ref, currentStaffName),
             ),
-            ...pending.take(2).map(
-                    (req) => _BhwRequestTriageCard(
-                      request: req,
-                      currentStaffName: currentStaffName,
-                    ),
+            ...pending
+                .take(2)
+                .map(
+                  (req) => _BhwRequestTriageCard(
+                    request: req,
+                    currentStaffName: currentStaffName,
                   ),
+                ),
           ],
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3659,7 +2725,9 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
 
     setState(() => _isProcessing = true);
     try {
-      await ref.read(dataRepositoryProvider).updateServiceRequestStatus(
+      await ref
+          .read(dataRepositoryProvider)
+          .updateServiceRequestStatus(
             requestId: widget.request.id,
             newStatus: nextStatus,
             staffNotes: note,
@@ -3711,17 +2779,10 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
           color: req.status == RequestStatus.submitted
               ? AppColors.info.withValues(alpha: 0.5)
               : (isDark
-                  ? const Color(0xFF263C5D)
-                  : AppColors.primaryMuted.withValues(alpha: 0.8)),
+                    ? const Color(0xFF263C5D)
+                    : AppColors.primaryMuted.withValues(alpha: 0.8)),
           width: req.status == RequestStatus.submitted ? 1.5 : 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3749,7 +2810,7 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
                       req.type.label,
                       style: const TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -3778,7 +2839,8 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
                 ),
               ),
               const Spacer(),
-              if (req.contactNumber != null && req.contactNumber!.isNotEmpty) ...[
+              if (req.contactNumber != null &&
+                  req.contactNumber!.isNotEmpty) ...[
                 InkWell(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: req.contactNumber!));
@@ -3853,10 +2915,7 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
                   : theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(
-              req.notes,
-              style: const TextStyle(fontSize: 12),
-            ),
+            child: Text(req.notes, style: const TextStyle(fontSize: 12)),
           ),
           const SizedBox(height: 12),
           Row(
@@ -3864,7 +2923,7 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
               if (req.status == RequestStatus.submitted) ...[
                 Expanded(
                   child: PrimaryButton(
-                    label: 'Start Processing',
+                    label: 'Process',
                     isLoading: _isProcessing,
                     onPressed: _quickAdvanceStatus,
                   ),
@@ -3873,7 +2932,7 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
               ] else if (req.status == RequestStatus.processing) ...[
                 Expanded(
                   child: PrimaryButton(
-                    label: 'Mark Ready',
+                    label: 'Mark ready',
                     isLoading: _isProcessing,
                     onPressed: _quickAdvanceStatus,
                   ),
@@ -3882,7 +2941,7 @@ class _BhwRequestTriageCardState extends ConsumerState<_BhwRequestTriageCard> {
               ],
               Expanded(
                 child: SecondaryButton(
-                  label: 'Triage / Update',
+                  label: 'Update',
                   onPressed: () => _showUpdateRequestSheet(
                     context,
                     ref,
@@ -3942,10 +3001,12 @@ class _BhwUpdateRequestSheetState
   void initState() {
     super.initState();
     _status = widget.request.status;
-    _staffNotesController =
-        TextEditingController(text: widget.request.staffNotes ?? '');
-    _rejectionReasonController =
-        TextEditingController(text: widget.request.rejectionReason ?? '');
+    _staffNotesController = TextEditingController(
+      text: widget.request.staffNotes ?? '',
+    );
+    _rejectionReasonController = TextEditingController(
+      text: widget.request.rejectionReason ?? '',
+    );
   }
 
   @override
@@ -3958,7 +3019,9 @@ class _BhwUpdateRequestSheetState
   Future<void> _save() async {
     setState(() => _isSaving = true);
     try {
-      await ref.read(dataRepositoryProvider).updateServiceRequestStatus(
+      await ref
+          .read(dataRepositoryProvider)
+          .updateServiceRequestStatus(
             requestId: widget.request.id,
             newStatus: _status,
             staffNotes: _staffNotesController.text.trim(),
@@ -4038,7 +3101,7 @@ class _BhwUpdateRequestSheetState
                       Text(
                         'Triage Service Request',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
@@ -4061,7 +3124,7 @@ class _BhwUpdateRequestSheetState
                 'UPDATE STATUS',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -4086,7 +3149,7 @@ class _BhwUpdateRequestSheetState
                 'STAFF NOTES / INSTRUCTIONS FOR RESIDENT',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -4109,7 +3172,7 @@ class _BhwUpdateRequestSheetState
                   'REASON FOR REJECTION / ATTENTION',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                     color: AppColors.error,
                   ),
@@ -4152,16 +3215,13 @@ void _showAllRequestsTriageSheet(
     useSafeArea: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => _AllRequestsTriageSheetContent(
-      currentStaffName: currentStaffName,
-    ),
+    builder: (ctx) =>
+        _AllRequestsTriageSheetContent(currentStaffName: currentStaffName),
   );
 }
 
 class _AllRequestsTriageSheetContent extends ConsumerStatefulWidget {
-  const _AllRequestsTriageSheetContent({
-    required this.currentStaffName,
-  });
+  const _AllRequestsTriageSheetContent({required this.currentStaffName});
 
   final String currentStaffName;
 
@@ -4211,7 +3271,7 @@ class _AllRequestsTriageSheetContentState
                       Text(
                         'Community Service Requests',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       IconButton(
@@ -4238,8 +3298,9 @@ class _AllRequestsTriageSheetContentState
                               label: Text(s.label),
                               selected: _statusFilter == s,
                               onSelected: (_) => setState(
-                                () => _statusFilter =
-                                    _statusFilter == s ? null : s,
+                                () => _statusFilter = _statusFilter == s
+                                    ? null
+                                    : s,
                               ),
                             ),
                           ),

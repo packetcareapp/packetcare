@@ -9,8 +9,9 @@ import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/immunization_schedule_service.dart';
-import '../../widgets/admin_dialogs.dart';
+import '../../services/pdf_report_generator.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/immunization_widgets.dart';
 import '../../widgets/layout_widgets.dart';
 import '../../widgets/profile_dialogs.dart';
 
@@ -164,7 +165,6 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
             children: widget.children,
             selectedChildId: active?.id,
             onSelected: (child) => setState(() => _selectedChildId = child.id),
-            onAdd: () => context.push('/parent/register-child'),
           ),
         ] else ...[
           Container(
@@ -188,19 +188,16 @@ class _DashboardContentState extends ConsumerState<_DashboardContent> {
                   'Welcome to Packet Care',
                   style: Theme.of(
                     context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Add a child to track vaccines.',
+                  'Your Barangay Health Worker registers your child at the '
+                  'health station. Once linked to your account, the child '
+                  "appears here with their vaccination schedule.",
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 18),
-                PrimaryButton(
-                  label: 'Register First Child',
-                  onPressed: () => context.push('/parent/register-child'),
                 ),
               ],
             ),
@@ -342,13 +339,11 @@ class _ChildSelectorBar extends StatelessWidget {
     required this.children,
     required this.selectedChildId,
     required this.onSelected,
-    required this.onAdd,
   });
 
   final List<Child> children;
   final String? selectedChildId;
   final ValueChanged<Child> onSelected;
-  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -400,17 +395,6 @@ class _ChildSelectorBar extends StatelessWidget {
                                 : theme.colorScheme.outlineVariant,
                             width: isSelected ? 1.8 : 1.0,
                           ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.15,
-                                    ),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -452,7 +436,7 @@ class _ChildSelectorBar extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: isSelected
-                                            ? FontWeight.w800
+                                            ? FontWeight.w700
                                             : FontWeight.w600,
                                         color: isSelected
                                             ? (isDark
@@ -490,36 +474,6 @@ class _ChildSelectorBar extends StatelessWidget {
               },
             ),
           ],
-          InkWell(
-            onTap: onAdd,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.add_circle_outline,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  SizedBox(width: 6),
-                  Text(
-                    'Add Child',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -579,8 +533,8 @@ class _BentoCareStrip extends StatelessWidget {
                         child: const Text(
                           'OPEN',
                           style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.success,
                           ),
                         ),
@@ -732,16 +686,7 @@ class _ParentChildListScreenState extends ConsumerState<ParentChildListScreen> {
     );
 
     return ShellTabPage(
-      header: PageHeaderBar(
-        title: 'My Family',
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.person_add_outlined),
-            tooltip: 'Register Child',
-            onPressed: () => context.push('/parent/register-child'),
-          ),
-        ],
-      ),
+      header: PageHeaderBar(title: 'My Family'),
       body: childrenAsync.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(
@@ -754,9 +699,9 @@ class _ParentChildListScreenState extends ConsumerState<ParentChildListScreen> {
             return EmptyState(
               title: 'No Registered Children',
               message:
-                  'Register your children to monitor their routine immunization schedules and receive clinical clinic alerts.',
-              actionLabel: 'Register First Child',
-              onAction: () => context.push('/parent/register-child'),
+                  'Ask your Barangay Health Worker to register your child and '
+                  'link them to your account. You will then see their '
+                  'immunization schedule here.',
             );
           }
 
@@ -885,13 +830,6 @@ class _ParentFamilyMemberCard extends ConsumerWidget {
               ? const Color(0xFF263C5D)
               : AppColors.primaryMuted.withValues(alpha: 0.8),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -916,7 +854,7 @@ class _ParentFamilyMemberCard extends ConsumerWidget {
                           : 'C',
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
                     ),
@@ -934,7 +872,7 @@ class _ParentFamilyMemberCard extends ConsumerWidget {
                               child.fullName,
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -991,9 +929,7 @@ class _ParentFamilyMemberCard extends ConsumerWidget {
 }
 
 class RegisterChildScreen extends ConsumerStatefulWidget {
-  const RegisterChildScreen({super.key, this.isBhw = false});
-
-  final bool isBhw;
+  const RegisterChildScreen({super.key});
 
   @override
   ConsumerState<RegisterChildScreen> createState() =>
@@ -1008,13 +944,20 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
   final _childSuffixController = TextEditingController();
 
   final _birthplaceController = TextEditingController();
-
-  final _guardianFirstNameController = TextEditingController();
-  final _guardianMiddleInitialController = TextEditingController();
-  final _guardianLastNameController = TextEditingController();
-  final _guardianSuffixController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _motherNameController = TextEditingController();
+  final _fatherNameController = TextEditingController();
+  final _birthHeightController = TextEditingController();
+  final _birthWeightController = TextEditingController();
+  final _healthCenterController = TextEditingController(
+    text: 'Barangay Puyat Health Station',
+  );
+  final _familyNumberController = TextEditingController();
 
   final _contactController = TextEditingController();
+
+  /// Parent account that will see this child (view-only).
+  String? _linkedParentId;
 
   DateTime? _dob;
   String _sex = 'Male';
@@ -1033,6 +976,15 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
       _purokId = firstPurok.id;
       _purokName = firstPurok.name;
     }
+  }
+
+  String? _validateMeasure(String? value, double min, double max) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null; // optional
+    final n = double.tryParse(text);
+    if (n == null) return 'Enter a number';
+    if (n < min || n > max) return 'Check value ($min–$max)';
+    return null;
   }
 
   String _calculateAgeString(DateTime dob) {
@@ -1062,16 +1014,19 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
     _childLastNameController.dispose();
     _childSuffixController.dispose();
     _birthplaceController.dispose();
-    _guardianFirstNameController.dispose();
-    _guardianMiddleInitialController.dispose();
-    _guardianLastNameController.dispose();
-    _guardianSuffixController.dispose();
+    _addressController.dispose();
+    _motherNameController.dispose();
+    _fatherNameController.dispose();
+    _birthHeightController.dispose();
+    _birthWeightController.dispose();
+    _healthCenterController.dispose();
+    _familyNumberController.dispose();
     _contactController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate() || _dob == null) return;
+    if (!validateFormWithWarning(context, _formKey)) return;
     if (_purokId == null) {
       ScaffoldMessenger.of(
         context,
@@ -1092,16 +1047,14 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
       suffix: _childSuffixController.text,
     );
 
-    final guardianFullName = NameFieldsGroup.formatFullName(
-      first: _guardianFirstNameController.text,
-      middle: _guardianMiddleInitialController.text,
-      last: _guardianLastNameController.text,
-      suffix: _guardianSuffixController.text,
-    );
+    String? clean(TextEditingController c) =>
+        c.text.trim().isEmpty ? null : c.text.trim();
+    final motherName = clean(_motherNameController);
+    final fatherName = clean(_fatherNameController);
 
     final child = Child(
       id: repo.generateId(),
-      parentId: widget.isBhw ? null : user.id,
+      parentId: _linkedParentId,
       registeredBy: user.id,
       fullName: childFullName,
       dateOfBirth: _dob!,
@@ -1113,16 +1066,34 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
       purokId: _purokId,
       barangayName: 'Barangay Puyat',
       purokName: _purokName ?? 'Purok 1',
-      birthHistory: null, // Note removed per design
-      guardianName: guardianFullName.isNotEmpty ? guardianFullName : null,
-      contactNumber: _contactController.text.trim().isNotEmpty
-          ? _contactController.text.trim()
-          : null,
+      birthHistory: null,
+      guardianName: motherName ?? fatherName,
+      contactNumber: clean(_contactController),
+      address: clean(_addressController),
+      motherName: motherName,
+      fatherName: fatherName,
+      birthHeightCm: double.tryParse(_birthHeightController.text.trim()),
+      birthWeightKg: double.tryParse(_birthWeightController.text.trim()),
+      healthCenter: clean(_healthCenterController),
+      familyNumber: clean(_familyNumberController),
       createdAt: DateTime.now(),
     );
 
-    // Save to repository (works online and offline seamlessly)
-    await repo.registerChild(child: child, vaccines: vaccines);
+    // Creates the child profile and initializes the immunization record.
+    try {
+      await repo.registerChild(child: child, vaccines: vaccines, actor: user);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+      return;
+    }
     await syncService.saveChildOffline(child);
 
     // Trigger real-time push notification for schedule creation
@@ -1157,12 +1128,14 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Family Member')),
+      appBar: AppBar(title: const Text('Register Child')),
       body: SafeArea(
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
+            constraints: BoxConstraints(
+              maxWidth: isDesktopLayout(context) ? double.infinity : 920,
+            ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Form(
@@ -1174,17 +1147,9 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                       margin: const EdgeInsets.only(bottom: 20),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF132238),
-                                  const Color(0xFF1B2F4B),
-                                ]
-                              : [
-                                  const Color(0xFFF0F6FF),
-                                  const Color(0xFFE5EFFF),
-                                ],
-                        ),
+                        color: isDark
+                            ? const Color(0xFF132238)
+                            : const Color(0xFFF0F6FF),
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                         border: Border.all(
                           color: AppColors.primaryMuted.withValues(alpha: 0.8),
@@ -1199,13 +1164,13 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                               color:
                                   (_sex == 'Male'
                                           ? AppColors.primary
-                                          : const Color(0xFFEC4899))
+                                          : AppColors.female)
                                       .withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: (_sex == 'Male'
                                     ? AppColors.primary
-                                    : const Color(0xFFEC4899)),
+                                    : AppColors.female),
                                 width: 1.5,
                               ),
                             ),
@@ -1214,7 +1179,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                               size: 32,
                               color: _sex == 'Male'
                                   ? AppColors.primary
-                                  : const Color(0xFFEC4899),
+                                  : AppColors.female,
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -1244,7 +1209,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                                           : previewName,
                                       style: theme.textTheme.titleMedium
                                           ?.copyWith(
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -1274,7 +1239,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                               color:
                                   (_sex == 'Male'
                                           ? AppColors.primary
-                                          : const Color(0xFFEC4899))
+                                          : AppColors.female)
                                       .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(
                                 AppRadius.pill,
@@ -1283,11 +1248,11 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                             child: Text(
                               _sex.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                                 color: _sex == 'Male'
                                     ? AppColors.primary
-                                    : const Color(0xFFEC4899),
+                                    : AppColors.female,
                               ),
                             ),
                           ),
@@ -1305,146 +1270,227 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                     ),
                     const SizedBox(height: 18),
 
-                    // Date of Birth Field
-                    AppTextField(
-                      label: 'Date of Birth',
-                      readOnly: true,
-                      controller: TextEditingController(
-                        text: _dob != null
-                            ? DateFormat('MMM d, yyyy').format(_dob!)
-                            : '',
-                      ),
-                      prefixIcon: Icons.calendar_today_outlined,
-                      hint: 'Tap to select birth date',
-                      onTap: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: _dob ?? DateTime.now(),
-                          firstDate: DateTime(2015),
-                          lastDate: DateTime.now(),
-                        );
-                        if (date != null) setState(() => _dob = date);
-                      },
-                      validator: (_) =>
-                          _dob == null ? 'Date of birth is required' : null,
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Sex Selection
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    // Child information
+                    ResponsiveFormRow(
                       children: [
-                        Text('SEX', style: theme.textTheme.labelLarge),
-                        const SizedBox(height: 8),
-                        SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(
-                              value: 'Male',
-                              label: Text('Boy / Male'),
-                              icon: Icon(Icons.boy, size: 20),
+                        AppTextField(
+                          label: 'Date of birth',
+                          isRequired: true,
+                          readOnly: true,
+                          controller: TextEditingController(
+                            text: _dob != null
+                                ? DateFormat('MMM d, yyyy').format(_dob!)
+                                : '',
+                          ),
+                          prefixIcon: Icons.calendar_today_outlined,
+                          hint: 'Tap to select birth date',
+                          onTap: () async {
+                            final date = await showDatePicker(
+                              context: context,
+                              initialDate: _dob ?? DateTime.now(),
+                              firstDate: DateTime(2015),
+                              lastDate: DateTime.now(),
+                            );
+                            if (date != null) setState(() => _dob = date);
+                          },
+                          validator: (_) =>
+                              _dob == null ? 'Date of birth is required' : null,
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text('Sex', style: theme.textTheme.labelLarge),
+                                const RequiredMark(),
+                              ],
                             ),
-                            ButtonSegment(
-                              value: 'Female',
-                              label: Text('Girl / Female'),
-                              icon: Icon(Icons.girl, size: 20),
+                            const SizedBox(height: 8),
+                            SegmentedButton<String>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: 'Male',
+                                  label: Text('Boy / Male'),
+                                  icon: Icon(Icons.boy, size: 20),
+                                ),
+                                ButtonSegment(
+                                  value: 'Female',
+                                  label: Text('Girl / Female'),
+                                  icon: Icon(Icons.girl, size: 20),
+                                ),
+                              ],
+                              selected: {_sex},
+                              onSelectionChanged: (val) {
+                                setState(() => _sex = val.first);
+                              },
                             ),
                           ],
-                          selected: {_sex},
-                          onSelectionChanged: (val) {
-                            setState(() => _sex = val.first);
-                          },
                         ),
                       ],
                     ),
                     const SizedBox(height: 18),
-
-                    // Birthplace
-                    AppTextField(
-                      label: 'Birthplace / Hospital',
-                      controller: _birthplaceController,
-                      hint: 'e.g. Carmen District Hospital / Home Birth',
-                      prefixIcon: Icons.location_city_outlined,
+                    ResponsiveFormRow(
+                      children: [
+                        AppTextField(
+                          label: 'Place of birth',
+                          isRequired: true,
+                          controller: _birthplaceController,
+                          hint: 'e.g. Carmen District Hospital / Home Birth',
+                          prefixIcon: Icons.location_city_outlined,
+                        ),
+                        AppTextField(
+                          label: 'Address',
+                          isRequired: true,
+                          controller: _addressController,
+                          hint: 'House no. / street, Purok, Barangay Puyat',
+                          prefixIcon: Icons.home_outlined,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 18),
-
-                    // Catchment Station Information Card (Fixed Barangay Puyat)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? theme.colorScheme.surfaceContainerHigh
-                            : const Color(0xFFF0FDF4),
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(
-                          color: AppColors.success.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.verified_outlined,
-                            color: AppColors.success,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Barangay Puyat Health Station',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                Text(
-                                  'Municipality of Carmen · Assigned Health Station',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                    ResponsiveFormRow(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? theme.colorScheme.surfaceContainerHigh
+                                : const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            border: Border.all(
+                              color: AppColors.success.withValues(alpha: 0.35),
                             ),
                           ),
-                        ],
-                      ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.verified_outlined,
+                                color: AppColors.success,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Barangay Puyat Health Station',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      'Municipality of Carmen · Assigned Health Station',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PurokDropdownField(
+                          selectedPurokId: _purokId,
+                          selectedPurokName: _purokName,
+                          onChanged: (id, name) {
+                            setState(() {
+                              _purokId = id;
+                              _purokName = name;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    // Parent / birth information (Child Immunization Record header)
+                    _FormSectionLabel('Parent / birth information'),
+                    ResponsiveFormRow(
+                      children: [
+                        AppTextField(
+                          label: "Mother's name",
+                          controller: _motherNameController,
+                          prefixIcon: Icons.woman_outlined,
+                          validator: (_) =>
+                              _motherNameController.text.trim().isEmpty &&
+                                  _fatherNameController.text.trim().isEmpty
+                              ? "Mother's or father's name is required"
+                              : null,
+                        ),
+                        AppTextField(
+                          label: "Father's name",
+                          controller: _fatherNameController,
+                          prefixIcon: Icons.man_outlined,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: AppTextField(
+                            label: 'Birth height (cm)',
+                            controller: _birthHeightController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            validator: (v) => _validateMeasure(v, 20, 70),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            label: 'Birth weight (kg)',
+                            controller: _birthWeightController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            validator: (v) => _validateMeasure(v, 0.3, 7),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    // Health center information
+                    _FormSectionLabel('Health center information'),
+                    ResponsiveFormRow(
+                      children: [
+                        AppTextField(
+                          label: 'Health center',
+                          isRequired: true,
+                          controller: _healthCenterController,
+                          prefixIcon: Icons.local_hospital_outlined,
+                        ),
+                        AppTextField(
+                          label: 'Family no.',
+                          controller: _familyNumberController,
+                          prefixIcon: Icons.tag,
+                          hint: 'Household / family number',
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 18),
-
-                    // Official 7 Puroks Dropdown Field
-                    PurokDropdownField(
-                      selectedPurokId: _purokId,
-                      selectedPurokName: _purokName,
-                      onChanged: (id, name) {
-                        setState(() {
-                          _purokId = id;
-                          _purokName = name;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 20),
-
-                    // 2. Separated Parent/Guardian Name Fields
-                    NameFieldsGroup(
-                      firstNameController: _guardianFirstNameController,
-                      middleInitialController: _guardianMiddleInitialController,
-                      lastNameController: _guardianLastNameController,
-                      suffixController: _guardianSuffixController,
-                      sectionTitle: 'Parent or Guardian Details',
-                      showLivePreview: false,
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Advance Philippine Mobile Field
-                    AdvancePhoneField(
-                      controller: _contactController,
-                      label: 'Parent Contact Number',
-                      isRequired: false,
-                      helperText:
-                          'Primary contact number for automated SMS immunization reminders.',
+                    ResponsiveFormRow(
+                      children: [
+                        _ParentAccountPicker(
+                          selectedId: _linkedParentId,
+                          onChanged: (id) =>
+                              setState(() => _linkedParentId = id),
+                        ),
+                        AdvancePhoneField(
+                          controller: _contactController,
+                          label: 'Parent Contact Number',
+                          isRequired: false,
+                          helperText:
+                              'Primary contact number for automated SMS immunization reminders.',
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 28),
 
@@ -1465,6 +1511,68 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
   }
 }
 
+class _FormSectionLabel extends StatelessWidget {
+  const _FormSectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          text.toUpperCase(),
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+      ),
+    );
+  }
+}
+
+/// Links the child to a registered parent account so the parent can view
+/// the schedule. Optional: the BHW can link it later from the edit sheet.
+class _ParentAccountPicker extends ConsumerWidget {
+  const _ParentAccountPicker({
+    required this.selectedId,
+    required this.onChanged,
+  });
+
+  final String? selectedId;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final parents = ref.watch(usersProvider(UserRole.parent));
+    final items = parents.valueOrNull ?? const <AppUser>[];
+    return DropdownButtonFormField<String?>(
+      initialValue: selectedId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Linked parent account (view access)',
+        prefixIcon: Icon(Icons.family_restroom_outlined),
+        helperText: 'The parent sees this child in the app (view only).',
+      ),
+      items: [
+        const DropdownMenuItem<String?>(
+          value: null,
+          child: Text('Not linked yet'),
+        ),
+        for (final p in items)
+          DropdownMenuItem<String?>(
+            value: p.id,
+            child: Text(
+              '${p.fullName}${p.contactNumber != null ? ' · ${p.contactNumber}' : ''}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
 class ChildDetailsScreen extends ConsumerWidget {
   const ChildDetailsScreen({
     super.key,
@@ -1478,35 +1586,42 @@ class ChildDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final childAsync = ref.watch(childProvider(childId));
+    final child = childAsync.valueOrNull;
+
     return Scaffold(
       appBar: AppPageHeader(
         title: 'Resident Information',
         actions: [
-          childAsync.maybeWhen(
-            data: (child) => child != null
-                ? IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: 'Edit Details',
-                    onPressed: () => showEditChildSheet(context, ref, child),
-                  )
-                : const SizedBox.shrink(),
-            orElse: () => const SizedBox.shrink(),
-          ),
+          if (child != null)
+            IconButton(
+              icon: const Icon(Icons.print_outlined),
+              tooltip: 'Print Child Immunization Record',
+              onPressed: () {
+                PdfReportGenerator.exportChildImmunizationCard(
+                  context,
+                  child: child,
+                  schedules: ref.read(schedulesProvider(childId)).valueOrNull,
+                  vaccines: ref.read(vaccinesProvider).valueOrNull,
+                );
+              },
+            ),
         ],
       ),
-      body: childAsync.when(
-        loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: e.toString()),
-        data: (child) {
-          if (child == null) {
-            return const EmptyState(message: 'Child not found');
-          }
-          return ChildDetailsBody(
-            child: child,
-            childId: childId,
-            showActions: showActions,
-          );
-        },
+      body: ReadableWidth(
+        child: childAsync.when(
+          loading: () => const LoadingView(),
+          error: (e, _) => ErrorView(message: e.toString()),
+          data: (child) {
+            if (child == null) {
+              return const EmptyState(message: 'Child not found');
+            }
+            return ChildDetailsBody(
+              child: child,
+              childId: childId,
+              showActions: showActions,
+            );
+          },
+        ),
       ),
     );
   }
@@ -1607,6 +1722,29 @@ class ChildDetailsBody extends ConsumerWidget {
               showDivider: false,
             ),
           ],
+        ),
+        const SectionHeader(
+          title: 'Schedule ng pagbibigay ng bakuna',
+          subtitle: 'Visits based on date of birth · tap a mark for details',
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageHorizontal,
+          ),
+          child: switch ((schedulesAsync, ref.watch(vaccinesProvider))) {
+            (
+              AsyncData(value: final schedules),
+              AsyncData(value: final vaccines),
+            ) =>
+              ParentVisitScheduleGrid(
+                child: child,
+                schedules: schedules,
+                vaccines: vaccines,
+              ),
+            (AsyncError(:final error), _) || (_, AsyncError(:final error)) =>
+              ErrorView(message: error.toString()),
+            _ => const LoadingView(),
+          },
         ),
         const SectionHeader(title: 'Vaccination progress'),
         schedulesAsync.when(
@@ -1783,7 +1921,7 @@ class ChildDetailsBody extends ConsumerWidget {
                         milestone.toUpperCase(),
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -1942,7 +2080,7 @@ class ChildDetailsBody extends ConsumerWidget {
                       Text(
                         s.vaccineName ?? 'Vaccine Dose',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: -0.3,
                         ),
                       ),
@@ -2499,9 +2637,9 @@ class ParentProfileScreen extends ConsumerWidget {
                                               '${list[i].ageLabel} · ${list[i].sex}',
                                               style: TextStyle(
                                                 fontSize: 13,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
                                               ),
                                             ),
                                           ],
@@ -2686,7 +2824,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
                                       'URGENT NOTICE',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 9,
+                                        fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -2709,7 +2847,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
                                 urgent.title,
                                 style: const TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: Color(0xFF5A1015),
                                 ),
                                 maxLines: 1,
@@ -2766,57 +2904,55 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
                               ? const Color(0xFF263C5D)
                               : AppColors.primaryMuted.withValues(alpha: 0.8),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isDark ? 0.2 : 0.04,
-                            ),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color:
-                                      ann.priority ==
-                                          AnnouncementPriority.urgent
-                                      ? AppColors.errorLight
-                                      : (isDark
-                                            ? AppColors.primary.withValues(
-                                                alpha: 0.25,
-                                              )
-                                            : AppColors.primaryLight),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  ann.category.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    color:
-                                        ann.priority ==
-                                            AnnouncementPriority.urgent
-                                        ? AppColors.error
-                                        : AppColors.primary,
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          ann.priority ==
+                                              AnnouncementPriority.urgent
+                                          ? AppColors.errorLight
+                                          : (isDark
+                                                ? AppColors.primary.withValues(
+                                                    alpha: 0.25,
+                                                  )
+                                                : AppColors.primaryLight),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      ann.category.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color:
+                                            ann.priority ==
+                                                AnnouncementPriority.urgent
+                                            ? AppColors.error
+                                            : AppColors.primary,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                              const Spacer(),
+                              const SizedBox(width: 8),
                               Text(
                                 DateFormat('MMM d').format(ann.createdAt),
                                 style: Theme.of(
                                   ctx,
-                                ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                                ).textTheme.bodySmall?.copyWith(fontSize: 11),
                               ),
                             ],
                           ),
@@ -2825,7 +2961,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
                             ann.title,
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -2844,7 +2980,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
                                   ann.authorName,
                                   style: Theme.of(
                                     ctx,
-                                  ).textTheme.bodySmall?.copyWith(fontSize: 10),
+                                  ).textTheme.bodySmall?.copyWith(fontSize: 11),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -2870,7 +3006,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -2926,8 +3062,8 @@ void _showAnnouncementDialog(BuildContext context, BarangayAnnouncement ann) {
                     ann.category.toUpperCase(),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -2936,7 +3072,7 @@ void _showAnnouncementDialog(BuildContext context, BarangayAnnouncement ann) {
                   ann.title,
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -3090,7 +3226,7 @@ class _ParentServiceRequestsSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3135,13 +3271,6 @@ class _ParentServiceRequestCard extends StatelessWidget {
               ? const Color(0xFF263C5D)
               : AppColors.primaryMuted.withValues(alpha: 0.8),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -3176,7 +3305,7 @@ class _ParentServiceRequestCard extends StatelessWidget {
                             request.type.label,
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
@@ -3370,6 +3499,8 @@ class _SubmitServiceRequestSheetState
     _selectedPurokName = widget.user.purokName ?? 'Purok 1';
   }
 
+  String? _formError;
+
   @override
   void dispose() {
     _notesController.dispose();
@@ -3378,7 +3509,9 @@ class _SubmitServiceRequestSheetState
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final missing = validateFormInline(_formKey);
+    setState(() => _formError = missing);
+    if (missing != null) return;
 
     setState(() => _isSubmitting = true);
     try {
@@ -3452,6 +3585,15 @@ class _SubmitServiceRequestSheetState
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_formError != null) ...[
+                  AlertStrip(
+                    message: _formError!,
+                    icon: Icons.warning_amber_rounded,
+                    color: AppColors.warning,
+                    bgColor: AppColors.warningLight,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Center(
                   child: Container(
                     width: 40,
@@ -3485,7 +3627,7 @@ class _SubmitServiceRequestSheetState
                           Text(
                             'Submit Service Request',
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
@@ -3506,7 +3648,7 @@ class _SubmitServiceRequestSheetState
                   'REQUEST TYPE',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -3541,7 +3683,7 @@ class _SubmitServiceRequestSheetState
                     'CHILD / FAMILY MEMBER',
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -3583,7 +3725,7 @@ class _SubmitServiceRequestSheetState
                             'PUROK',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -3624,7 +3766,7 @@ class _SubmitServiceRequestSheetState
                             'CONTACT NUMBER',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -3655,7 +3797,7 @@ class _SubmitServiceRequestSheetState
                   'REQUEST DETAILS & PURPOSE',
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -3738,7 +3880,7 @@ void _showRequestDetailSheet(
                         req.type.label,
                         style: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(

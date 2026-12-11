@@ -92,8 +92,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: isDark
             ? Brightness.light
@@ -106,7 +106,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             // Top Branded Header
             Container(
               width: double.infinity,
-              decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+              color: theme.scaffoldBackgroundColor,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -119,11 +119,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const PacketCareLogo(
+                      PacketCareLogo(
                         size: 36,
                         title: 'PACKET CARE',
                         subtitle: 'Maternal & Child Health Care',
-                        isDarkBackground: true,
+                        isDarkBackground: theme.brightness == Brightness.dark,
                       ),
                       Row(
                         children: [
@@ -133,38 +133,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
+                              color: theme.colorScheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(
                                 AppRadius.pill,
                               ),
                             ),
                             child: Text(
                               '${_currentPage + 1}/${_pages.length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: theme.textTheme.labelMedium,
                             ),
                           ),
                           const SizedBox(width: 8),
                           TextButton(
                             onPressed: _finish,
                             style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 4,
                               ),
                               minimumSize: const Size(0, 32),
                             ),
-                            child: const Text(
-                              'Skip',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                            child: const Text('Skip'),
                           ),
                         ],
                       ),
@@ -292,8 +281,8 @@ class _OnboardingPageView extends StatelessWidget {
             child: Text(
               data.badge,
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
                 color: data.iconColor,
                 letterSpacing: 0.6,
               ),
@@ -305,7 +294,7 @@ class _OnboardingPageView extends StatelessWidget {
           Text(
             data.title,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.4,
             ),
             textAlign: TextAlign.center,
@@ -385,13 +374,6 @@ class _OnboardingPageView extends StatelessWidget {
             context,
           ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -418,7 +400,7 @@ class _OnboardingPageView extends StatelessWidget {
                     Text(
                       'Baby Juan Dela Cruz',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),
                     ),
@@ -441,8 +423,8 @@ class _OnboardingPageView extends StatelessWidget {
                 child: const Text(
                   'UP TO DATE',
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.success,
                   ),
                 ),
@@ -498,7 +480,7 @@ class _OnboardingPageView extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           age,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         ),
       ],
     );
@@ -518,13 +500,6 @@ class _OnboardingPageView extends StatelessWidget {
             context,
           ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +526,7 @@ class _OnboardingPageView extends StatelessWidget {
                     Text(
                       'Automated SMS Gateway',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 13.5,
                       ),
                     ),
@@ -574,8 +549,8 @@ class _OnboardingPageView extends StatelessWidget {
                 child: const Text(
                   '7-DAY NOTICE',
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primary,
                   ),
                 ),
@@ -635,13 +610,6 @@ class _OnboardingPageView extends StatelessWidget {
             context,
           ).colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -668,7 +636,7 @@ class _OnboardingPageView extends StatelessWidget {
                     Text(
                       'Offline-First Synchronization',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 13.5,
                       ),
                     ),
@@ -691,8 +659,8 @@ class _OnboardingPageView extends StatelessWidget {
                 child: const Text(
                   'AUTO-SYNCED',
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.success,
                   ),
                 ),
@@ -725,7 +693,7 @@ class _OnboardingPageView extends StatelessWidget {
                       SizedBox(height: 2),
                       Text(
                         'Full record editing in remote Puroks',
-                        style: TextStyle(fontSize: 10.5),
+                        style: TextStyle(fontSize: 11),
                       ),
                     ],
                   ),
@@ -755,7 +723,7 @@ class _OnboardingPageView extends StatelessWidget {
                       SizedBox(height: 2),
                       Text(
                         'Instant backup upon reconnection',
-                        style: TextStyle(fontSize: 10.5),
+                        style: TextStyle(fontSize: 11),
                       ),
                     ],
                   ),

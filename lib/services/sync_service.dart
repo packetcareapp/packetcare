@@ -1,12 +1,45 @@
 import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../config/app_config.dart';
 import '../../config/constants.dart';
 import '../../data/local/database_helper.dart';
 import '../../models/models.dart';
+
+class SyncPayloadMapper {
+  static Map<String, dynamic> mapRow({
+    required String tableName,
+    required String actionType,
+    required Map<String, dynamic> payload,
+  }) {
+    if (actionType != 'insert' && actionType != 'update') {
+      throw ArgumentError('Unsupported sync action: $actionType');
+    }
+
+    final row = Map<String, dynamic>.from(payload);
+    switch (tableName) {
+      case 'children':
+        row.remove('barangay_name');
+        row.remove('purok_name');
+        row.remove('overall_status');
+        return row;
+      case 'immunization_records':
+        row.remove('vaccine_name');
+        row.remove('sync_status');
+        row['sync_status'] = 'synced';
+        return row;
+      case 'immunization_schedules':
+        row.remove('vaccine_name');
+        row.remove('recommended_age');
+        return row;
+      default:
+        throw ArgumentError('Unsupported sync table: $tableName');
+    }
+  }
+}
 
 class SyncService {
   final _uuid = const Uuid();
@@ -77,7 +110,7 @@ class SyncService {
 
   Future<bool> syncNow() async {
     if (!await isOnline) return false;
-    if (!AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       final pending = await getPendingItems();
       for (final item in pending) {
         await DatabaseHelper.update(
@@ -92,8 +125,57 @@ class SyncService {
       }
       return true;
     }
-    // Supabase sync would be implemented here when configured
-    return true;
+    if (!AppConfig.isSupabaseConfigured) {
+      return false;
+    }
+
+    final client = Supabase.instance.client;
+    final pending = await getPendingItems();
+    var syncedAll = true;
+    for (final item in pending) {
+      try {
+        final tableName = item['table_name'] as String;
+        final actionType = item['action_type'] as String;
+        final payload = jsonDecode(item['payload'] as String);
+        if (payload is! Map) throw ArgumentError('Invalid queued payload');
+
+        final row = SyncPayloadMapper.mapRow(
+          tableName: tableName,
+          actionType: actionType,
+          payload: Map<String, dynamic>.from(payload),
+        );
+
+        await client.from(tableName).upsert(row, onConflict: 'id');
+        await DatabaseHelper.update(
+          'sync_queue',
+          {
+            'sync_status': 'synced',
+            'synced_at': DateTime.now().toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: [item['id']],
+        );
+      } on PostgrestException catch (_) {
+        syncedAll = false;
+        await _markFailed(item);
+      } on ArgumentError catch (_) {
+        syncedAll = false;
+        await _markFailed(item);
+      } on FormatException catch (_) {
+        syncedAll = false;
+        await _markFailed(item);
+      }
+    }
+    return syncedAll;
+  }
+
+  Future<void> _markFailed(Map<String, dynamic> item) async {
+    await DatabaseHelper.update(
+      'sync_queue',
+      {'sync_status': 'failed'},
+      where: 'id = ?',
+      whereArgs: [item['id']],
+    );
   }
 
   Future<void> saveChildOffline(Child child) async {

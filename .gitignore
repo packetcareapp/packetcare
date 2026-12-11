@@ -55,6 +55,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+.gradle/
+**/android/.gradle/
+**/android/build/
 
 # Root APK build files (official download asset lives in public/downloads/)
 /PacketCare.apk
+.vercel
+.env*

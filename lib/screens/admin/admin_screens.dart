@@ -12,6 +12,7 @@ import '../../services/csv_exporter.dart';
 import '../../services/pdf_report_generator.dart';
 import '../../widgets/admin_dialogs.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/data_tables.dart';
 import '../../widgets/layout_widgets.dart';
 import '../../widgets/profile_dialogs.dart';
 
@@ -218,7 +219,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   )
                 : const SizedBox.shrink(),
             loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           const SectionHeader(title: 'Quick Actions'),
@@ -287,13 +288,6 @@ class _AdminExecutiveHeroBento extends StatelessWidget {
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.7),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,7 +310,7 @@ class _AdminExecutiveHeroBento extends StatelessWidget {
                         Text(
                           '${stats.coveragePercent.toStringAsFixed(1)}%',
                           style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -386,7 +380,7 @@ class _AdminExecutiveHeroBento extends StatelessWidget {
                     Text(
                       'National Target: 85.0% · Regional Goal: 95.0%',
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -473,7 +467,7 @@ class _MetricTile extends StatelessWidget {
                 value,
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: color,
                 ),
               ),
@@ -483,7 +477,7 @@ class _MetricTile extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: color.withValues(alpha: 0.9),
             ),
@@ -550,7 +544,7 @@ class _AdminUrgentDefaulterBanner extends StatelessWidget {
                 Text(
                   '$defaultersCount Defaulters Require Triage',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 13.5,
                     color: AppColors.error,
                   ),
@@ -598,6 +592,62 @@ class _AdminQuickActionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chips = [
+      _AdminQuickActionChip(
+        icon: Icons.person_add_rounded,
+        label: 'Add BHW',
+        color: AppColors.primary,
+        onTap: () => showAddStaffAccountDialog(context, ref),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.file_download_rounded,
+        label: 'Export CSV',
+        color: AppColors.success,
+        onTap: () => exportAdminCoverageCsvModal(context),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.analytics_rounded,
+        label: 'Deep Analytics',
+        color: AppColors.parentAccent,
+        onTap: () => context.go('/admin/analytics'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.warning_rounded,
+        label: 'Defaulters',
+        color: AppColors.error,
+        onTap: () => context.push('/admin/defaulters'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.map_rounded,
+        label: 'Catchment',
+        color: const Color(0xFF0D9488),
+        onTap: () => context.push('/admin/barangay-data'),
+      ),
+      _AdminQuickActionChip(
+        icon: Icons.assessment_rounded,
+        label: 'Reports',
+        color: AppColors.warning,
+        onTap: () => context.push('/admin/reports'),
+      ),
+    ];
+
+    if (isDesktopLayout(context)) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.pageHorizontal,
+          vertical: 4,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: chips[i]),
+            ],
+          ],
+        ),
+      );
+    }
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(
@@ -606,47 +656,10 @@ class _AdminQuickActionsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _AdminQuickActionChip(
-            icon: Icons.person_add_rounded,
-            label: 'Add BHW',
-            color: AppColors.primary,
-            onTap: () => showAddBhwDialog(context, ref),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.file_download_rounded,
-            label: 'Export CSV',
-            color: AppColors.success,
-            onTap: () => exportAdminCoverageCsvModal(context),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.analytics_rounded,
-            label: 'Deep Analytics',
-            color: const Color(0xFF8B5CF6),
-            onTap: () => context.go('/admin/analytics'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.warning_rounded,
-            label: 'Defaulters',
-            color: AppColors.error,
-            onTap: () => context.push('/admin/defaulters'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.map_rounded,
-            label: 'Catchment',
-            color: const Color(0xFF0D9488),
-            onTap: () => context.push('/admin/barangay-data'),
-          ),
-          const SizedBox(width: 10),
-          _AdminQuickActionChip(
-            icon: Icons.assessment_rounded,
-            label: 'Reports',
-            color: AppColors.warning,
-            onTap: () => context.push('/admin/reports'),
-          ),
+          for (var i = 0; i < chips.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            chips[i],
+          ],
         ],
       ),
     );
@@ -684,17 +697,10 @@ class _AdminQuickActionChip extends StatelessWidget {
                   ? color.withValues(alpha: 0.3)
                   : Theme.of(context).colorScheme.outlineVariant,
             ),
-            boxShadow: [
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
@@ -705,11 +711,15 @@ class _AdminQuickActionChip extends StatelessWidget {
                 child: Icon(icon, size: 16, color: color),
               ),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -759,7 +769,7 @@ class _AdminWorkforceBento extends StatelessWidget {
               count: '$parentsCount Parents',
               subtitle: 'Active mobile SMS channel',
               icon: Icons.family_restroom_rounded,
-              color: const Color(0xFF8B5CF6),
+              color: AppColors.parentAccent,
               isDark: isDark,
               onTap: () => context.go('/admin/users'),
             ),
@@ -835,7 +845,7 @@ class _WorkforceCard extends StatelessWidget {
                 count,
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: color,
                 ),
               ),
@@ -851,7 +861,7 @@ class _WorkforceCard extends StatelessWidget {
               Text(
                 subtitle,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 maxLines: 1,
@@ -925,7 +935,7 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
                     Text(
                       'Vaccine Series Completion & Retention',
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -949,7 +959,7 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
                 child: Text(
                   isOptimal ? 'Optimal (<10%)' : 'Watch Status',
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: isOptimal ? AppColors.success : AppColors.warning,
                   ),
@@ -976,7 +986,7 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
                       '${dropoutRate.toStringAsFixed(1)}%',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: isOptimal
                             ? AppColors.success
                             : AppColors.warning,
@@ -1001,7 +1011,7 @@ class _AdminProgrammaticRetentionCard extends StatelessWidget {
                       '${retentionRate.toStringAsFixed(1)}%',
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
                     ),
@@ -1072,7 +1082,7 @@ class _AdminBarangaySurveillancePreview extends StatelessWidget {
           child: CircularProgressIndicator(),
         ),
       ),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -1120,7 +1130,7 @@ class _AdminBarangayStationCard extends StatelessWidget {
                       barangay.name,
                       style: const TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const Spacer(),
@@ -1137,7 +1147,7 @@ class _AdminBarangayStationCard extends StatelessWidget {
                         '${cov.toStringAsFixed(0)}% Coverage',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: color,
                         ),
                       ),
@@ -1198,7 +1208,10 @@ class _AdminBarangayStationCard extends StatelessWidget {
 // =============================================================================
 
 class BhwAccountsList extends ConsumerStatefulWidget {
-  const BhwAccountsList({super.key});
+  const BhwAccountsList({super.key, this.role = UserRole.bhw});
+
+  /// Staff role to list (BHW, Nurse, or Admin).
+  final UserRole role;
 
   @override
   ConsumerState<BhwAccountsList> createState() => _BhwAccountsListState();
@@ -1209,7 +1222,13 @@ class _BhwAccountsListState extends ConsumerState<BhwAccountsList> {
 
   @override
   Widget build(BuildContext context) {
-    final bhws = ref.watch(usersProvider(UserRole.bhw));
+    final bhws = ref.watch(usersProvider(widget.role));
+    final noun = switch (widget.role) {
+      UserRole.bhw => 'BHW',
+      UserRole.nurse => 'nurse',
+      UserRole.admin => 'admin',
+      UserRole.parent => 'parent',
+    };
     return bhws.when(
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: e.toString()),
@@ -1234,7 +1253,7 @@ class _BhwAccountsListState extends ConsumerState<BhwAccountsList> {
               ),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: 'Search BHWs...',
+                  hintText: 'Search ${noun}s...',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -1256,8 +1275,13 @@ class _BhwAccountsListState extends ConsumerState<BhwAccountsList> {
               child: filtered.isEmpty
                   ? EmptyState(
                       message: _searchQuery.isEmpty
-                          ? 'No BHW accounts registered yet.'
-                          : 'No BHWs match "$_searchQuery".',
+                          ? 'No $noun accounts registered yet.'
+                          : 'No ${noun}s match "$_searchQuery".',
+                    )
+                  : isDesktopLayout(context)
+                  ? UserAccountsTable(
+                      users: filtered,
+                      onOpen: (u) => showUserDetailsDialog(context, ref, u),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 24),
@@ -1340,6 +1364,11 @@ class _ParentAccountsListState extends ConsumerState<ParentAccountsList> {
                           ? 'No parent accounts registered yet.'
                           : 'No parents match "$_searchQuery".',
                     )
+                  : isDesktopLayout(context)
+                  ? UserAccountsTable(
+                      users: filtered,
+                      onOpen: (u) => showUserDetailsDialog(context, ref, u),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 24),
                       itemCount: filtered.length,
@@ -1371,7 +1400,7 @@ class _AdminUserCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isActive = user.status == AccountStatus.active;
-    final isBhw = user.role == UserRole.bhw;
+    final isBhw = user.role != UserRole.parent; // staff (BHW or nurse)
 
     final location = [
       user.barangayName,
@@ -1407,7 +1436,7 @@ class _AdminUserCard extends StatelessWidget {
                       radius: 22,
                       backgroundColor: isBhw
                           ? AppColors.primary.withValues(alpha: 0.15)
-                          : const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                          : AppColors.parentAccent.withValues(alpha: 0.15),
                       child: Icon(
                         isBhw
                             ? Icons.medical_services_rounded
@@ -1415,7 +1444,7 @@ class _AdminUserCard extends StatelessWidget {
                         size: 20,
                         color: isBhw
                             ? AppColors.primary
-                            : const Color(0xFF8B5CF6),
+                            : AppColors.parentAccent,
                       ),
                     ),
                     Container(
@@ -1465,9 +1494,9 @@ class _AdminUserCard extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              isActive ? 'ACTIVE' : 'DISABLED',
+                              user.status.name.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: isActive
                                     ? AppColors.success
@@ -1549,8 +1578,8 @@ class ManageBhwAccountsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add_rounded),
-            tooltip: 'Add BHW Account',
-            onPressed: () => showAddBhwDialog(context, ref),
+            tooltip: 'Add staff account',
+            onPressed: () => showAddStaffAccountDialog(context, ref),
           ),
         ],
       ),
@@ -1577,26 +1606,39 @@ class AdminUsersTabScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: ShellTabPage(
         header: PageHeaderBar(
           title: 'User Management',
           actions: [
-            IconButton(
+            PopupMenuButton<UserRole>(
               icon: const Icon(Icons.person_add_rounded),
-              tooltip: 'Add BHW Account',
-              onPressed: () => showAddBhwDialog(context, ref),
+              tooltip: 'Add staff account',
+              onSelected: (role) =>
+                  showAddStaffAccountDialog(context, ref, role: role),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: UserRole.bhw, child: Text('Add BHW')),
+                PopupMenuItem(value: UserRole.nurse, child: Text('Add Nurse')),
+                PopupMenuItem(value: UserRole.admin, child: Text('Add Admin')),
+              ],
             ),
           ],
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'BHW Accounts'),
-              Tab(text: 'Parent Accounts'),
+              Tab(text: 'BHWs'),
+              Tab(text: 'Nurses'),
+              Tab(text: 'Admins'),
+              Tab(text: 'Parents'),
             ],
           ),
         ),
         body: const TabBarView(
-          children: [BhwAccountsList(), ParentAccountsList()],
+          children: [
+            BhwAccountsList(),
+            BhwAccountsList(role: UserRole.nurse),
+            BhwAccountsList(role: UserRole.admin),
+            ParentAccountsList(),
+          ],
         ),
       ),
     );
@@ -1671,6 +1713,7 @@ class _AllChildrenRecordsListState
         }).toList();
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -1754,6 +1797,11 @@ class _AllChildrenRecordsListState
                       message: _searchQuery.isEmpty && _statusFilter == null
                           ? 'No child records found.'
                           : 'No child records match current filter.',
+                    )
+                  : isDesktopLayout(context)
+                  ? ChildRecordsTable(
+                      children: filtered,
+                      onOpen: (c) => showChildRecordsSheet(context, ref, c),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.only(bottom: 24),
@@ -1841,9 +1889,7 @@ class _AdminChildRecordCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isMale = child.sex.toLowerCase().startsWith('m');
-    final avatarColor = isMale
-        ? const Color(0xFF3B82F6)
-        : const Color(0xFFEC4899);
+    final avatarColor = isMale ? const Color(0xFF3B82F6) : AppColors.female;
 
     final location = [
       child.barangayName,
@@ -1883,7 +1929,7 @@ class _AdminChildRecordCard extends StatelessWidget {
                         : 'C',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: avatarColor,
                     ),
                   ),
@@ -1900,7 +1946,7 @@ class _AdminChildRecordCard extends StatelessWidget {
                               child.fullName,
                               style: const TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -2131,7 +2177,7 @@ class _CoverageAnalyticsScreenState
                                   mun.municipality.name,
                                   style: const TextStyle(
                                     fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const Spacer(),
@@ -2139,7 +2185,7 @@ class _CoverageAnalyticsScreenState
                                   '${mun.coveragePercent.toStringAsFixed(1)}%',
                                   style: TextStyle(
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: onTarget
                                         ? AppColors.success
                                         : AppColors.warning,
@@ -2179,7 +2225,7 @@ class _CoverageAnalyticsScreenState
               }).toList(),
             ),
             loading: () => const LoadingView(),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           // 4. Municipal Target Roadmap
@@ -2265,7 +2311,7 @@ class _CoverageAnalyticsScreenState
                                       m.period,
                                       style: const TextStyle(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const Spacer(),
@@ -2329,7 +2375,7 @@ class _CoverageAnalyticsScreenState
               padding: EdgeInsets.all(20),
               child: LoadingView(),
             ),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           // 5. Low Coverage Priority Alert Section
@@ -2441,6 +2487,7 @@ class _AdminDefaultersListState extends ConsumerState<AdminDefaultersList> {
         }).toList();
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -2529,7 +2576,7 @@ class _AdminDefaulterCard extends StatelessWidget {
                   entry.child.fullName,
                   style: const TextStyle(
                     fontSize: 15,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -2553,8 +2600,8 @@ class _AdminDefaulterCard extends StatelessWidget {
                           ? 'Critical Overdue (${entry.daysOverdue}d)'
                           : '${entry.daysOverdue}d Overdue',
                       style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
                         color: urgencyColor,
                       ),
                     ),
@@ -2707,7 +2754,7 @@ class AdminReportsScreen extends ConsumerWidget {
             margin: const EdgeInsets.all(AppSpacing.pageHorizontal),
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: AppColors.heroGradient,
+              color: AppColors.primary,
               borderRadius: BorderRadius.circular(AppRadius.xl),
             ),
             child: const Column(
@@ -2718,7 +2765,7 @@ class AdminReportsScreen extends ConsumerWidget {
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 SizedBox(height: 6),
@@ -2799,7 +2846,7 @@ class AdminReportsScreen extends ConsumerWidget {
             title: 'BHW Report',
             description: 'BHW accounts and assigned puroks.',
             icon: Icons.medical_services_rounded,
-            color: const Color(0xFF8B5CF6),
+            color: AppColors.parentAccent,
             format: 'Summary & CSV',
             onTap: () => showAdminBhwPerformanceReportModal(context, ref),
           ),
@@ -2895,7 +2942,7 @@ class _AdminReportCard extends StatelessWidget {
                               title,
                               style: const TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -2913,7 +2960,7 @@ class _AdminReportCard extends StatelessWidget {
                             child: Text(
                               format,
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: color,
                               ),
@@ -2958,7 +3005,9 @@ class AdminProfileScreen extends ConsumerWidget {
       header: const PageHeaderBar(title: 'Profile and Settings'),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: BoxConstraints(
+            maxWidth: isDesktopLayout(context) ? double.infinity : 680,
+          ),
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
@@ -3157,15 +3206,6 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
                                   )),
                       width: isUrgent ? 1.5 : 1.0,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.2 : 0.04,
-                        ),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -3190,8 +3230,8 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
                             child: Text(
                               ann.category.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                                 color: isUrgent
                                     ? AppColors.error
                                     : AppColors.primary,
@@ -3213,7 +3253,7 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
                                 'URGENT',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 9,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -3278,7 +3318,7 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
                         ann.title,
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -3313,7 +3353,7 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3374,7 +3414,7 @@ class _AdminServiceRequestsOverviewSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3438,7 +3478,7 @@ class _AdminRequestsAuditSheetContentState
                       Text(
                         'All Barangay Service Requests',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       IconButton(
@@ -3589,8 +3629,12 @@ class _CreateAnnouncementDialogState
     super.dispose();
   }
 
+  String? _formError;
+
   Future<void> _publish() async {
-    if (!_formKey.currentState!.validate()) return;
+    final missing = validateFormInline(_formKey);
+    setState(() => _formError = missing);
+    if (missing != null) return;
 
     setState(() => _isPublishing = true);
     try {
@@ -3650,7 +3694,7 @@ class _CreateAnnouncementDialogState
           SizedBox(width: 8),
           Text(
             'Broadcast Announcement',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -3661,11 +3705,20 @@ class _CreateAnnouncementDialogState
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_formError != null) ...[
+                AlertStrip(
+                  message: _formError!,
+                  icon: Icons.warning_amber_rounded,
+                  color: AppColors.warning,
+                  bgColor: AppColors.warningLight,
+                ),
+                const SizedBox(height: 12),
+              ],
               const Text(
                 'CATEGORY',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -3691,7 +3744,7 @@ class _CreateAnnouncementDialogState
                 'PRIORITY LEVEL',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -3724,7 +3777,7 @@ class _CreateAnnouncementDialogState
                 'ANNOUNCEMENT TITLE',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -3747,7 +3800,7 @@ class _CreateAnnouncementDialogState
                 'CONTENT / ADVISORY DETAILS',
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                 ),
               ),

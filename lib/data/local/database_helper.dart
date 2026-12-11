@@ -1,6 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+/// Local SQLite store for the mobile app's offline sync queue.
+///
+/// The web system runs online only (browsers have no SQLite plugin), so on
+/// web every operation is a no-op and data goes straight to the server.
 class DatabaseHelper {
   static Database? _database;
   static const _dbName = 'paket_care.db';
@@ -142,6 +147,7 @@ class DatabaseHelper {
   }
 
   static Future<void> insert(String table, Map<String, dynamic> data) async {
+    if (kIsWeb) return;
     final db = await database;
     await db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -152,8 +158,14 @@ class DatabaseHelper {
     List<dynamic>? whereArgs,
     String? orderBy,
   }) async {
+    if (kIsWeb) return const [];
     final db = await database;
-    return db.query(table, where: where, whereArgs: whereArgs, orderBy: orderBy);
+    return db.query(
+      table,
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: orderBy,
+    );
   }
 
   static Future<int> update(
@@ -162,11 +174,17 @@ class DatabaseHelper {
     required String where,
     required List<dynamic> whereArgs,
   }) async {
+    if (kIsWeb) return 0;
     final db = await database;
     return db.update(table, data, where: where, whereArgs: whereArgs);
   }
 
-  static Future<int> delete(String table, {required String where, required List<dynamic> whereArgs}) async {
+  static Future<int> delete(
+    String table, {
+    required String where,
+    required List<dynamic> whereArgs,
+  }) async {
+    if (kIsWeb) return 0;
     final db = await database;
     return db.delete(table, where: where, whereArgs: whereArgs);
   }

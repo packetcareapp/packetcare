@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../config/constants.dart';
+import '../providers/providers.dart';
 
 import '../config/app_theme.dart';
 import 'common_widgets.dart';
 
-/// Custom modern bottom navigation shell — floating capsule with animated items and haptic feedback.
+/// Width from which the app uses the desktop layout (sidebar navigation).
+const double kDesktopBreakpoint = 900;
+
+/// Widest the page content grows on desktop, for readable line lengths.
+const double kDesktopContentMaxWidth = 1120;
+
+bool isDesktopLayout(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= kDesktopBreakpoint;
+
+/// Role shell. Phones and tablets get an iOS-style tab bar; desktop and
+/// laptop browsers (>= [kDesktopBreakpoint]) get a sidebar.
 class AppNavShell extends StatelessWidget {
   const AppNavShell({
     super.key,
@@ -19,93 +33,229 @@ class AppNavShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: isDark
-          ? const SystemUiOverlayStyle(
-              statusBarColor: Colors.transparent,
-              statusBarIconBrightness: Brightness.light,
-              statusBarBrightness: Brightness.dark,
-              systemNavigationBarColor: Colors.transparent,
-              systemNavigationBarIconBrightness: Brightness.light,
-              systemNavigationBarDividerColor: Colors.transparent,
-            )
-          : const SystemUiOverlayStyle(
-              statusBarColor: Colors.transparent,
-              statusBarIconBrightness: Brightness.dark,
-              statusBarBrightness: Brightness.light,
-              systemNavigationBarColor: Colors.transparent,
-              systemNavigationBarIconBrightness: Brightness.dark,
-              systemNavigationBarDividerColor: Colors.transparent,
+    void select(int i) {
+      HapticFeedback.selectionClick();
+      navigationShell.goBranch(
+        i,
+        // Tapping the active item again returns to the section start.
+        initialLocation: i == navigationShell.currentIndex,
+      );
+    }
+
+    if (isDesktopLayout(context)) {
+      return Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        body: Row(
+          children: [
+            _DesktopSidebar(
+              items: items,
+              currentIndex: navigationShell.currentIndex,
+              onSelect: select,
             ),
+            VerticalDivider(width: 0.5, color: scheme.outlineVariant),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: scheme.surface,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
       child: Scaffold(
-        extendBody: false,
         backgroundColor: theme.scaffoldBackgroundColor,
         body: navigationShell,
-        bottomNavigationBar: Container(
-          color: theme.scaffoldBackgroundColor,
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            border: Border(
+              top: BorderSide(color: scheme.outlineVariant, width: 0.5),
+            ),
+          ),
           child: SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Container(
-                height: 66,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF131F33).withValues(alpha: 0.95)
-                  : Colors.white.withValues(alpha: 0.98),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : AppColors.primary.withValues(alpha: 0.14),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDark ? Colors.black : const Color(0xFF1E3A8A))
-                      .withValues(alpha: isDark ? 0.40 : 0.09),
-                  blurRadius: 22,
-                  offset: const Offset(0, 8),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+            child: SizedBox(
+              height: 56,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   for (int i = 0; i < items.length; i++)
                     Expanded(
-                      child: _ModernNavBarItem(
+                      child: _TabBarItem(
                         item: items[i],
                         isSelected: navigationShell.currentIndex == i,
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          navigationShell.goBranch(i);
-                        },
+                        onTap: () => select(i),
                       ),
                     ),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Desktop sidebar: logo, section links, and the signed-in user.
+class _DesktopSidebar extends ConsumerWidget {
+  const _DesktopSidebar({
+    required this.items,
+    required this.currentIndex,
+    required this.onSelect,
+  });
+
+  final List<AppNavItem> items;
+  final int currentIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final user = ref.watch(authStateProvider).value;
+
+    return Container(
+      width: 248,
+      color: scheme.surface,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 24),
+              child: PacketCareLogo(
+                size: 32,
+                title: 'PACKET CARE',
+                subtitle: 'Barangay Puyat Health Station',
+                isDarkBackground: theme.brightness == Brightness.dark,
+              ),
+            ),
+            for (int i = 0; i < items.length; i++)
+              _SidebarItem(
+                item: items[i],
+                selected: i == currentIndex,
+                onTap: () => onSelect(i),
+              ),
+            const Spacer(),
+            if (user != null) ...[
+              Divider(color: scheme.outlineVariant),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                child: Row(
+                  children: [
+                    AvatarInitials(name: user.fullName, size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          Text(
+                            user.role.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Sign out',
+                      icon: const Icon(Icons.logout_rounded, size: 20),
+                      onPressed: () async {
+                        await ref.read(authStateProvider.notifier).logout();
+                        if (context.mounted) context.go('/login');
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    selected ? item.activeIcon : item.icon,
+                    size: 22,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected ? scheme.primary : scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
-class _ModernNavBarItem extends StatelessWidget {
-  const _ModernNavBarItem({
+class _TabBarItem extends StatelessWidget {
+  const _TabBarItem({
     required this.item,
     required this.isSelected,
     required this.onTap,
@@ -117,75 +267,40 @@ class _ModernNavBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
+    final color = isSelected ? scheme.primary : scheme.onSurfaceVariant;
 
-    final activeColor = AppColors.primary;
-    final inactiveColor = isDark
-        ? const Color(0xFF8EA0BA)
-        : const Color(0xFF64748B);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          splashColor: AppColors.primary.withValues(alpha: 0.12),
-          highlightColor: Colors.transparent,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: EdgeInsets.symmetric(
-                  horizontal: isSelected ? 14 : 6,
-                  vertical: isSelected ? 4 : 2,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (isDark
-                          ? AppColors.primary.withValues(alpha: 0.22)
-                          : AppColors.primaryLight)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  isSelected ? item.activeIcon : item.icon,
-                  size: 21,
-                  color: isSelected ? activeColor : inactiveColor,
-                ),
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: item.label,
+      child: InkResponse(
+        onTap: onTap,
+        highlightShape: BoxShape.rectangle,
+        containedInkWell: true,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isSelected ? item.activeIcon : item.icon,
+              size: 24,
+              color: color,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
               ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 180),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? activeColor : inactiveColor,
-                  letterSpacing: isSelected ? -0.2 : 0,
-                ),
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: isSelected ? 4 : 0,
-                height: isSelected ? 4 : 0,
-                decoration: BoxDecoration(
-                  color: activeColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -200,7 +315,8 @@ class AppNavItem {
   final String label;
 }
 
-/// Full-width gradient hero header for dashboards with consistent modern heights.
+/// Dashboard header in the iOS "large title" style: plain page background,
+/// a small role/location line, a 34pt title, optional subtitle and content.
 class ScreenHero extends StatelessWidget {
   const ScreenHero({
     super.key,
@@ -219,174 +335,82 @@ class ScreenHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
       ),
-      child: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: AppColors.heroGradient,
-        ),
-        child: Stack(
-          children: [
-            // Ambient glowing glass circles for modern depth
-            Positioned(
-              top: -36,
-              right: -36,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
-                ),
-              ),
+      child: ColoredBox(
+        color: theme.scaffoldBackgroundColor,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.pageHorizontal,
+              12,
+              AppSpacing.pageHorizontal,
+              8,
             ),
-            Positioned(
-              bottom: 24,
-              left: -30,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.05),
-                ),
-              ),
-            ),
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.pageHorizontal,
-                  16,
-                  AppSpacing.pageHorizontal,
-                  22,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Consistent top badge & location status row
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (badge != null)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 3.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.20),
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.pill,
-                                        ),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.32),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        badge!,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                                    ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.pill,
-                                      ),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.location_on_rounded,
-                                          size: 11,
-                                          color: Colors.white,
-                                        ),
-                                        SizedBox(width: 3),
-                                        Text(
-                                          'Brgy. Puyat, Carmen',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.6,
-                                  height: 1.2,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (subtitle != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  subtitle!,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.88),
-                                    fontSize: 13.5,
-                                    height: 1.35,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            [
+                              ?badge,
+                              'Brgy. Puyat, Carmen',
+                            ].join(' · ').toUpperCase(),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              letterSpacing: 0.4,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        if (trailing != null)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 10, top: 4),
-                            child: trailing!,
+                          const SizedBox(height: 4),
+                          Text(
+                            title,
+                            style: theme.textTheme.displaySmall,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                      ],
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle!,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    if (bottom != null) ...[
-                      const SizedBox(height: 18),
-                      bottom!,
-                    ],
+                    if (trailing != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8, top: 14),
+                        child: trailing!,
+                      ),
                   ],
                 ),
-              ),
+                if (bottom != null) ...[const SizedBox(height: 16), bottom!],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -402,27 +426,11 @@ class StatsBand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
       decoration: BoxDecoration(
-        color: isDark ? scheme.surfaceContainerHigh : Colors.white,
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.1)
-              : scheme.outlineVariant.withValues(alpha: 0.7),
-          width: 1,
-        ),
+        color: scheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? Colors.black : const Color(0xFF1E3A8A))
-                .withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -432,11 +440,11 @@ class StatsBand extends StatelessWidget {
               for (int i = 0; i < items.length; i++) ...[
                 if (i > 0)
                   VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : scheme.outlineVariant.withValues(alpha: 0.6),
+                    width: 0.5,
+                    thickness: 0.5,
+                    indent: 12,
+                    endIndent: 12,
+                    color: scheme.outlineVariant,
                   ),
                 Expanded(child: _StatCell(item: items[i])),
               ],
@@ -489,19 +497,16 @@ class _StatCell extends StatelessWidget {
           Text(
             item.value,
             style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
               color: item.color ?? Theme.of(context).colorScheme.onSurface,
-              letterSpacing: -0.5,
+              letterSpacing: -0.3,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             item.label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                ),
+            style: Theme.of(context).textTheme.labelMedium,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -638,7 +643,7 @@ class ProfileInfoItem {
   final VoidCallback? onTap;
 }
 
-/// Modern integrated profile hero card for profile & record screens.
+/// Profile card (iOS grouped style): avatar, name, role, then labelled rows.
 class ProfileBanner extends StatelessWidget {
   const ProfileBanner({
     super.key,
@@ -661,8 +666,9 @@ class ProfileBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final accent = roleColor ?? scheme.primary;
 
     return Container(
       width: double.infinity,
@@ -670,264 +676,107 @@ class ProfileBanner extends StatelessWidget {
         AppSpacing.pageHorizontal,
         12,
         AppSpacing.pageHorizontal,
-        14,
+        12,
       ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: isDark
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF1E3A8A),
-                  Color(0xFF172554),
-                  Color(0xFF0F172A),
-                ],
-              )
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF1D4ED8),
-                  Color(0xFF2563EB),
-                  Color(0xFF3B82F6),
-                ],
-              ),
-        border: Border.all(
-          color: isDark
-              ? Colors.blueAccent.withValues(alpha: 0.25)
-              : Colors.white.withValues(alpha: 0.25),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? Colors.black : primary).withValues(alpha: 0.16),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            top: -40,
-            right: -40,
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.12),
-              ),
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          width: 2.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: AvatarInitials(
-                        name: name,
-                        size: 58,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                AvatarInitials(name: name, size: 56, color: accent),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: theme.textTheme.headlineSmall),
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (roleColor ?? Colors.white)
-                                  .withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                color: (roleColor ?? Colors.white)
-                                    .withValues(alpha: 0.35),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (roleIcon != null) ...[
-                                  Icon(
-                                    roleIcon,
-                                    size: 13,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 5),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    role.toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (subtitle != null && subtitle!.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_rounded,
-                                  size: 13,
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    subtitle!,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          if (roleIcon != null) ...[
+                            Icon(roleIcon, size: 15, color: accent),
+                            const SizedBox(width: 5),
                           ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (infoItems.isNotEmpty) ...[
-                  Container(
-                    margin: const EdgeInsets.only(top: 18),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        for (int i = 0; i < infoItems.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 14,
-                              thickness: 1,
-                              color: Colors.white.withValues(alpha: 0.08),
-                            ),
-                          InkWell(
-                            onTap: infoItems[i].onTap,
-                            borderRadius: BorderRadius.circular(10),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(7),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Icon(
-                                      infoItems[i].icon,
-                                      size: 14,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          infoItems[i].label.toUpperCase(),
-                                          style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.65),
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.5,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 1),
-                                        Text(
-                                          infoItems[i].value,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (infoItems[i].onTap != null)
-                                    Icon(
-                                      Icons.chevron_right,
-                                      size: 16,
-                                      color: Colors.white.withValues(alpha: 0.5),
-                                    ),
-                                ],
+                          Flexible(
+                            child: Text(
+                              role,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                               ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                ],
-                if (actions != null) ...[
-                  const SizedBox(height: 14),
-                  actions!,
-                ],
+                ),
               ],
             ),
           ),
+          for (final item in infoItems) ...[
+            Divider(indent: 16, color: scheme.outlineVariant),
+            InkWell(
+              onTap: item.onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(item.icon, size: 20, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 12),
+                    Text(
+                      item.label,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        item.value,
+                        textAlign: TextAlign.right,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (item.onTap != null) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (actions != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: actions!,
+            ),
         ],
       ),
     );
@@ -957,14 +806,9 @@ class SettingsGroupCard extends StatelessWidget {
         color: theme.colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.xl),
-          side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-          ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: children,
-        ),
+        child: GroupedRowsScope(child: Column(children: children)),
       ),
     );
   }
@@ -1040,13 +884,6 @@ class _ActionTile extends StatelessWidget {
               color: scheme.surfaceContainerLow,
               border: Border.all(color: scheme.outlineVariant),
               borderRadius: BorderRadius.circular(AppRadius.lg),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1116,7 +953,7 @@ class ProgressRing extends StatelessWidget {
                 '${progress.clamp(0, 100).toStringAsFixed(0)}%',
                 style: TextStyle(
                   fontSize: (size * 0.28).clamp(11.0, 22.0),
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
               ),
@@ -1164,13 +1001,6 @@ class PageHeaderBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Consistent brand gradient accent line
-              Container(
-                height: 2.5,
-                decoration: const BoxDecoration(
-                  gradient: AppColors.heroGradient,
-                ),
-              ),
               // Unified standardized content row (consistent 68px height)
               SizedBox(
                 height: 68,
@@ -1187,9 +1017,10 @@ class PageHeaderBar extends StatelessWidget {
                           children: [
                             Text(
                               title,
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
                                     fontSize: 21,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: -0.5,
                                   ),
                               maxLines: 1,
@@ -1207,7 +1038,8 @@ class PageHeaderBar extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     subtitle ?? 'Barangay Puyat, Carmen',
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
                                           color: scheme.onSurfaceVariant,
                                           fontWeight: FontWeight.w500,
                                           fontSize: 11.5,
@@ -1354,9 +1186,10 @@ class HeroScrollPage extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final body = LayoutBuilder(
       builder: (context, constraints) {
-        final maxContentWidth = constraints.maxWidth > 720
-            ? 720.0
-            : constraints.maxWidth;
+        // Phones/tablets: one readable column. Desktop: full width.
+        final maxContentWidth = isDesktopLayout(context)
+            ? constraints.maxWidth
+            : (constraints.maxWidth > 720.0 ? 720.0 : constraints.maxWidth);
         return Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxContentWidth),
@@ -1364,24 +1197,18 @@ class HeroScrollPage extends StatelessWidget {
               padding: EdgeInsets.zero,
               children: [
                 hero,
-                Transform.translate(
-                  offset: const Offset(0, -16),
-                  child: Container(
-                    key: const Key('dashboard-content-surface'),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(AppRadius.xl),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        ...children,
-                        SizedBox(height: 88 + bottomInset),
-                      ],
-                    ),
+                // Content sits on the grouped page background (iOS style);
+                // cards inside provide their own surfaces.
+                Container(
+                  key: const Key('dashboard-content-surface'),
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      ...children,
+                      SizedBox(height: 32 + bottomInset),
+                    ],
                   ),
                 ),
               ],
@@ -1440,11 +1267,7 @@ class AppSearchBar extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Icon(
-                    Icons.search,
-                    color: scheme.onSurfaceVariant,
-                    size: 22,
-                  ),
+                : Icon(Icons.search, color: scheme.onSurfaceVariant, size: 22),
           ),
           Expanded(
             child: TextField(
@@ -1513,123 +1336,90 @@ class AppSearchBar extends StatelessWidget {
   }
 }
 
-/// Auth screen layout with branded header.
+/// Sign-in / sign-up layout: plain page background, logo, large title,
+/// and the form on a single card. Centered and width-capped on desktop.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
     required this.title,
     required this.subtitle,
     required this.child,
+    this.compactAtShortHeight = false,
   });
 
   final String title;
   final String subtitle;
   final Widget child;
+  final bool compactAtShortHeight;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: theme.scaffoldBackgroundColor,
         systemNavigationBarIconBrightness: isDark
             ? Brightness.light
             : Brightness.dark,
-        systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final maxWidth = constraints.maxWidth > 720
-                ? 720.0
-                : constraints.maxWidth;
-            return Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxWidth),
-                child: Column(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      decoration: const BoxDecoration(
-                        gradient: AppColors.heroGradient,
-                      ),
-                      child: SafeArea(
-                        bottom: false,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.pageHorizontal,
-                            24,
-                            AppSpacing.pageHorizontal,
-                            36,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const PacketCareLogo(
-                                size: 42,
-                                title: 'PACKET CARE',
-                                subtitle: 'Maternal & Child Health Care',
-                                isDarkBackground: true,
-                              ),
-                              const SizedBox(height: 28),
-                              Text(
-                                title,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                subtitle,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  compactAtShortHeight && constraints.maxHeight < 700;
+              return Align(
+                alignment: compact ? Alignment.topCenter : Alignment.center,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.pageHorizontal,
+                      compact ? 16 : 32,
+                      AppSpacing.pageHorizontal,
+                      compact ? 16 : 32,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PacketCareLogo(
+                          size: 40,
+                          title: 'PACKET CARE',
+                          subtitle: 'Maternal & Child Health Care',
+                          isDarkBackground: isDark,
+                        ),
+                        SizedBox(height: compact ? 24 : 32),
+                        Text(title, style: theme.textTheme.headlineLarge),
+                        const SizedBox(height: 6),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Transform.translate(
-                        offset: const Offset(0, -20),
-                        child: Container(
+                        SizedBox(height: compact ? 16 : 24),
+                        Container(
                           key: const Key('auth-content-surface'),
+                          width: double.infinity,
+                          padding: EdgeInsets.all(compact ? 16 : 20),
                           decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.xl),
-                            ),
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(AppRadius.xl),
                           ),
-                          child: SafeArea(
-                            top: false,
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.pageHorizontal,
-                                28,
-                                AppSpacing.pageHorizontal,
-                                32,
-                              ),
-                              child: child,
-                            ),
-                          ),
+                          child: child,
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1813,6 +1603,72 @@ class DemoAccountTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Centers page content and caps its width so text and forms stay readable
+/// on desktop browsers. No effect on phones.
+class ReadableWidth extends StatelessWidget {
+  const ReadableWidth({super.key, required this.child, this.maxWidth = 820});
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isDesktopLayout(context)) return child;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Places related form fields side by side when there is room (desktop,
+/// tablets) and stacks them on phones.
+class ResponsiveFormRow extends StatelessWidget {
+  const ResponsiveFormRow({
+    super.key,
+    required this.children,
+    this.breakpoint = 640,
+    this.spacing = 16,
+    this.runSpacing = 18,
+  });
+
+  final List<Widget> children;
+  final double breakpoint;
+  final double spacing;
+  final double runSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth >= breakpoint) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) SizedBox(width: spacing),
+                Expanded(child: children[i]),
+              ],
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(height: runSpacing),
+              children[i],
+            ],
+          ],
+        );
+      },
     );
   }
 }

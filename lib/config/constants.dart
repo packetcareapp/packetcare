@@ -1,4 +1,4 @@
-enum UserRole { parent, bhw, admin }
+enum UserRole { parent, bhw, nurse, admin }
 
 enum VaccineStatus { upcoming, due, completed, overdue }
 
@@ -15,6 +15,8 @@ extension UserRoleExt on UserRole {
         return 'Parent';
       case UserRole.bhw:
         return 'Barangay Health Worker';
+      case UserRole.nurse:
+        return 'Nurse';
       case UserRole.admin:
         return 'Admin';
     }
@@ -26,19 +28,25 @@ extension UserRoleExt on UserRole {
         return 'parent';
       case UserRole.bhw:
         return 'bhw';
+      case UserRole.nurse:
+        return 'nurse';
       case UserRole.admin:
         return 'admin';
     }
   }
 
-  static UserRole fromString(String value) {
-    switch (value.toLowerCase()) {
+  static UserRole fromString(String? value) {
+    switch (value?.toLowerCase()) {
       case 'bhw':
         return UserRole.bhw;
+      case 'nurse':
+        return UserRole.nurse;
       case 'admin':
         return UserRole.admin;
-      default:
+      case 'parent':
         return UserRole.parent;
+      default:
+        throw FormatException('Unknown user role: $value');
     }
   }
 }
@@ -86,7 +94,8 @@ extension VaccineStatusExt on VaccineStatus {
 
 class AppConstants {
   static const int dueWindowDays = 7;
-  static const int minDoseIntervalDays = 28; // WHO/DOH standard 4-week minimum interval between multi-dose series
+  static const int minDoseIntervalDays =
+      28; // WHO/DOH standard 4-week minimum interval between multi-dose series
   static const String onboardingCompleteKey = 'onboarding_complete';
   static const String authTokenKey = 'auth_token';
   static const String currentUserKey = 'current_user';

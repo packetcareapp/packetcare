@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
@@ -29,8 +32,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _hasAttemptedSubmit = false;
   String? _error;
-  String? _selectedDemoRole;
 
   @override
   void initState() {
@@ -60,7 +63,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+    setState(() => _hasAttemptedSubmit = true);
+    if (!validateFormWithWarning(context, _formKey)) return;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -69,9 +73,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final emailOrUser = _emailController.text.trim();
       final password = _passwordController.text;
 
-      await ref
-          .read(authStateProvider.notifier)
-          .login(emailOrUser, password);
+      await ref.read(authStateProvider.notifier).login(emailOrUser, password);
 
       // Persist or remove remembered email
       try {
@@ -98,21 +100,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  void _fillDemo(String role, String email) {
-    setState(() {
-      _selectedDemoRole = role;
-      _emailController.text = email;
-      _passwordController.text = 'password123';
-      _error = null;
-    });
-  }
-
   void _redirectByRole(UserRole role) {
     switch (role) {
       case UserRole.bhw:
         context.go('/bhw');
+      case UserRole.nurse:
+        context.go('/nurse');
       case UserRole.admin:
-        context.go('/admin');
+        context.go('/admin/verify'); // one-time code first
       case UserRole.parent:
         context.go('/parent');
     }
@@ -121,19 +116,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final authState = ref.watch(authStateProvider);
+    final startupError = authState.whenOrNull(
+      error: (error, _) => error.toString().replaceFirst('Exception: ', ''),
+    );
+    final errorMessage = _error ?? startupError;
 
     return AuthLayout(
       title: 'Welcome Back',
       subtitle: 'Sign in to manage vaccine records.',
+      compactAtShortHeight: true,
       child: Form(
         key: _formKey,
+        autovalidateMode: _hasAttemptedSubmit
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Error banner
-            if (_error != null) ...[
+            if (errorMessage != null) ...[
               AlertStrip(
-                message: _error!,
+                message: errorMessage,
                 icon: Icons.error_outline_rounded,
                 color: AppColors.error,
                 bgColor: AppColors.errorLight,
@@ -141,118 +145,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 20),
             ],
 
-            // 1-Tap Quick Demo Role Selector
-            Row(
-              children: [
-                Container(
-                  width: 4,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Try a demo account',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Choose a role to fill demo details.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Demo Role Cards Row
-            Row(
-              children: [
-                Expanded(
-                  child: _DemoRoleCard(
-                    roleName: 'Parent',
-                    persona: 'Maria Santos',
-                    icon: Icons.family_restroom_rounded,
-                    color: const Color(0xFF8B5CF6),
-                    isSelected: _selectedDemoRole == 'Parent',
-                    onTap: () => _fillDemo('Parent', 'maria@email.com'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _DemoRoleCard(
-                    roleName: 'BHW',
-                    persona: 'Ana Reyes',
-                    icon: Icons.medical_services_rounded,
-                    color: AppColors.primary,
-                    isSelected: _selectedDemoRole == 'BHW',
-                    onTap: () => _fillDemo('BHW', 'ana.bhw@email.com'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _DemoRoleCard(
-                    roleName: 'Admin',
-                    persona: 'Carmen RHU',
-                    icon: Icons.shield_rounded,
-                    color: AppColors.success,
-                    isSelected: _selectedDemoRole == 'Admin',
-                    onTap: () => _fillDemo('Admin', 'admin@paketcare.gov'),
-                  ),
-                ),
-              ],
-            ),
-            if (_selectedDemoRole != null) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Demo credentials ready (password123)',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 24),
-            const Divider(height: 1),
-            const SizedBox(height: 20),
-
             // Email / Username Input
             AppTextField(
               label: 'Email or Username',
+              isRequired: true,
               controller: _emailController,
               hint: 'Email or username',
               prefixIcon: Icons.alternate_email_rounded,
               keyboardType: TextInputType.emailAddress,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
                   return 'Enter your email or username';
@@ -262,6 +165,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     !AdvanceEmailField.realEmailRegex.hasMatch(text)) {
                   return 'Enter a valid email address';
                 }
+                if (!text.contains('@') && text.length < 3) {
+                  return 'Username must be at least 3 characters';
+                }
                 return null;
               },
             ),
@@ -270,10 +176,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // Password Input
             AppTextField(
               label: 'Password',
+              isRequired: true,
               controller: _passwordController,
               hint: 'Password',
               obscureText: _obscurePassword,
               prefixIcon: Icons.lock_outline_rounded,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
               suffix: IconButton(
                 icon: Icon(
                   _obscurePassword
@@ -284,40 +194,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-              validator: (v) => v == null || v.isEmpty
-                  ? 'Enter your password'
-                  : null,
+              validator: (v) {
+                if (v == null || v.isEmpty) {
+                  return 'Enter your password';
+                }
+                if (v.length < 6) {
+                  return 'Password must be at least 6 characters';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 12),
 
             // Remember Me Toggle & Forgot Password Row
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: Checkbox(
-                    value: _rememberMe,
-                    activeColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: Checkbox(
+                        value: _rememberMe,
+                        activeColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        onChanged: (val) =>
+                            setState(() => _rememberMe = val ?? false),
+                      ),
                     ),
-                    onChanged: (val) =>
-                        setState(() => _rememberMe = val ?? false),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => setState(() => _rememberMe = !_rememberMe),
-                  child: Text(
-                    'Remember Me',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => setState(() => _rememberMe = !_rememberMe),
+                      child: Text(
+                        'Remember Me',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const Spacer(),
                 TextButton(
                   onPressed: () => context.push('/forgot-password'),
                   style: TextButton.styleFrom(
@@ -355,7 +279,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 child: const Text(
-                  'Create an Account (Parent or BHW)',
+                  'Create an Account',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -366,6 +290,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.security_rounded,
@@ -373,11 +298,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'DOH Data Privacy & Clinical Security Compliant',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
+                  Flexible(
+                    child: Text(
+                      'DOH Data Privacy & Clinical Security Compliant',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -390,107 +318,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 }
 
-class _DemoRoleCard extends StatelessWidget {
-  const _DemoRoleCard({
-    required this.roleName,
-    required this.persona,
-    required this.icon,
-    required this.color,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String roleName;
-  final String persona;
-  final IconData icon;
-  final Color color;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? color.withValues(alpha: isDark ? 0.22 : 0.12)
-                : (isDark
-                    ? theme.colorScheme.surfaceContainerHigh
-                    : Colors.white),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: isSelected ? color : theme.colorScheme.outlineVariant,
-              width: isSelected ? 2 : 1,
-            ),
-            boxShadow: [
-              if (isSelected && !isDark)
-                BoxShadow(
-                  color: color.withValues(alpha: 0.15),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 14, color: color),
-                  ),
-                  const Spacer(),
-                  if (isSelected)
-                    Icon(Icons.check_circle_rounded, size: 14, color: color),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                roleName,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: isSelected ? color : theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                persona,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// REGISTER SCREEN (MULTI-STEP WIZARD)
-// =============================================================================
-
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.isWebPlatform});
+
+  final bool? isWebPlatform;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -517,17 +348,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
-  UserRole _role = UserRole.parent;
+  late UserRole _role;
   final String _barangayId = LocationData.defaultBarangayId;
   String? _purokId = 'purok-brgy-mun-carmen-puyat-1';
   String? _purokName = 'Purok 1';
 
+  bool get _isWebPlatform => widget.isWebPlatform ?? kIsWeb;
+
   @override
   void initState() {
     super.initState();
-    final firstPurok =
-        LocationData.puroksForBarangay(LocationData.defaultBarangayId)
-            .firstOrNull;
+    _role = _isWebPlatform ? UserRole.bhw : UserRole.parent;
+    final firstPurok = LocationData.puroksForBarangay(
+      LocationData.defaultBarangayId,
+    ).firstOrNull;
     if (firstPurok != null) {
       _purokId = firstPurok.id;
       _purokName = firstPurok.name;
@@ -548,82 +382,44 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
+  /// Checks every field on the current step and lists all problems at once.
   bool _validateStep() {
+    final problems = <String>[];
     switch (_step) {
-      case 0:
-        // Role is always selected
-        return true;
       case 1:
         if (_firstNameController.text.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter your first name')),
-          );
-          return false;
+          problems.add('First name');
         }
         if (_lastNameController.text.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter your last name')),
-          );
-          return false;
+          problems.add('Last name');
         }
         final contact = _contactController.text.trim();
-        if (contact.length != 11 || !contact.startsWith('09')) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Enter a valid 11-digit mobile number',
-              ),
-            ),
-          );
-          return false;
+        if (!AppConstants.phoneRegex.hasMatch(contact)) {
+          problems.add('Mobile number (11 digits, starts with 09)');
         }
-        return true;
       case 2:
         final email = _emailController.text.trim();
         if (email.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Please enter an email address')),
-          );
-          return false;
-        }
-        if (!AdvanceEmailField.realEmailRegex.hasMatch(email)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Please enter a valid real email address (e.g. maria@email.com)',
-              ),
-            ),
-          );
-          return false;
+          problems.add('Email address');
+        } else if (!AdvanceEmailField.realEmailRegex.hasMatch(email)) {
+          problems.add('Valid email address (e.g. maria@email.com)');
         }
         if (_passwordController.text.length < 8) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Password must be at least 8 characters'),
-            ),
-          );
-          return false;
+          problems.add('Password (at least 8 characters)');
         }
-        if (_passwordController.text != _confirmController.text) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Passwords do not match')),
-          );
-          return false;
+        if (_confirmController.text.isEmpty) {
+          problems.add('Confirm password');
+        } else if (_passwordController.text != _confirmController.text) {
+          problems.add('Passwords must match');
         }
-        return true;
       case 3:
-        if (_purokId == null || _purokId!.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Select your Purok'),
-            ),
-          );
-          return false;
-        }
-        return true;
+        if (_purokId == null || _purokId!.isEmpty) problems.add('Purok');
       default:
-        return true;
+        break;
     }
+    if (problems.isEmpty) return true;
+    showFormWarning(context, problems);
+    return false;
   }
 
   void _next() {
@@ -661,7 +457,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
 
     try {
-      await ref.read(authStateProvider.notifier).register(
+      final created = await ref
+          .read(authStateProvider.notifier)
+          .register(
             fullName: fullName,
             contactNumber: _contactController.text.trim(),
             emailOrUsername: _emailController.text.trim(),
@@ -670,13 +468,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             barangayId: _barangayId,
             purokId: _purokId!,
           );
-      if (mounted) context.go(_role == UserRole.bhw ? '/bhw' : '/parent');
+      if (!mounted) return;
+      if (created.status != AccountStatus.active) {
+        final roleName = _role == UserRole.nurse
+            ? 'Nurse'
+            : 'Barangay Health Worker (BHW)';
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Registration submitted'),
+            content: Text(
+              'Your $roleName account is awaiting approval by the RHU '
+              'administrator. You can sign in once it is approved.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        if (mounted) context.go('/login');
+        return;
+      }
+      context.go(_role == UserRole.bhw ? '/bhw' : '/parent');
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-          ),
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
       }
     } finally {
@@ -691,11 +511,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness:
-            isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
@@ -705,7 +526,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             // Top Branded Header with Step Progress
             Container(
               width: double.infinity,
-              decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+              color: Theme.of(context).scaffoldBackgroundColor,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -722,18 +543,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         children: [
                           IconButton(
                             onPressed: _back,
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: Colors.white,
-                            ),
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded),
                           ),
                           const Expanded(
                             child: Text(
                               'Create Account',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -746,7 +563,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           currentStep: _step,
                           totalSteps: 4,
                           labels: _stepLabels,
-                          onDark: true,
                         ),
                       ),
                     ],
@@ -820,6 +636,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   // STEP 0: ROLE SELECTION
   // ---------------------------------------------------------------------------
   Widget _stepRole() {
+    final roles = _isWebPlatform
+        ? const [UserRole.bhw, UserRole.nurse]
+        : const [UserRole.parent];
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
       child: Column(
@@ -828,52 +647,78 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 8),
           Text(
             'Select your registration role',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
             'Choose how you will participate in the community immunization network:',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 20),
 
-          // Parent Role Option
-          _RoleOptionCard(
-            role: 'Parent / Caregiver',
-            subtitle:
-                'Access your child\'s digital health booklet, view upcoming DOH immunization milestones, and receive automated SMS reminders.',
-            icon: Icons.family_restroom_rounded,
-            color: const Color(0xFF8B5CF6),
-            isSelected: _role == UserRole.parent,
-            onTap: () => setState(() => _role = UserRole.parent),
-          ),
-          const SizedBox(height: 14),
-
-          // BHW Role Option
-          _RoleOptionCard(
-            role: 'Barangay Health Worker (BHW)',
-            subtitle:
-                'Register infants in your assigned Purok, record routine vaccines at doorstep visits, triage defaulters, and sync offline.',
-            icon: Icons.medical_services_rounded,
-            color: AppColors.primary,
-            isSelected: _role == UserRole.bhw,
-            onTap: () => setState(() => _role = UserRole.bhw),
-          ),
+          for (var index = 0; index < roles.length; index++) ...[
+            _registrationRoleOption(roles[index]),
+            if (index + 1 < roles.length) const SizedBox(height: 14),
+          ],
           const SizedBox(height: 20),
 
           AlertStrip(
-            message:
-                'Administrative accounts are provisioned exclusively by the Carmen Rural Health Unit for Barangay Puyat.',
+            message: _isWebPlatform
+                ? 'Self-registered BHW and nurse accounts need RHU administrator '
+                      'approval before sign-in. Admin accounts can only be '
+                      'created by an existing, verified administrator.'
+                : 'Parent and caregiver accounts are created in the mobile app. '
+                      'Staff accounts must register through the Flutter web system.',
             icon: Icons.shield_outlined,
             color: AppColors.info,
             bgColor: AppColors.infoLight,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _registrationRoleOption(UserRole role) {
+    final (title, subtitle, icon, color) = switch (role) {
+      UserRole.parent => (
+        'Parent / Caregiver',
+        'Access your child\'s digital health booklet, view upcoming DOH '
+            'immunization milestones, and receive automated SMS reminders.',
+        Icons.family_restroom_rounded,
+        AppColors.parentAccent,
+      ),
+      UserRole.bhw => (
+        'Barangay Health Worker (BHW)',
+        'Register infants in your assigned Purok, record routine vaccines at '
+            'doorstep visits, triage defaulters, and sync offline.',
+        Icons.medical_services_rounded,
+        AppColors.primary,
+      ),
+      UserRole.nurse => (
+        'Nurse',
+        'Record vaccine doses and maintain child immunization histories for '
+            'your health station.',
+        Icons.local_hospital_rounded,
+        AppColors.primary,
+      ),
+      UserRole.admin => throw ArgumentError.value(
+        role,
+        'role',
+        'Admin accounts are created by an existing administrator.',
+      ),
+    };
+
+    return _RoleOptionCard(
+      role: title,
+      subtitle: subtitle,
+      icon: icon,
+      color: color,
+      isSelected: _role == role,
+      onTap: () => setState(() => _role = role),
     );
   }
 
@@ -889,16 +734,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 8),
           Text(
             'Tell us about yourself',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
             'Names are recorded according to official civil registry records. Mobile number is used for automated SMS vaccine schedule alerts.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -935,16 +780,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 8),
           Text(
             'Set up your security credentials',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
             'Create a secure login for your mobile health session with verified email and strict security standards.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -1007,15 +852,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           Text(
             'Catchment Jurisdiction & Review',
             style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             'This application is exclusively designated for Barangay Puyat, Municipality of Carmen, Surigao del Sur. Please select your official Purok.',
             style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 18),
 
@@ -1023,11 +868,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [const Color(0xFFEFF6FF), const Color(0xFFDBEAFE)],
-              ),
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(
                 color: AppColors.primary.withValues(alpha: 0.35),
@@ -1062,15 +903,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.primary,
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
                             ),
                             child: const Text(
                               'OFFICIAL CATCHMENT',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.4,
                               ),
                             ),
@@ -1082,7 +924,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         'Barangay Puyat Health Station',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1122,7 +964,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           Text(
             'Registration Summary',
             style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
@@ -1151,7 +993,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const Divider(height: 16),
                 _ReviewRow(
                   label: 'Registered Name',
-                  value: formattedName.isNotEmpty ? formattedName : 'Not entered',
+                  value: formattedName.isNotEmpty
+                      ? formattedName
+                      : 'Not entered',
                   icon: Icons.person_outline_rounded,
                 ),
                 const Divider(height: 16),
@@ -1220,21 +1064,13 @@ class _RoleOptionCard extends StatelessWidget {
             color: isSelected
                 ? color.withValues(alpha: isDark ? 0.2 : 0.1)
                 : (isDark
-                    ? theme.colorScheme.surfaceContainerHigh
-                    : Colors.white),
+                      ? theme.colorScheme.surfaceContainerHigh
+                      : Colors.white),
             borderRadius: BorderRadius.circular(AppRadius.xl),
             border: Border.all(
               color: isSelected ? color : theme.colorScheme.outlineVariant,
               width: isSelected ? 2 : 1,
             ),
-            boxShadow: [
-              if (isSelected && !isDark)
-                BoxShadow(
-                  color: color.withValues(alpha: 0.15),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1259,7 +1095,7 @@ class _RoleOptionCard extends StatelessWidget {
                             role,
                             style: TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: isSelected
                                   ? color
                                   : theme.colorScheme.onSurface,
@@ -1325,10 +1161,7 @@ class _ReviewRow extends StatelessWidget {
         const Spacer(),
         Text(
           value.isNotEmpty ? value : '-',
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
         ),
       ],
     );
@@ -1348,9 +1181,11 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _controller = TextEditingController();
   bool _sent = false;
   bool _loading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -1359,94 +1194,345 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _send() async {
-    if (_controller.text.trim().isEmpty) return;
-    setState(() => _loading = true);
-    await ref.read(authServiceProvider).resetPassword(_controller.text.trim());
+    if (!_formKey.currentState!.validate()) return;
     setState(() {
-      _loading = false;
-      _sent = true;
+      _loading = true;
+      _error = null;
     });
+    try {
+      await ref
+          .read(authServiceProvider)
+          .resetPassword(_controller.text.trim());
+      if (mounted) setState(() => _sent = true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openWebRecovery() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final webRecoveryUrl = Uri.parse(
+        AppConfig.passwordRecoveryRedirectUrl,
+      ).replace(path: '/forgot-password', query: null, fragment: null);
+      final opened = await launchUrl(
+        webRecoveryUrl,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened) {
+        throw Exception('Unable to open the browser. Please try again.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWebPlatform = ref.read(authServiceProvider).isWebPlatform;
+    return AuthLayout(
+      title: 'Reset Password',
+      subtitle: isWebPlatform
+          ? 'Enter the email address linked to your PacketCare account.'
+          : 'Continue in your browser to request a secure reset link.',
+      child: isWebPlatform
+          ? Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_error != null) ...[
+                    AlertStrip(
+                      message: _error!,
+                      icon: Icons.error_outline_rounded,
+                      color: AppColors.error,
+                      bgColor: AppColors.errorLight,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.shield_rounded,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'If an account exists for this email, we will send a secure password reset link.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  AppTextField(
+                    label: 'Email address',
+                    isRequired: true,
+                    controller: _controller,
+                    hint: 'name@example.com',
+                    prefixIcon: Icons.mail_outline_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      final email = value?.trim() ?? '';
+                      if (email.isEmpty) return 'Enter your email address';
+                      if (!AdvanceEmailField.realEmailRegex.hasMatch(email)) {
+                        return 'Enter a valid email address';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  if (_sent) ...[
+                    AlertStrip(
+                      message:
+                          'If the address is registered, a reset link is on its way. Check your email inbox.',
+                      icon: Icons.check_circle_rounded,
+                      color: AppColors.success,
+                      bgColor: AppColors.successLight,
+                    ),
+                    const SizedBox(height: 20),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => context.go('/login'),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                        label: const Text('Return to Sign In'),
+                      ),
+                    ),
+                  ] else ...[
+                    PrimaryButton(
+                      label: 'Send Recovery Link',
+                      onPressed: _send,
+                      isLoading: _loading,
+                    ),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => context.pop(),
+                        child: const Text('Back to Sign In'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error != null) ...[
+                  AlertStrip(
+                    message: _error!,
+                    icon: Icons.error_outline_rounded,
+                    color: AppColors.error,
+                    bgColor: AppColors.errorLight,
+                  ),
+                  const SizedBox(height: 20),
+                ],
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        color: AppColors.primary,
+                        size: 24,
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'For security, request and open your reset email in the same browser. Continue to PacketCare web to start.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                PrimaryButton(
+                  label: 'Continue in Browser',
+                  onPressed: _openWebRecovery,
+                  isLoading: _loading,
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: TextButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('Back to Sign In'),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class ResetPasswordScreen extends ConsumerStatefulWidget {
+  const ResetPasswordScreen({super.key});
+
+  @override
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmationController = TextEditingController();
+  bool _loading = false;
+  bool _updated = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(authServiceProvider)
+          .updatePassword(newPassword: _passwordController.text);
+      await ref.read(authStateProvider.notifier).logout();
+      if (mounted) setState(() => _updated = true);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error
+              .toString()
+              .replaceFirst('Exception: ', '')
+              .replaceFirst('Bad state: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthLayout(
-      title: 'Reset Password',
-      subtitle:
-          'Enter your registered email or Philippine mobile number to receive a secure recovery code.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.3),
+      title: 'Set a new password',
+      subtitle: 'Choose a new password for your PacketCare account.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_error != null) ...[
+              AlertStrip(
+                message: _error!,
+                icon: Icons.error_outline_rounded,
+                color: AppColors.error,
+                bgColor: AppColors.errorLight,
               ),
-            ),
-            child: const Row(
-              children: [
-                Icon(
-                  Icons.shield_rounded,
-                  color: AppColors.primary,
-                  size: 24,
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'We will dispatch a secure 6-digit recovery code via SMS and email.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          AppTextField(
-            label: 'Email or Mobile Number',
-            controller: _controller,
-            hint: 'e.g. maria@email.com or 09171234567',
-            prefixIcon: Icons.mail_outline_rounded,
-          ),
-          const SizedBox(height: 24),
-          if (_sent) ...[
-            AlertStrip(
-              message:
-                  'Recovery instructions dispatched. Please check your SMS messages or email inbox.',
-              icon: Icons.check_circle_rounded,
-              color: AppColors.success,
-              bgColor: AppColors.successLight,
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: TextButton.icon(
+              const SizedBox(height: 20),
+            ],
+            if (_updated) ...[
+              const AlertStrip(
+                message: 'Password updated. You can now sign in.',
+                icon: Icons.check_circle_rounded,
+                color: AppColors.success,
+                bgColor: AppColors.successLight,
+              ),
+              const SizedBox(height: 20),
+              PrimaryButton(
+                label: 'Return to Sign In',
                 onPressed: () => context.go('/login'),
-                icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                label: const Text('Return to Sign In'),
               ),
-            ),
-          ] else ...[
-            PrimaryButton(
-              label: 'Send Recovery Code',
-              onPressed: _send,
-              isLoading: _loading,
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: TextButton(
-                onPressed: () => context.pop(),
-                child: const Text('Back to Sign In'),
+            ] else ...[
+              AppTextField(
+                label: 'New password',
+                controller: _passwordController,
+                obscureText: true,
+                isRequired: true,
+                validator: (value) {
+                  if ((value ?? '').length < 8) {
+                    return 'Password must be at least 8 characters';
+                  }
+                  return null;
+                },
               ),
-            ),
+              const SizedBox(height: 18),
+              AppTextField(
+                label: 'Confirm new password',
+                controller: _confirmationController,
+                obscureText: true,
+                isRequired: true,
+                validator: (value) {
+                  if ((value ?? '').isEmpty) {
+                    return 'Confirm your new password';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 24),
+              PrimaryButton(
+                label: 'Save New Password',
+                onPressed: _save,
+                isLoading: _loading,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

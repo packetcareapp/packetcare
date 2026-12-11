@@ -1,7 +1,11 @@
+import 'package:uuid/uuid.dart';
+
 import '../config/constants.dart';
 import '../models/models.dart';
 
 class ImmunizationScheduleService {
+  static const _uuid = Uuid();
+
   static List<ImmunizationSchedule> generateSchedules({
     required String childId,
     required DateTime dateOfBirth,
@@ -12,7 +16,7 @@ class ImmunizationScheduleService {
       final scheduledDate = dateOfBirth.add(Duration(days: vaccine.ageInDays));
       final status = computeStatus(scheduledDate, now);
       return ImmunizationSchedule(
-        id: 'sched-$childId-${vaccine.id}',
+        id: _uuid.v4(),
         childId: childId,
         vaccineId: vaccine.id,
         vaccineName: vaccine.displayName,
@@ -23,10 +27,18 @@ class ImmunizationScheduleService {
     }).toList();
   }
 
-  static VaccineStatus computeStatus(DateTime scheduledDate, DateTime now, {bool completed = false}) {
+  static VaccineStatus computeStatus(
+    DateTime scheduledDate,
+    DateTime now, {
+    bool completed = false,
+  }) {
     if (completed) return VaccineStatus.completed;
     final today = DateTime(now.year, now.month, now.day);
-    final scheduled = DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
+    final scheduled = DateTime(
+      scheduledDate.year,
+      scheduledDate.month,
+      scheduledDate.day,
+    );
     final diff = today.difference(scheduled).inDays;
 
     if (diff > AppConstants.dueWindowDays) return VaccineStatus.overdue;
@@ -75,7 +87,10 @@ class ImmunizationScheduleService {
             }
           }
           final newStatus = computeStatus(targetDate, currentNow);
-          final updated = s.copyWith(scheduledDate: targetDate, status: newStatus);
+          final updated = s.copyWith(
+            scheduledDate: targetDate,
+            status: newStatus,
+          );
           updatedMap[s.id] = updated;
         }
       }
@@ -84,7 +99,9 @@ class ImmunizationScheduleService {
     return schedules.map((s) => updatedMap[s.id] ?? s).toList();
   }
 
-  static VaccineStatus computeChildOverallStatus(List<ImmunizationSchedule> schedules) {
+  static VaccineStatus computeChildOverallStatus(
+    List<ImmunizationSchedule> schedules,
+  ) {
     if (schedules.isEmpty) return VaccineStatus.upcoming;
     if (schedules.any((s) => s.status == VaccineStatus.overdue)) {
       return VaccineStatus.overdue;
@@ -100,15 +117,26 @@ class ImmunizationScheduleService {
 
   static double computeProgress(List<ImmunizationSchedule> schedules) {
     if (schedules.isEmpty) return 0;
-    final completed = schedules.where((s) => s.status == VaccineStatus.completed).length;
+    final completed = schedules
+        .where((s) => s.status == VaccineStatus.completed)
+        .length;
     return (completed / schedules.length) * 100;
   }
 
-  static CoverageStats computeCoverageStats(List<ImmunizationSchedule> allSchedules, int childCount) {
-    final completed = allSchedules.where((s) => s.status == VaccineStatus.completed).length;
+  static CoverageStats computeCoverageStats(
+    List<ImmunizationSchedule> allSchedules,
+    int childCount,
+  ) {
+    final completed = allSchedules
+        .where((s) => s.status == VaccineStatus.completed)
+        .length;
     final due = allSchedules.where((s) => s.status == VaccineStatus.due).length;
-    final overdue = allSchedules.where((s) => s.status == VaccineStatus.overdue).length;
-    final upcoming = allSchedules.where((s) => s.status == VaccineStatus.upcoming).length;
+    final overdue = allSchedules
+        .where((s) => s.status == VaccineStatus.overdue)
+        .length;
+    final upcoming = allSchedules
+        .where((s) => s.status == VaccineStatus.upcoming)
+        .length;
     final total = allSchedules.length;
     return CoverageStats(
       totalChildren: childCount,

@@ -7,20 +7,34 @@ import 'package:intl/intl.dart';
 import '../config/app_theme.dart';
 import '../config/constants.dart';
 import '../data/locations/location_data.dart';
-import '../data/mock/mock_data.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import 'common_widgets.dart';
 import 'layout_widgets.dart';
 
-void showAddBhwDialog(BuildContext context, WidgetRef ref) {
+/// An existing, verified administrator creates staff accounts.
+void showAddStaffAccountDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  UserRole role = UserRole.bhw,
+}) {
+  final noun = switch (role) {
+    UserRole.bhw => 'BHW',
+    UserRole.nurse => 'Nurse',
+    UserRole.admin => 'Admin',
+    UserRole.parent => throw ArgumentError.value(
+      role,
+      'role',
+      'Administrators can only create staff accounts.',
+    ),
+  };
   final firstNameController = TextEditingController();
   final middleInitialController = TextEditingController();
   final lastNameController = TextEditingController();
   final suffixController = TextEditingController();
   final contactController = TextEditingController();
   final emailController = TextEditingController();
-  final passwordController = TextEditingController(text: 'password123');
+  final passwordController = TextEditingController();
   const selectedBarangayId = LocationData.defaultBarangayId;
   String? selectedPurokId = PuyatPuroks.list.first.id;
   final formKey = GlobalKey<FormState>();
@@ -35,8 +49,8 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
-            'Register New BHW',
+          title: Text(
+            'Register New $noun',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           content: Form(
@@ -56,7 +70,7 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                     const SizedBox(height: 12),
                   ],
                   NameFieldsGroup(
-                    sectionTitle: 'BHW Full Name',
+                    sectionTitle: '$noun Full Name',
                     firstNameController: firstNameController,
                     middleInitialController: middleInitialController,
                     lastNameController: lastNameController,
@@ -81,22 +95,43 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                   ),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primaryLight.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.location_city_rounded, color: AppColors.primary, size: 20),
+                        Icon(
+                          Icons.location_city_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text('Puyat, Carmen', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                              Text(
+                                'Barangay',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Text(
+                                'Puyat, Carmen',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -125,7 +160,11 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
               onPressed: loading
                   ? null
                   : () async {
-                      if (!formKey.currentState!.validate()) return;
+                      final missing = validateFormInline(formKey);
+                      if (missing != null) {
+                        setDialogState(() => error = missing);
+                        return;
+                      }
                       setDialogState(() {
                         loading = true;
                         error = null;
@@ -144,17 +183,18 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                               contactNumber: contactController.text.trim(),
                               emailOrUsername: emailController.text.trim(),
                               password: passwordController.text,
-                              role: UserRole.bhw,
+                              role: role,
                               barangayId: selectedBarangayId,
                               purokId: selectedPurokId ?? '',
+                              createdByAdmin: true,
                             );
                         ref.invalidate(usersProvider);
                         if (context.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
-                                'BHW account registered successfully',
+                                '$noun account registered successfully',
                               ),
                             ),
                           );
@@ -175,7 +215,7 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Register BHW'),
+                  : Text('Register $noun'),
             ),
           ],
         );
@@ -187,8 +227,7 @@ void showAddBhwDialog(BuildContext context, WidgetRef ref) {
 void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
   final nameParts = NameFieldsGroup.parseFullName(u.fullName);
   final firstNameController = TextEditingController(text: nameParts.first);
-  final middleInitialController =
-      TextEditingController(text: nameParts.middle);
+  final middleInitialController = TextEditingController(text: nameParts.middle);
   final lastNameController = TextEditingController(text: nameParts.last);
   final suffixController = TextEditingController(text: nameParts.suffix);
   final contactController = TextEditingController(text: u.contactNumber ?? '');
@@ -210,7 +249,7 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
-            'Edit ${u.role == UserRole.bhw ? "BHW" : "Parent"} Account',
+            'Edit ${u.role.label} Account',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
           ),
           content: Form(
@@ -270,22 +309,43 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                   ),
                   const SizedBox(height: 14),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primaryLight.withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: const Row(
                       children: [
-                        Icon(Icons.location_city_rounded, color: AppColors.primary, size: 20),
+                        Icon(
+                          Icons.location_city_rounded,
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
                         SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Barangay', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                              Text('Puyat, Carmen', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                              Text(
+                                'Barangay',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Text(
+                                'Puyat, Carmen',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -314,7 +374,11 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
               onPressed: loading
                   ? null
                   : () async {
-                      if (!formKey.currentState!.validate()) return;
+                      final missing = validateFormInline(formKey);
+                      if (missing != null) {
+                        setDialogState(() => error = missing);
+                        return;
+                      }
                       setDialogState(() {
                         loading = true;
                         error = null;
@@ -545,25 +609,43 @@ void showUserDetailsDialog(BuildContext context, WidgetRef ref, AppUser u) {
           },
         ),
         FilledButton.tonal(
-          onPressed: () {
+          onPressed: () async {
             final newStatus = u.status == AccountStatus.active
                 ? AccountStatus.disabled
                 : AccountStatus.active;
-            final idx = MockData.users.indexWhere((x) => x.id == u.id);
-            if (idx != -1) {
-              MockData.users[idx] = u.copyWith(status: newStatus);
-            }
-            ref.invalidate(usersProvider);
             Navigator.pop(ctx);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Account status changed to ${newStatus.name}'),
-              ),
-            );
+            try {
+              await ref
+                  .read(dataRepositoryProvider)
+                  .updateUser(u.copyWith(status: newStatus));
+              ref.invalidate(usersProvider);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      u.status == AccountStatus.pending
+                          ? '${u.fullName} approved'
+                          : 'Account status changed to ${newStatus.name}',
+                    ),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            }
           },
-          child: Text(
-            u.status == AccountStatus.active ? 'Deactivate' : 'Activate',
-          ),
+          child: Text(switch (u.status) {
+            AccountStatus.active => 'Deactivate',
+            AccountStatus.pending => 'Approve',
+            AccountStatus.disabled => 'Activate',
+          }),
         ),
       ],
     ),
@@ -617,9 +699,7 @@ void showAddBarangayDialog(BuildContext context, WidgetRef ref) {
             Navigator.pop(ctx);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text(
-                  'Only Barangay Puyat is supported.',
-                ),
+                content: Text('Only Barangay Puyat is supported.'),
               ),
             );
           },
@@ -655,8 +735,9 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -811,8 +892,7 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
                                     'Station: ${b.assignedBhw ?? "Unassigned BHW"}',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color:
-                                          theme.colorScheme.onSurfaceVariant,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -825,8 +905,9 @@ void showBarangayDetailSheet(BuildContext context, Barangay b) {
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.primaryLight,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.pill),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
                               ),
                               child: const Text(
                                 'Official Purok',
@@ -889,8 +970,9 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
   final childLast = TextEditingController(text: childNameParts.last);
   final childSuffix = TextEditingController(text: childNameParts.suffix);
 
-  final guardNameParts =
-      NameFieldsGroup.parseFullName(child.guardianName ?? '');
+  final guardNameParts = NameFieldsGroup.parseFullName(
+    child.guardianName ?? '',
+  );
   final guardFirst = TextEditingController(text: guardNameParts.first);
   final guardMiddle = TextEditingController(text: guardNameParts.middle);
   final guardLast = TextEditingController(text: guardNameParts.last);
@@ -902,6 +984,22 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
   final birthplaceController = TextEditingController(
     text: child.birthplace ?? '',
   );
+  final addressController = TextEditingController(text: child.address ?? '');
+  final motherController = TextEditingController(text: child.motherName ?? '');
+  final fatherController = TextEditingController(text: child.fatherName ?? '');
+  final heightController = TextEditingController(
+    text: child.birthHeightCm?.toString() ?? '',
+  );
+  final weightController = TextEditingController(
+    text: child.birthWeightKg?.toString() ?? '',
+  );
+  final healthCenterController = TextEditingController(
+    text: child.healthCenter ?? '',
+  );
+  final familyNoController = TextEditingController(
+    text: child.familyNumber ?? '',
+  );
+  String? linkedParentId = child.parentId;
   DateTime dob = child.dateOfBirth;
   String sex = child.sex;
   String? selectedPurokId = child.purokId ?? PuyatPuroks.list.first.id;
@@ -923,14 +1021,14 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
           ),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: SafeArea(
             top: false,
             child: Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom +
+                bottom:
+                    MediaQuery.of(context).viewInsets.bottom +
                     MediaQuery.of(context).padding.bottom,
               ),
               child: Column(
@@ -1057,8 +1155,97 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                             const SizedBox(height: 14),
                             AppTextField(
                               label: 'Birthplace',
+                              isRequired: true,
                               controller: birthplaceController,
-                              hint: 'e.g. Carmen RHU / Danao Provincial Hospital',
+                              hint:
+                                  'e.g. Carmen RHU / Danao Provincial Hospital',
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: 'Address',
+                              isRequired: true,
+                              controller: addressController,
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: "Mother's name",
+                              controller: motherController,
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: "Father's name",
+                              controller: fatherController,
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: AppTextField(
+                                    label: 'Birth height (cm)',
+                                    controller: heightController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: AppTextField(
+                                    label: 'Birth weight (kg)',
+                                    controller: weightController,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: 'Health center',
+                              isRequired: true,
+                              controller: healthCenterController,
+                            ),
+                            const SizedBox(height: 14),
+                            AppTextField(
+                              label: 'Family no.',
+                              controller: familyNoController,
+                            ),
+                            const SizedBox(height: 14),
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final parents =
+                                    ref
+                                        .watch(usersProvider(UserRole.parent))
+                                        .valueOrNull ??
+                                    const <AppUser>[];
+                                return DropdownButtonFormField<String?>(
+                                  initialValue: linkedParentId,
+                                  isExpanded: true,
+                                  decoration: const InputDecoration(
+                                    labelText:
+                                        'Linked parent account (view access)',
+                                  ),
+                                  items: [
+                                    const DropdownMenuItem<String?>(
+                                      value: null,
+                                      child: Text('Not linked'),
+                                    ),
+                                    for (final p in parents)
+                                      DropdownMenuItem<String?>(
+                                        value: p.id,
+                                        child: Text(
+                                          p.fullName,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (v) =>
+                                      setSheetState(() => linkedParentId = v),
+                                );
+                              },
                             ),
                             const SizedBox(height: 14),
                             Container(
@@ -1067,12 +1254,14 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                                 vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight
-                                    .withValues(alpha: 0.35),
+                                color: AppColors.primaryLight.withValues(
+                                  alpha: 0.35,
+                                ),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                  color: AppColors.primary
-                                      .withValues(alpha: 0.25),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                 ),
                               ),
                               child: const Row(
@@ -1126,7 +1315,11 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                               label: 'Save Changes',
                               isLoading: loading,
                               onPressed: () async {
-                                if (!formKey.currentState!.validate()) return;
+                                final missing = validateFormInline(formKey);
+                                if (missing != null) {
+                                  setSheetState(() => error = missing);
+                                  return;
+                                }
                                 setSheetState(() {
                                   loading = true;
                                   error = null;
@@ -1134,31 +1327,51 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                                 try {
                                   final formattedChild =
                                       NameFieldsGroup.formatFullName(
-                                    first: childFirst.text,
-                                    middle: childMiddle.text,
-                                    last: childLast.text,
-                                    suffix: childSuffix.text,
-                                  );
+                                        first: childFirst.text,
+                                        middle: childMiddle.text,
+                                        last: childLast.text,
+                                        suffix: childSuffix.text,
+                                      );
                                   final formattedGuard =
                                       NameFieldsGroup.formatFullName(
-                                    first: guardFirst.text,
-                                    middle: guardMiddle.text,
-                                    last: guardLast.text,
-                                    suffix: guardSuffix.text,
-                                  );
+                                        first: guardFirst.text,
+                                        middle: guardMiddle.text,
+                                        last: guardLast.text,
+                                        suffix: guardSuffix.text,
+                                      );
                                   final purokObj = PuyatPuroks.list
                                       .where((p) => p.id == selectedPurokId)
                                       .firstOrNull;
 
-                                  final updatedChild = child.copyWith(
+                                  String? clean(TextEditingController c) =>
+                                      c.text.trim().isEmpty
+                                      ? null
+                                      : c.text.trim();
+                                  final updatedChild = Child(
+                                    id: child.id,
+                                    parentId: linkedParentId,
+                                    registeredBy: child.registeredBy,
+                                    overallStatus: child.overallStatus,
+                                    createdAt: child.createdAt,
+                                    address: clean(addressController),
+                                    motherName: clean(motherController),
+                                    fatherName: clean(fatherController),
+                                    birthHeightCm: double.tryParse(
+                                      heightController.text.trim(),
+                                    ),
+                                    birthWeightKg: double.tryParse(
+                                      weightController.text.trim(),
+                                    ),
+                                    healthCenter: clean(healthCenterController),
+                                    familyNumber: clean(familyNoController),
                                     fullName: formattedChild,
                                     dateOfBirth: dob,
                                     sex: sex,
                                     guardianName: formattedGuard,
-                                    contactNumber:
-                                        contactController.text.trim(),
-                                    birthplace:
-                                        birthplaceController.text.trim(),
+                                    contactNumber: contactController.text
+                                        .trim(),
+                                    birthplace: birthplaceController.text
+                                        .trim(),
                                     barangayId: LocationData.defaultBarangayId,
                                     barangayName: 'Barangay Puyat',
                                     purokId: selectedPurokId,
@@ -1169,7 +1382,12 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
 
                                   await ref
                                       .read(dataRepositoryProvider)
-                                      .updateChild(updatedChild);
+                                      .updateChild(
+                                        updatedChild,
+                                        actor: ref
+                                            .read(authStateProvider)
+                                            .value!,
+                                      );
                                   ref.invalidate(childrenProvider);
                                   ref.invalidate(
                                     childProvider(updatedChild.id),
@@ -1211,59 +1429,6 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
   );
 }
 
-void showDeleteChildConfirmation(
-  BuildContext context,
-  WidgetRef ref,
-  Child child, {
-  VoidCallback? onDeleted,
-}) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: AppColors.error),
-          SizedBox(width: 8),
-          Text(
-            'Delete Child Record',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-          ),
-        ],
-      ),
-      content: Text(
-        'Are you sure you want to permanently delete the record for "${child.fullName}"?\n\nAll immunization schedules, vaccination history, and defaulter tracking for this child will be permanently removed.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: () async {
-            Navigator.pop(ctx);
-            await ref.read(dataRepositoryProvider).deleteChild(child.id);
-            ref.invalidate(childrenProvider);
-            ref.invalidate(childProvider(child.id));
-            ref.invalidate(coverageStatsProvider);
-            ref.invalidate(municipalCoverageProvider);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Record for "${child.fullName}" deleted'),
-                ),
-              );
-            }
-            onDeleted?.call();
-          },
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-}
-
 void showChildRecordsSheet(BuildContext context, WidgetRef ref, Child child) {
   final theme = Theme.of(context);
   showModalBottomSheet(
@@ -1285,8 +1450,7 @@ void showChildRecordsSheet(BuildContext context, WidgetRef ref, Child child) {
         ),
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
-          borderRadius:
-              const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1323,25 +1487,6 @@ void showChildRecordsSheet(BuildContext context, WidgetRef ref, Child child) {
                   ),
                 ),
                 StatusChip(status: child.overallStatus),
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Edit Child',
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    showEditChildSheet(context, ref, child);
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: AppColors.error,
-                  ),
-                  tooltip: 'Delete Child',
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    showDeleteChildConfirmation(context, ref, child);
-                  },
-                ),
               ],
             ),
             const SizedBox(height: 16),

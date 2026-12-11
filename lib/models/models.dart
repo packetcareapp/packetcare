@@ -41,7 +41,7 @@ class AppUser {
       username: json['username'] as String?,
       contactNumber:
           json['contact_number'] as String? ?? json['contactNumber'] as String?,
-      role: UserRoleExt.fromString(json['role'] as String? ?? 'parent'),
+      role: UserRoleExt.fromString(json['role'] as String?),
       barangayId:
           json['barangay_id'] as String? ?? json['barangayId'] as String?,
       purokId: json['purok_id'] as String? ?? json['purokId'] as String?,
@@ -136,6 +136,13 @@ class Child {
   final String? birthHistory;
   final String? guardianName;
   final String? contactNumber;
+  final String? address;
+  final String? motherName;
+  final String? fatherName;
+  final double? birthHeightCm;
+  final double? birthWeightKg;
+  final String? healthCenter;
+  final String? familyNumber;
   final VaccineStatus overallStatus;
   final DateTime createdAt;
 
@@ -154,9 +161,22 @@ class Child {
     this.birthHistory,
     this.guardianName,
     this.contactNumber,
+    this.address,
+    this.motherName,
+    this.fatherName,
+    this.birthHeightCm,
+    this.birthWeightKg,
+    this.healthCenter,
+    this.familyNumber,
     this.overallStatus = VaccineStatus.upcoming,
     required this.createdAt,
   });
+
+  static double? _parseDouble(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
+  }
 
   int get ageInMonths {
     final now = DateTime.now();
@@ -205,6 +225,21 @@ class Child {
           json['guardian_name'] as String? ?? json['guardianName'] as String?,
       contactNumber:
           json['contact_number'] as String? ?? json['contactNumber'] as String?,
+      address: json['address'] as String?,
+      motherName:
+          json['mother_name'] as String? ?? json['motherName'] as String?,
+      fatherName:
+          json['father_name'] as String? ?? json['fatherName'] as String?,
+      birthHeightCm: _parseDouble(
+        json['birth_height_cm'] ?? json['birthHeightCm'],
+      ),
+      birthWeightKg: _parseDouble(
+        json['birth_weight_kg'] ?? json['birthWeightKg'],
+      ),
+      healthCenter:
+          json['health_center'] as String? ?? json['healthCenter'] as String?,
+      familyNumber:
+          json['family_number'] as String? ?? json['familyNumber'] as String?,
       overallStatus: VaccineStatusExt.fromString(
         json['overall_status'] as String? ?? 'upcoming',
       ),
@@ -229,11 +264,26 @@ class Child {
     'birth_history': birthHistory,
     'guardian_name': guardianName,
     'contact_number': contactNumber,
+    'address': address,
+    'mother_name': motherName,
+    'father_name': fatherName,
+    'birth_height_cm': birthHeightCm,
+    'birth_weight_kg': birthWeightKg,
+    'health_center': healthCenter,
+    'family_number': familyNumber,
     'overall_status': overallStatus.value,
     'created_at': createdAt.toIso8601String(),
   };
 
+  /// Columns of the `children` table only. Display fields (barangay/purok
+  /// names, overall status) are derived and not stored.
+  Map<String, dynamic> toDbJson() => toJson()
+    ..remove('barangay_name')
+    ..remove('purok_name')
+    ..remove('overall_status');
+
   Child copyWith({
+    String? parentId,
     String? fullName,
     DateTime? dateOfBirth,
     String? sex,
@@ -245,10 +295,17 @@ class Child {
     String? birthHistory,
     String? guardianName,
     String? contactNumber,
+    String? address,
+    String? motherName,
+    String? fatherName,
+    double? birthHeightCm,
+    double? birthWeightKg,
+    String? healthCenter,
+    String? familyNumber,
     VaccineStatus? overallStatus,
   }) => Child(
     id: id,
-    parentId: parentId,
+    parentId: parentId ?? this.parentId,
     registeredBy: registeredBy,
     fullName: fullName ?? this.fullName,
     dateOfBirth: dateOfBirth ?? this.dateOfBirth,
@@ -261,6 +318,13 @@ class Child {
     birthHistory: birthHistory ?? this.birthHistory,
     guardianName: guardianName ?? this.guardianName,
     contactNumber: contactNumber ?? this.contactNumber,
+    address: address ?? this.address,
+    motherName: motherName ?? this.motherName,
+    fatherName: fatherName ?? this.fatherName,
+    birthHeightCm: birthHeightCm ?? this.birthHeightCm,
+    birthWeightKg: birthWeightKg ?? this.birthWeightKg,
+    healthCenter: healthCenter ?? this.healthCenter,
+    familyNumber: familyNumber ?? this.familyNumber,
     overallStatus: overallStatus ?? this.overallStatus,
     createdAt: createdAt,
   );
@@ -370,6 +434,12 @@ class ImmunizationSchedule {
     'remarks': remarks,
   };
 
+  /// Columns of the `immunization_schedules` table only (vaccine name and
+  /// age label come from the joined `vaccines` row).
+  Map<String, dynamic> toDbJson() => toJson()
+    ..remove('vaccine_name')
+    ..remove('recommended_age');
+
   ImmunizationSchedule copyWith({
     VaccineStatus? status,
     DateTime? scheduledDate,
@@ -413,6 +483,14 @@ class ImmunizationRecord {
   final SyncStatus syncStatus;
   final DateTime createdAt;
 
+  /// Set when a correction voids the entry. Clinical entries are never
+  /// deleted: a voided entry stays in history but no longer counts as an
+  /// administered dose.
+  final DateTime? voidedAt;
+  final String? voidReason;
+
+  bool get isVoided => voidedAt != null;
+
   const ImmunizationRecord({
     required this.id,
     required this.childId,
@@ -426,6 +504,8 @@ class ImmunizationRecord {
     this.remarks,
     this.syncStatus = SyncStatus.synced,
     required this.createdAt,
+    this.voidedAt,
+    this.voidReason,
   });
 
   factory ImmunizationRecord.fromJson(
@@ -452,6 +532,8 @@ class ImmunizationRecord {
     createdAt:
         DateTime.tryParse(json['created_at']?.toString() ?? '') ??
         DateTime.now(),
+    voidedAt: DateTime.tryParse(json['voided_at']?.toString() ?? ''),
+    voidReason: json['void_reason'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -467,7 +549,17 @@ class ImmunizationRecord {
     'remarks': remarks,
     'sync_status': syncStatus.name,
     'created_at': createdAt.toIso8601String(),
+    'voided_at': voidedAt?.toIso8601String(),
+    'void_reason': voidReason,
   };
+
+  /// Columns of the `immunization_records` table only. The local-only
+  /// 'offline' sync state is stored as 'pending'.
+  Map<String, dynamic> toDbJson() => toJson()
+    ..remove('vaccine_name')
+    ..['sync_status'] = syncStatus == SyncStatus.offline
+        ? SyncStatus.pending.name
+        : syncStatus.name;
 
   ImmunizationRecord copyWith({
     String? id,
@@ -482,6 +574,8 @@ class ImmunizationRecord {
     String? remarks,
     SyncStatus? syncStatus,
     DateTime? createdAt,
+    DateTime? voidedAt,
+    String? voidReason,
   }) => ImmunizationRecord(
     id: id ?? this.id,
     childId: childId ?? this.childId,
@@ -495,6 +589,8 @@ class ImmunizationRecord {
     remarks: remarks ?? this.remarks,
     syncStatus: syncStatus ?? this.syncStatus,
     createdAt: createdAt ?? this.createdAt,
+    voidedAt: voidedAt ?? this.voidedAt,
+    voidReason: voidReason ?? this.voidReason,
   );
 
   static SyncStatus _parseSync(String? value) {
@@ -509,6 +605,87 @@ class ImmunizationRecord {
         return SyncStatus.synced;
     }
   }
+}
+
+enum AmendmentAction { correction, reversal }
+
+/// Audit-trail entry for a change to a recorded vaccination: who made it,
+/// when, why, and the values before and after.
+class VaccinationAmendment {
+  final String id;
+  final String childId;
+  final String scheduleId;
+  final String vaccineId;
+  final String? vaccineName;
+  final AmendmentAction action;
+  final DateTime? previousDateGiven;
+  final DateTime? newDateGiven;
+  final String? previousRemarks;
+  final String? newRemarks;
+  final String reason;
+  final String amendedBy;
+  final String? amendedByName;
+  final DateTime amendedAt;
+
+  const VaccinationAmendment({
+    required this.id,
+    required this.childId,
+    required this.scheduleId,
+    required this.vaccineId,
+    this.vaccineName,
+    required this.action,
+    this.previousDateGiven,
+    this.newDateGiven,
+    this.previousRemarks,
+    this.newRemarks,
+    required this.reason,
+    required this.amendedBy,
+    this.amendedByName,
+    required this.amendedAt,
+  });
+
+  static DateTime? _date(dynamic v) =>
+      v == null ? null : DateTime.tryParse(v.toString());
+
+  factory VaccinationAmendment.fromJson(Map<String, dynamic> json) =>
+      VaccinationAmendment(
+        id: json['id'] as String,
+        childId: json['child_id'] as String,
+        scheduleId: json['schedule_id'] as String,
+        vaccineId: json['vaccine_id'] as String,
+        vaccineName: json['vaccine_name'] as String?,
+        action: (json['action'] as String?) == 'reversal'
+            ? AmendmentAction.reversal
+            : AmendmentAction.correction,
+        previousDateGiven: _date(json['previous_date_given']),
+        newDateGiven: _date(json['new_date_given']),
+        previousRemarks: json['previous_remarks'] as String?,
+        newRemarks: json['new_remarks'] as String?,
+        reason: json['reason'] as String? ?? '',
+        amendedBy: json['amended_by'] as String,
+        amendedByName: json['amended_by_name'] as String?,
+        amendedAt: _date(json['amended_at']) ?? DateTime.now(),
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'child_id': childId,
+    'schedule_id': scheduleId,
+    'vaccine_id': vaccineId,
+    'vaccine_name': vaccineName,
+    'action': action.name,
+    'previous_date_given': previousDateGiven
+        ?.toIso8601String()
+        .split('T')
+        .first,
+    'new_date_given': newDateGiven?.toIso8601String().split('T').first,
+    'previous_remarks': previousRemarks,
+    'new_remarks': newRemarks,
+    'reason': reason,
+    'amended_by': amendedBy,
+    'amended_by_name': amendedByName,
+    'amended_at': amendedAt.toIso8601String(),
+  };
 }
 
 class AppNotification {
@@ -577,18 +754,17 @@ class AppNotification {
     bool? isRead,
     DateTime? sentAt,
     DateTime? createdAt,
-  }) =>
-      AppNotification(
-        id: id ?? this.id,
-        userId: userId ?? this.userId,
-        childId: childId ?? this.childId,
-        title: title ?? this.title,
-        message: message ?? this.message,
-        type: type ?? this.type,
-        isRead: isRead ?? this.isRead,
-        sentAt: sentAt ?? this.sentAt,
-        createdAt: createdAt ?? this.createdAt,
-      );
+  }) => AppNotification(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    childId: childId ?? this.childId,
+    title: title ?? this.title,
+    message: message ?? this.message,
+    type: type ?? this.type,
+    isRead: isRead ?? this.isRead,
+    sentAt: sentAt ?? this.sentAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
 
   static NotificationType _parseType(String? value) {
     switch (value?.toLowerCase()) {
@@ -842,55 +1018,55 @@ class ServiceRequest {
   });
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) => ServiceRequest(
-        id: json['id'] as String,
-        referenceNumber: json['reference_number'] as String? ??
-            json['referenceNumber'] as String? ??
-            'PC-${json['id']}',
-        residentId:
-            json['resident_id'] as String? ?? json['residentId'] as String,
-        residentName:
-            json['resident_name'] as String? ?? json['residentName'] as String,
-        contactNumber: json['contact_number'] as String? ??
-            json['contactNumber'] as String?,
-        purokName:
-            json['purok_name'] as String? ?? json['purokName'] as String?,
-        childId: json['child_id'] as String? ?? json['childId'] as String?,
-        childName: json['child_name'] as String? ?? json['childName'] as String?,
-        type: ServiceRequestType.fromString(json['type'] as String?),
-        notes: json['notes'] as String? ?? '',
-        status: RequestStatus.fromString(json['status'] as String?),
-        staffNotes:
-            json['staff_notes'] as String? ?? json['staffNotes'] as String?,
-        rejectionReason: json['rejection_reason'] as String? ??
-            json['rejectionReason'] as String?,
-        assignedStaffName: json['assigned_staff_name'] as String? ??
-            json['assignedStaffName'] as String?,
-        submissionDate: DateTime.tryParse(
-                json['submission_date']?.toString() ?? '') ??
-            DateTime.now(),
-        lastUpdate:
-            DateTime.tryParse(json['last_update']?.toString() ?? '') ??
-                DateTime.now(),
-      );
+    id: json['id'] as String,
+    referenceNumber:
+        json['reference_number'] as String? ??
+        json['referenceNumber'] as String? ??
+        'PC-${json['id']}',
+    residentId: json['resident_id'] as String? ?? json['residentId'] as String,
+    residentName:
+        json['resident_name'] as String? ?? json['residentName'] as String,
+    contactNumber:
+        json['contact_number'] as String? ?? json['contactNumber'] as String?,
+    purokName: json['purok_name'] as String? ?? json['purokName'] as String?,
+    childId: json['child_id'] as String? ?? json['childId'] as String?,
+    childName: json['child_name'] as String? ?? json['childName'] as String?,
+    type: ServiceRequestType.fromString(json['type'] as String?),
+    notes: json['notes'] as String? ?? '',
+    status: RequestStatus.fromString(json['status'] as String?),
+    staffNotes: json['staff_notes'] as String? ?? json['staffNotes'] as String?,
+    rejectionReason:
+        json['rejection_reason'] as String? ??
+        json['rejectionReason'] as String?,
+    assignedStaffName:
+        json['assigned_staff_name'] as String? ??
+        json['assignedStaffName'] as String?,
+    submissionDate:
+        DateTime.tryParse(json['submission_date']?.toString() ?? '') ??
+        DateTime.now(),
+    lastUpdate:
+        DateTime.tryParse(json['last_update']?.toString() ?? '') ??
+        DateTime.now(),
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'reference_number': referenceNumber,
-        'resident_id': residentId,
-        'resident_name': residentName,
-        'contact_number': contactNumber,
-        'purok_name': purokName,
-        'child_id': childId,
-        'child_name': childName,
-        'type': type.name,
-        'notes': notes,
-        'status': status.name,
-        'staff_notes': staffNotes,
-        'rejection_reason': rejectionReason,
-        'assigned_staff_name': assignedStaffName,
-        'submission_date': submissionDate.toIso8601String(),
-        'last_update': lastUpdate.toIso8601String(),
-      };
+    'id': id,
+    'reference_number': referenceNumber,
+    'resident_id': residentId,
+    'resident_name': residentName,
+    'contact_number': contactNumber,
+    'purok_name': purokName,
+    'child_id': childId,
+    'child_name': childName,
+    'type': type.name,
+    'notes': notes,
+    'status': status.name,
+    'staff_notes': staffNotes,
+    'rejection_reason': rejectionReason,
+    'assigned_staff_name': assignedStaffName,
+    'submission_date': submissionDate.toIso8601String(),
+    'last_update': lastUpdate.toIso8601String(),
+  };
 
   ServiceRequest copyWith({
     String? id,
@@ -909,25 +1085,24 @@ class ServiceRequest {
     String? assignedStaffName,
     DateTime? submissionDate,
     DateTime? lastUpdate,
-  }) =>
-      ServiceRequest(
-        id: id ?? this.id,
-        referenceNumber: referenceNumber ?? this.referenceNumber,
-        residentId: residentId ?? this.residentId,
-        residentName: residentName ?? this.residentName,
-        contactNumber: contactNumber ?? this.contactNumber,
-        purokName: purokName ?? this.purokName,
-        childId: childId ?? this.childId,
-        childName: childName ?? this.childName,
-        type: type ?? this.type,
-        notes: notes ?? this.notes,
-        status: status ?? this.status,
-        staffNotes: staffNotes ?? this.staffNotes,
-        rejectionReason: rejectionReason ?? this.rejectionReason,
-        assignedStaffName: assignedStaffName ?? this.assignedStaffName,
-        submissionDate: submissionDate ?? this.submissionDate,
-        lastUpdate: lastUpdate ?? this.lastUpdate,
-      );
+  }) => ServiceRequest(
+    id: id ?? this.id,
+    referenceNumber: referenceNumber ?? this.referenceNumber,
+    residentId: residentId ?? this.residentId,
+    residentName: residentName ?? this.residentName,
+    contactNumber: contactNumber ?? this.contactNumber,
+    purokName: purokName ?? this.purokName,
+    childId: childId ?? this.childId,
+    childName: childName ?? this.childName,
+    type: type ?? this.type,
+    notes: notes ?? this.notes,
+    status: status ?? this.status,
+    staffNotes: staffNotes ?? this.staffNotes,
+    rejectionReason: rejectionReason ?? this.rejectionReason,
+    assignedStaffName: assignedStaffName ?? this.assignedStaffName,
+    submissionDate: submissionDate ?? this.submissionDate,
+    lastUpdate: lastUpdate ?? this.lastUpdate,
+  );
 }
 
 enum AnnouncementPriority { normal, urgent, emergency }
@@ -965,30 +1140,33 @@ class BarangayAnnouncement {
           (p) => p.name == json['priority'],
           orElse: () => AnnouncementPriority.normal,
         ),
-        authorName: json['author_name'] as String? ??
+        authorName:
+            json['author_name'] as String? ??
             json['authorName'] as String? ??
             'Barangay Puyat Council',
         isPublished:
-            json['is_published'] as bool? ?? json['isPublished'] as bool? ?? true,
+            json['is_published'] as bool? ??
+            json['isPublished'] as bool? ??
+            true,
         createdAt:
             DateTime.tryParse(json['created_at']?.toString() ?? '') ??
-                DateTime.now(),
+            DateTime.now(),
         updatedAt: json['updated_at'] != null
             ? DateTime.tryParse(json['updated_at'].toString())
             : null,
       );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'content': content,
-        'category': category,
-        'priority': priority.name,
-        'author_name': authorName,
-        'is_published': isPublished,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'title': title,
+    'content': content,
+    'category': category,
+    'priority': priority.name,
+    'author_name': authorName,
+    'is_published': isPublished,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   BarangayAnnouncement copyWith({
     String? id,
@@ -1000,17 +1178,15 @@ class BarangayAnnouncement {
     bool? isPublished,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) =>
-      BarangayAnnouncement(
-        id: id ?? this.id,
-        title: title ?? this.title,
-        content: content ?? this.content,
-        category: category ?? this.category,
-        priority: priority ?? this.priority,
-        authorName: authorName ?? this.authorName,
-        isPublished: isPublished ?? this.isPublished,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  }) => BarangayAnnouncement(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    content: content ?? this.content,
+    category: category ?? this.category,
+    priority: priority ?? this.priority,
+    authorName: authorName ?? this.authorName,
+    isPublished: isPublished ?? this.isPublished,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 }
-

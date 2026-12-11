@@ -86,10 +86,8 @@ class LocationData {
       final brgys = barangaysForMunicipality(mun.id);
       final avgCoverage = brgys.isEmpty
           ? mun.currentCoverage
-          : brgys
-                  .map((b) => b.coveragePercent ?? 0)
-                  .reduce((a, b) => a + b) /
-              brgys.length;
+          : brgys.map((b) => b.coveragePercent ?? 0).reduce((a, b) => a + b) /
+                brgys.length;
       final totalChildren = brgys.fold<int>(
         0,
         (sum, b) => sum + (b.childCount ?? 0),
