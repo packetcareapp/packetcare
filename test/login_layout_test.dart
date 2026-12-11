@@ -5,6 +5,17 @@ import 'package:paket_care/screens/auth/auth_screens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('login account button uses a role-neutral label', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: LoginScreen())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create an Account'), findsOneWidget);
+    expect(find.text('Create an Account (Parent or BHW)'), findsNothing);
+  });
+
   testWidgets('short phone login keeps the sign-in action in view', (
     tester,
   ) async {

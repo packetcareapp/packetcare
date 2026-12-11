@@ -277,7 +277,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 child: const Text(
-                  'Create an Account (Parent or BHW)',
+                  'Create an Account',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
