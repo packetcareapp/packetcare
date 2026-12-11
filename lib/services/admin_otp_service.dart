@@ -29,6 +29,11 @@ class OtpException implements Exception {
   String toString() => message;
 }
 
+class OtpCooldownException extends OtpException {
+  final Duration retryAfter;
+  const OtpCooldownException(super.message, {required this.retryAfter});
+}
+
 /// Second sign-in step for administrator accounts: a 6-digit code sent by
 /// SMS or email.
 ///
@@ -86,26 +91,37 @@ class AdminOtpService {
           'PacketCare server is not configured for this build.',
         );
       }
-      final res = await Supabase.instance.client.functions.invoke(
-        'admin-otp',
-        body: {'channel': channel.name},
-      );
-      final data = res.data is Map ? res.data as Map : const {};
-      if (res.status != 200) {
-        throw OtpException(
-          data['error'] as String? ?? 'The code could not be sent.',
+      try {
+        final res = await Supabase.instance.client.functions.invoke(
+          'admin-otp',
+          body: {'channel': channel.name},
         );
+        final data = res.data is Map ? res.data as Map : const {};
+        if (res.status != 200) {
+          throw OtpException(
+            data['error'] as String? ?? 'The code could not be sent.',
+          );
+        }
+        return OtpRequestResult(
+          destination: data['destination'] as String? ?? '',
+          expiresAt:
+              DateTime.tryParse('${data['expires_at']}') ?? t.add(validFor),
+        );
+      } on FunctionException catch (e) {
+        if (e.status != 429) rethrow;
+        final message = _functionErrorMessage(e);
+        final retryAfter = _retryAfterFromMessage(message);
+        if (retryAfter != null) {
+          throw OtpCooldownException(message, retryAfter: retryAfter);
+        }
+        throw OtpException(message);
       }
-      return OtpRequestResult(
-        destination: data['destination'] as String? ?? '',
-        expiresAt:
-            DateTime.tryParse('${data['expires_at']}') ?? t.add(validFor),
-      );
     }
 
     if (_lastSentAt != null && t.difference(_lastSentAt!) < resendAfter) {
-      throw const OtpException(
+      throw OtpCooldownException(
         'Please wait 30 seconds before requesting another code.',
+        retryAfter: resendAfter - t.difference(_lastSentAt!),
       );
     }
     _code = List.generate(codeLength, (_) => _random.nextInt(10)).join();
@@ -182,5 +198,28 @@ class AdminOtpService {
     _expiresAt = null;
     _lastSentAt = null;
     _attempts = 0;
+  }
+
+  static String _functionErrorMessage(FunctionException error) {
+    final details = error.details;
+    if (details is Map) {
+      final message = details['error'] ?? details['message'];
+      if (message != null && message.toString().trim().isNotEmpty) {
+        return message.toString();
+      }
+    } else if (details is String && details.trim().isNotEmpty) {
+      return details;
+    }
+    return error.reasonPhrase ?? 'The code could not be sent.';
+  }
+
+  static Duration? _retryAfterFromMessage(String message) {
+    final match = RegExp(
+      r'Please wait (\d+) seconds? before requesting another code',
+      caseSensitive: false,
+    ).firstMatch(message);
+    final seconds = int.tryParse(match?.group(1) ?? '');
+    if (seconds == null || seconds <= 0) return null;
+    return Duration(seconds: seconds);
   }
 }

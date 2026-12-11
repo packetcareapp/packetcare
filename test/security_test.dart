@@ -369,6 +369,33 @@ void main() {
       expect(find.byType(AdminOtpScreen), findsNothing);
     });
 
+    testWidgets('resend cooldown shows a countdown instead of an error', (
+      tester,
+    ) async {
+      final otpService = AdminOtpService();
+      final admin = _user(UserRole.admin);
+      final channel =
+          AdminOtpService.destinationFor(admin, OtpChannel.sms) == null
+          ? OtpChannel.email
+          : OtpChannel.sms;
+      await otpService.requestCode(admin, channel);
+
+      await pumpAs(tester, UserRole.admin, otpService: otpService);
+      await tester.tap(find.text('Send code'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your next code is almost ready'), findsOneWidget);
+      expect(find.textContaining('Please wait 30 seconds'), findsNothing);
+      expect(find.text('Send code in 00:30'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Send code in 00:29'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 29));
+      expect(find.text('Your next code is almost ready'), findsNothing);
+      expect(find.text('Send code'), findsOneWidget);
+    });
+
     testWidgets('other roles never see the code screen', (tester) async {
       await pumpAs(tester, UserRole.nurse);
       expect(find.byType(AdminOtpScreen), findsNothing);
