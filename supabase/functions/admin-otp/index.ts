@@ -61,17 +61,24 @@ Deno.serve(async (req) => {
   let sent = false;
   if (channel === "sms") {
     const key = Deno.env.get("SEMAPHORE_API_KEY");
-    if (key) {
+    if (!key) {
+      console.error("admin-otp: SEMAPHORE_API_KEY is not configured");
+    } else {
       const res = await fetch("https://api.semaphore.co/api/v4/messages", {
         method: "POST",
         body: new URLSearchParams({ apikey: key, number: destination, message: text }),
       });
       sent = res.ok;
+      if (!res.ok) {
+        console.error("admin-otp: Semaphore rejected the SMS", res.status);
+      }
     }
   } else {
     const key = Deno.env.get("RESEND_API_KEY");
     const from = Deno.env.get("OTP_EMAIL_FROM");
-    if (key && from) {
+    if (!key || !from) {
+      console.error("admin-otp: email delivery secrets are not configured");
+    } else {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -83,6 +90,9 @@ Deno.serve(async (req) => {
         }),
       });
       sent = res.ok;
+      if (!res.ok) {
+        console.error("admin-otp: Resend rejected the email", res.status);
+      }
     }
   }
   if (!sent) {

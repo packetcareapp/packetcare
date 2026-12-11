@@ -108,8 +108,10 @@ class AdminOtpService {
               DateTime.tryParse('${data['expires_at']}') ?? t.add(validFor),
         );
       } on FunctionException catch (e) {
-        if (e.status != 429) rethrow;
         final message = _functionErrorMessage(e);
+        if (e.status != 429) {
+          throw OtpException(message);
+        }
         final retryAfter = _retryAfterFromMessage(message);
         if (retryAfter != null) {
           throw OtpCooldownException(message, retryAfter: retryAfter);
