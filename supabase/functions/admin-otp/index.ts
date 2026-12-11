@@ -75,7 +75,11 @@ Deno.serve(async (req) => {
     }
   } else {
     const key = Deno.env.get("RESEND_API_KEY");
-    const from = Deno.env.get("OTP_EMAIL_FROM");
+    const configuredFrom = Deno.env.get("OTP_EMAIL_FROM");
+    const from = !configuredFrom ||
+      configuredFrom.toLowerCase().includes("@gmail.com")
+      ? "PacketCare <onboarding@resend.dev>"
+      : configuredFrom;
     if (!key || !from) {
       console.error("admin-otp: email delivery secrets are not configured");
     } else {
