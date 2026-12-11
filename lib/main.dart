@@ -22,8 +22,8 @@ Future<void> main() async {
       isReleaseMode: true,
       supabaseUrl: AppConfig.supabaseUrl,
       supabaseAnonKey: AppConfig.supabaseAnonKey,
-      explicitMockDataOverride: const bool.hasEnvironment('USE_MOCK_DATA')
-          ? const bool.fromEnvironment('USE_MOCK_DATA')
+      explicitMockDataOverride: const bool.hasEnvironment('ENABLE_TEST_FIXTURES')
+          ? const bool.fromEnvironment('ENABLE_TEST_FIXTURES')
           : null,
     );
     if (configIssues.isNotEmpty) {
@@ -90,13 +90,15 @@ Future<void> main() async {
     );
   } catch (_) {}
 
-  // Load offline persisted data safely with timeout
-  try {
-    await DataRepository().loadPersistedData().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => false,
-    );
-  } catch (_) {}
+  // Load offline persisted test fixtures only when test-fixture mode is enabled.
+  if (AppConfig.useMockData) {
+    try {
+      await DataRepository().loadPersistedData().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+    } catch (_) {}
+  }
 
   runApp(
     ProviderScope(

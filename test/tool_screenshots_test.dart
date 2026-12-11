@@ -177,6 +177,13 @@ void main() {
     await _shot(tester, 'login_light', const LoginScreen(), inScaffold: false);
     await _shot(
       tester,
+      'login_compact',
+      const LoginScreen(),
+      inScaffold: false,
+      size: const Size(390, 600),
+    );
+    await _shot(
+      tester,
       'login_dark',
       const LoginScreen(),
       inScaffold: false,

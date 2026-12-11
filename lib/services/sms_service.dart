@@ -10,7 +10,7 @@ class SmsService {
     required String message,
   }) async {
     if (AppConfig.semaphoreApiKey == 'YOUR_SEMAPHORE_API_KEY') {
-      return true; // Mock success when API not configured
+      return AppConfig.useMockData;
     }
 
     try {

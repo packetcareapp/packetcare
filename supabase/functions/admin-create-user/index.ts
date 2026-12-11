@@ -1,4 +1,4 @@
-// Lets a verified administrator create BHW or Nurse accounts without
+// Lets a verified administrator create staff accounts without
 // signing out of their own session. Runs with the service role on the
 // server; the app never holds that key.
 import {
@@ -31,8 +31,8 @@ Deno.serve(async (req) => {
 
   const b = await req.json().catch(() => ({}));
   const role = String(b.role ?? "");
-  if (role !== "bhw" && role !== "nurse") {
-    return json({ error: "Role must be BHW or Nurse." }, 400);
+  if (role !== "bhw" && role !== "nurse" && role !== "admin") {
+    return json({ error: "Role must be BHW, Nurse, or Admin." }, 400);
   }
   const fullName = String(b.full_name ?? "").trim();
   const email = String(b.email ?? "").trim().toLowerCase();

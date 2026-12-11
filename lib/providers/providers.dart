@@ -156,14 +156,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
     try {
       final user = await _auth.getCurrentUser().timeout(
         const Duration(seconds: 2),
-        onTimeout: () => null,
       );
       if (user != null) {
         NotificationService.subscribeToUser(user.id);
       }
       state = AsyncValue.data(user);
-    } catch (_) {
-      state = const AsyncValue.data(null);
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
     }
   }
 

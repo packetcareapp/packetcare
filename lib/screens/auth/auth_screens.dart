@@ -1,10 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
@@ -114,10 +114,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final authState = ref.watch(authStateProvider);
+    final startupError = authState.whenOrNull(
+      error: (error, _) => error.toString().replaceFirst('Exception: ', ''),
+    );
+    final errorMessage = _error ?? startupError;
 
     return AuthLayout(
       title: 'Welcome Back',
       subtitle: 'Sign in to manage vaccine records.',
+      compactAtShortHeight: true,
       child: Form(
         key: _formKey,
         autovalidateMode: _hasAttemptedSubmit
@@ -127,35 +133,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Error banner
-            if (_error != null) ...[
+            if (errorMessage != null) ...[
               AlertStrip(
-                message: _error!,
+                message: errorMessage,
                 icon: Icons.error_outline_rounded,
                 color: AppColors.error,
                 bgColor: AppColors.errorLight,
               ),
               const SizedBox(height: 20),
-            ],
-
-            if (AppConfig.isDemoBuild) ...[
-              // Rehearsal build notice (no accounts or passwords shown).
-              Row(
-                children: [
-                  Icon(
-                    Icons.science_outlined,
-                    size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Demo build · sample data only',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
             ],
 
             // Email / Username Input
@@ -220,33 +205,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 12),
 
             // Remember Me Toggle & Forgot Password Row
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: Checkbox(
-                    value: _rememberMe,
-                    activeColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: Checkbox(
+                        value: _rememberMe,
+                        activeColor: AppColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        onChanged: (val) =>
+                            setState(() => _rememberMe = val ?? false),
+                      ),
                     ),
-                    onChanged: (val) =>
-                        setState(() => _rememberMe = val ?? false),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => setState(() => _rememberMe = !_rememberMe),
-                  child: Text(
-                    'Remember Me',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => setState(() => _rememberMe = !_rememberMe),
+                      child: Text(
+                        'Remember Me',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const Spacer(),
                 TextButton(
                   onPressed: () => context.push('/forgot-password'),
                   style: TextButton.styleFrom(
@@ -324,7 +317,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 }
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.isWebPlatform});
+
+  final bool? isWebPlatform;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -351,14 +346,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
 
-  UserRole _role = UserRole.parent;
+  late UserRole _role;
   final String _barangayId = LocationData.defaultBarangayId;
   String? _purokId = 'purok-brgy-mun-carmen-puyat-1';
   String? _purokName = 'Purok 1';
 
+  bool get _isWebPlatform => widget.isWebPlatform ?? kIsWeb;
+
   @override
   void initState() {
     super.initState();
+    _role = _isWebPlatform ? UserRole.bhw : UserRole.parent;
     final firstPurok = LocationData.puroksForBarangay(
       LocationData.defaultBarangayId,
     ).firstOrNull;
@@ -470,13 +468,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       if (!mounted) return;
       if (created.status != AccountStatus.active) {
+        final roleName = _role == UserRole.nurse
+            ? 'Nurse'
+            : 'Barangay Health Worker (BHW)';
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Registration submitted'),
-            content: const Text(
-              'Your Barangay Health Worker account is awaiting approval by '
-              'the RHU administrator. You can sign in once it is approved.',
+            content: Text(
+              'Your $roleName account is awaiting approval by the RHU '
+              'administrator. You can sign in once it is approved.',
             ),
             actions: [
               FilledButton(
@@ -633,6 +634,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   // STEP 0: ROLE SELECTION
   // ---------------------------------------------------------------------------
   Widget _stepRole() {
+    final roles = _isWebPlatform
+        ? const [UserRole.bhw, UserRole.nurse]
+        : const [UserRole.parent];
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
       child: Column(
@@ -654,39 +658,65 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Parent Role Option
-          _RoleOptionCard(
-            role: 'Parent / Caregiver',
-            subtitle:
-                'Access your child\'s digital health booklet, view upcoming DOH immunization milestones, and receive automated SMS reminders.',
-            icon: Icons.family_restroom_rounded,
-            color: AppColors.parentAccent,
-            isSelected: _role == UserRole.parent,
-            onTap: () => setState(() => _role = UserRole.parent),
-          ),
-          const SizedBox(height: 14),
-
-          // BHW Role Option
-          _RoleOptionCard(
-            role: 'Barangay Health Worker (BHW)',
-            subtitle:
-                'Register infants in your assigned Purok, record routine vaccines at doorstep visits, triage defaulters, and sync offline.',
-            icon: Icons.medical_services_rounded,
-            color: AppColors.primary,
-            isSelected: _role == UserRole.bhw,
-            onTap: () => setState(() => _role = UserRole.bhw),
-          ),
+          for (var index = 0; index < roles.length; index++) ...[
+            _registrationRoleOption(roles[index]),
+            if (index + 1 < roles.length) const SizedBox(height: 14),
+          ],
           const SizedBox(height: 20),
 
           AlertStrip(
-            message:
-                'Administrative accounts are provisioned exclusively by the Carmen Rural Health Unit for Barangay Puyat.',
+            message: _isWebPlatform
+                ? 'Self-registered BHW and nurse accounts need RHU administrator '
+                      'approval before sign-in. Admin accounts can only be '
+                      'created by an existing, verified administrator.'
+                : 'Parent and caregiver accounts are created in the mobile app. '
+                      'Staff accounts must register through the Flutter web system.',
             icon: Icons.shield_outlined,
             color: AppColors.info,
             bgColor: AppColors.infoLight,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _registrationRoleOption(UserRole role) {
+    final (title, subtitle, icon, color) = switch (role) {
+      UserRole.parent => (
+        'Parent / Caregiver',
+        'Access your child\'s digital health booklet, view upcoming DOH '
+            'immunization milestones, and receive automated SMS reminders.',
+        Icons.family_restroom_rounded,
+        AppColors.parentAccent,
+      ),
+      UserRole.bhw => (
+        'Barangay Health Worker (BHW)',
+        'Register infants in your assigned Purok, record routine vaccines at '
+            'doorstep visits, triage defaulters, and sync offline.',
+        Icons.medical_services_rounded,
+        AppColors.primary,
+      ),
+      UserRole.nurse => (
+        'Nurse',
+        'Record vaccine doses and maintain child immunization histories for '
+            'your health station.',
+        Icons.local_hospital_rounded,
+        AppColors.primary,
+      ),
+      UserRole.admin => throw ArgumentError.value(
+        role,
+        'role',
+        'Admin accounts are created by an existing administrator.',
+      ),
+    };
+
+    return _RoleOptionCard(
+      role: title,
+      subtitle: subtitle,
+      icon: icon,
+      color: color,
+      isSelected: _role == role,
+      onTap: () => setState(() => _role = role),
     );
   }
 

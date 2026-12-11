@@ -7,12 +7,28 @@ import 'package:paket_care/data/mock/mock_data.dart';
 import 'package:paket_care/models/models.dart';
 import 'package:paket_care/providers/providers.dart';
 import 'package:paket_care/router/app_router.dart';
+import 'package:paket_care/screens/admin/admin_screens.dart';
 import 'package:paket_care/screens/auth/admin_otp_screen.dart';
 import 'package:paket_care/services/admin_otp_service.dart';
 import 'package:paket_care/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 AppUser _user(UserRole r) => MockData.users.firstWhere((u) => u.role == r);
+
+class _SpyOtpService extends AdminOtpService {
+  String? lastCode;
+
+  @override
+  Future<OtpRequestResult> requestCode(
+    AppUser admin,
+    OtpChannel channel, {
+    DateTime? now,
+  }) async {
+    final res = await super.requestCode(admin, channel, now: now);
+    lastCode = res.demoCode;
+    return res;
+  }
+}
 
 class _MockAuth extends StateNotifier<AsyncValue<AppUser?>>
     implements AuthNotifier {
@@ -58,7 +74,11 @@ void main() {
       await expectLater(
         s.verify(r.demoCode!, now: t0),
         throwsA(
-          isA<OtpException>().having((e) => e.message, 'm', contains('Too many')),
+          isA<OtpException>().having(
+            (e) => e.message,
+            'm',
+            contains('Too many'),
+          ),
         ),
       );
     });
@@ -102,12 +122,15 @@ void main() {
 
     test('masking', () {
       expect(AdminOtpService.maskPhone('09171234567'), '•••••••4567');
-      expect(AdminOtpService.maskEmail('admin@paketcare.gov'), 'a••••@paketcare.gov');
+      expect(
+        AdminOtpService.maskEmail('admin@paketcare.gov'),
+        'a••••@paketcare.gov',
+      );
     });
   });
 
   group('Login no longer has demo shortcuts', () {
-    final auth = AuthService();
+    final auth = AuthService(isWebPlatform: true);
 
     test('role keywords do not sign in', () async {
       // ('admin' itself is the admin's real username, so it is not listed.)
@@ -139,7 +162,7 @@ void main() {
   });
 
   group('Account approval', () {
-    final auth = AuthService();
+    final auth = AuthService(isWebPlatform: true);
     final purok = LocationData.puroksForBarangay(
       LocationData.defaultBarangayId,
     ).first.id;
@@ -165,14 +188,35 @@ void main() {
       );
     });
 
-    test('nobody can self-register as a nurse', () async {
+    test('self-registered nurse is pending and cannot sign in', () async {
+      final nurse = await auth.register(
+        fullName: 'Pending Nurse',
+        contactNumber: '09170000002',
+        emailOrUsername: 'pending.nurse@email.com',
+        password: 'Secret123!',
+        role: UserRole.nurse,
+        barangayId: LocationData.defaultBarangayId,
+        purokId: purok,
+      );
+      expect(nurse.status, AccountStatus.pending);
+      expect(await auth.getCurrentUser(), isNull);
+      await expectLater(
+        auth.login(
+          emailOrUsername: 'pending.nurse@email.com',
+          password: 'Secret123!',
+        ),
+        throwsA(predicate((e) => e.toString().contains('awaiting approval'))),
+      );
+    });
+
+    test('public registration cannot create an admin', () async {
       await expectLater(
         auth.register(
-          fullName: 'Fake Nurse',
-          contactNumber: '09170000002',
-          emailOrUsername: 'fake.nurse@email.com',
+          fullName: 'Unapproved Admin',
+          contactNumber: '09170000004',
+          emailOrUsername: 'unapproved.admin@email.com',
           password: 'Secret123!',
-          role: UserRole.nurse,
+          role: UserRole.admin,
           barangayId: LocationData.defaultBarangayId,
           purokId: purok,
         ),
@@ -180,29 +224,85 @@ void main() {
       );
     });
 
-    test('admin-created nurse is active and keeps the admin signed in', () async {
+    test(
+      'registration rejects roles not available on the current platform',
+      () async {
+        final mobileAuth = AuthService(isWebPlatform: false);
+        final webAuth = AuthService(isWebPlatform: true);
+
+        await expectLater(
+          mobileAuth.register(
+            fullName: 'Mobile BHW',
+            contactNumber: '09170000005',
+            emailOrUsername: 'mobile.bhw@email.com',
+            password: 'Secret123!',
+            role: UserRole.bhw,
+            barangayId: LocationData.defaultBarangayId,
+            purokId: purok,
+          ),
+          throwsA(isA<PlatformRoleAccessException>()),
+        );
+        await expectLater(
+          webAuth.register(
+            fullName: 'Web Parent',
+            contactNumber: '09170000006',
+            emailOrUsername: 'web.parent@email.com',
+            password: 'Secret123!',
+            role: UserRole.parent,
+            barangayId: LocationData.defaultBarangayId,
+            purokId: purok,
+          ),
+          throwsA(isA<PlatformRoleAccessException>()),
+        );
+      },
+    );
+
+    test(
+      'admin-created nurse is active and keeps the admin signed in',
+      () async {
+        final admin = await auth.login(
+          emailOrUsername: 'packetcareapp@gmail.com',
+          password: MockData.demoPassword,
+        );
+        final u = await auth.register(
+          fullName: 'New Nurse',
+          contactNumber: '09170000003',
+          emailOrUsername: 'new.nurse@email.com',
+          password: 'Secret123!',
+          role: UserRole.nurse,
+          barangayId: LocationData.defaultBarangayId,
+          purokId: purok,
+          createdByAdmin: true,
+        );
+        expect(u.status, AccountStatus.active);
+        expect((await auth.getCurrentUser())?.id, admin.id);
+        // The new account signs in with the password it was given.
+        final signedIn = await auth.login(
+          emailOrUsername: 'new.nurse@email.com',
+          password: 'Secret123!',
+        );
+        expect(signedIn.role, UserRole.nurse);
+      },
+    );
+
+    test('verified admin flow can create another admin', () async {
       final admin = await auth.login(
         emailOrUsername: 'packetcareapp@gmail.com',
         password: MockData.demoPassword,
       );
-      final u = await auth.register(
-        fullName: 'New Nurse',
-        contactNumber: '09170000003',
-        emailOrUsername: 'new.nurse@email.com',
+      final newAdmin = await auth.register(
+        fullName: 'New Admin',
+        contactNumber: '09170000007',
+        emailOrUsername: 'new.admin@email.com',
         password: 'Secret123!',
-        role: UserRole.nurse,
+        role: UserRole.admin,
         barangayId: LocationData.defaultBarangayId,
         purokId: purok,
         createdByAdmin: true,
       );
-      expect(u.status, AccountStatus.active);
+
+      expect(newAdmin.status, AccountStatus.active);
       expect((await auth.getCurrentUser())?.id, admin.id);
-      // The new account signs in with the password it was given.
-      final signedIn = await auth.login(
-        emailOrUsername: 'new.nurse@email.com',
-        password: 'Secret123!',
-      );
-      expect(signedIn.role, UserRole.nurse);
     });
   });
 
@@ -211,7 +311,10 @@ void main() {
       WidgetTester tester,
       UserRole role, {
       bool verified = false,
+      AdminOtpService? otpService,
     }) async {
+      isWebPlatform = true;
+      addTearDown(() => isWebPlatform = false);
       SharedPreferences.setMockInitialValues({
         AppConstants.onboardingCompleteKey: true,
       });
@@ -220,6 +323,8 @@ void main() {
           authStateProvider.overrideWith(
             (ref) => _MockAuth(AsyncValue.data(_user(role))),
           ),
+          if (otpService != null)
+            adminOtpServiceProvider.overrideWithValue(otpService),
         ],
       );
       container.read(adminOtpVerifiedProvider.notifier).state = verified;
@@ -246,21 +351,19 @@ void main() {
       expect(find.byType(AdminOtpScreen), findsOneWidget);
     });
 
-    testWidgets('demo build: send, enter code, reach the dashboard', (
+    testWidgets('test fixtures: send, enter code, reach the dashboard', (
       tester,
     ) async {
-      final c = await pumpAs(tester, UserRole.admin);
+      final spy = _SpyOtpService();
+      final c = await pumpAs(tester, UserRole.admin, otpService: spy);
       await tester.tap(find.text('Send code'));
       await tester.pumpAndSettle();
-      final code = RegExp(r'Code: (\d{6})')
-          .firstMatch(
-            tester
-                .widgetList<Text>(find.byType(Text))
-                .map((t) => t.data ?? '')
-                .firstWhere((s) => s.contains('Code: ')),
-          )!
-          .group(1)!;
-      await tester.enterText(find.byKey(const Key('otp-code-field')), code);
+      expect(find.textContaining('Demo build'), findsNothing);
+      expect(find.textContaining('Code: '), findsNothing);
+      await tester.enterText(
+        find.byKey(const Key('otp-code-field')),
+        spy.lastCode!,
+      );
       await tester.pumpAndSettle();
       expect(c.read(adminOtpVerifiedProvider), isTrue);
       expect(find.byType(AdminOtpScreen), findsNothing);
@@ -270,5 +373,32 @@ void main() {
       await pumpAs(tester, UserRole.nurse);
       expect(find.byType(AdminOtpScreen), findsNothing);
     });
+  });
+
+  testWidgets('admin user management offers protected admin creation', (
+    tester,
+  ) async {
+    isWebPlatform = true;
+    addTearDown(() => isWebPlatform = false);
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith(
+          (ref) => _MockAuth(AsyncValue.data(_user(UserRole.admin))),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AdminUsersTabScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add staff account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Admin'), findsOneWidget);
   });
 }

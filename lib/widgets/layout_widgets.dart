@@ -1344,11 +1344,13 @@ class AuthLayout extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.compactAtShortHeight = false,
   });
 
   final String title;
   final String subtitle;
   final Widget child;
+  final bool compactAtShortHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -1367,49 +1369,56 @@ class AuthLayout extends StatelessWidget {
       ),
       child: Scaffold(
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.pageHorizontal,
-                  32,
-                  AppSpacing.pageHorizontal,
-                  32,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  compactAtShortHeight && constraints.maxHeight < 700;
+              return Align(
+                alignment: compact ? Alignment.topCenter : Alignment.center,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.pageHorizontal,
+                      compact ? 16 : 32,
+                      AppSpacing.pageHorizontal,
+                      compact ? 16 : 32,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PacketCareLogo(
+                          size: 40,
+                          title: 'PACKET CARE',
+                          subtitle: 'Maternal & Child Health Care',
+                          isDarkBackground: isDark,
+                        ),
+                        SizedBox(height: compact ? 24 : 32),
+                        Text(title, style: theme.textTheme.headlineLarge),
+                        const SizedBox(height: 6),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        SizedBox(height: compact ? 16 : 24),
+                        Container(
+                          key: const Key('auth-content-surface'),
+                          width: double.infinity,
+                          padding: EdgeInsets.all(compact ? 16 : 20),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(AppRadius.xl),
+                          ),
+                          child: child,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PacketCareLogo(
-                      size: 40,
-                      title: 'PACKET CARE',
-                      subtitle: 'Maternal & Child Health Care',
-                      isDarkBackground: isDark,
-                    ),
-                    const SizedBox(height: 32),
-                    Text(title, style: theme.textTheme.headlineLarge),
-                    const SizedBox(height: 6),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Container(
-                      key: const Key('auth-content-surface'),
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                      ),
-                      child: child,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

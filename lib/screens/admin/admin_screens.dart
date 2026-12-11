@@ -219,7 +219,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   )
                 : const SizedBox.shrink(),
             loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           const SectionHeader(title: 'Quick Actions'),
@@ -597,7 +597,7 @@ class _AdminQuickActionsBar extends StatelessWidget {
         icon: Icons.person_add_rounded,
         label: 'Add BHW',
         color: AppColors.primary,
-        onTap: () => showAddBhwDialog(context, ref),
+        onTap: () => showAddStaffAccountDialog(context, ref),
       ),
       _AdminQuickActionChip(
         icon: Icons.file_download_rounded,
@@ -1082,7 +1082,7 @@ class _AdminBarangaySurveillancePreview extends StatelessWidget {
           child: CircularProgressIndicator(),
         ),
       ),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -1210,7 +1210,7 @@ class _AdminBarangayStationCard extends StatelessWidget {
 class BhwAccountsList extends ConsumerStatefulWidget {
   const BhwAccountsList({super.key, this.role = UserRole.bhw});
 
-  /// Staff role to list (BHW or Nurse).
+  /// Staff role to list (BHW, Nurse, or Admin).
   final UserRole role;
 
   @override
@@ -1223,7 +1223,12 @@ class _BhwAccountsListState extends ConsumerState<BhwAccountsList> {
   @override
   Widget build(BuildContext context) {
     final bhws = ref.watch(usersProvider(widget.role));
-    final noun = widget.role == UserRole.nurse ? 'nurse' : 'BHW';
+    final noun = switch (widget.role) {
+      UserRole.bhw => 'BHW',
+      UserRole.nurse => 'nurse',
+      UserRole.admin => 'admin',
+      UserRole.parent => 'parent',
+    };
     return bhws.when(
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: e.toString()),
@@ -1573,8 +1578,8 @@ class ManageBhwAccountsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add_rounded),
-            tooltip: 'Add BHW Account',
-            onPressed: () => showAddBhwDialog(context, ref),
+            tooltip: 'Add staff account',
+            onPressed: () => showAddStaffAccountDialog(context, ref),
           ),
         ],
       ),
@@ -1601,7 +1606,7 @@ class AdminUsersTabScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: ShellTabPage(
         header: PageHeaderBar(
           title: 'User Management',
@@ -1609,10 +1614,12 @@ class AdminUsersTabScreen extends ConsumerWidget {
             PopupMenuButton<UserRole>(
               icon: const Icon(Icons.person_add_rounded),
               tooltip: 'Add staff account',
-              onSelected: (role) => showAddBhwDialog(context, ref, role: role),
+              onSelected: (role) =>
+                  showAddStaffAccountDialog(context, ref, role: role),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: UserRole.bhw, child: Text('Add BHW')),
                 PopupMenuItem(value: UserRole.nurse, child: Text('Add Nurse')),
+                PopupMenuItem(value: UserRole.admin, child: Text('Add Admin')),
               ],
             ),
           ],
@@ -1620,6 +1627,7 @@ class AdminUsersTabScreen extends ConsumerWidget {
             tabs: [
               Tab(text: 'BHWs'),
               Tab(text: 'Nurses'),
+              Tab(text: 'Admins'),
               Tab(text: 'Parents'),
             ],
           ),
@@ -1628,6 +1636,7 @@ class AdminUsersTabScreen extends ConsumerWidget {
           children: [
             BhwAccountsList(),
             BhwAccountsList(role: UserRole.nurse),
+            BhwAccountsList(role: UserRole.admin),
             ParentAccountsList(),
           ],
         ),
@@ -2216,7 +2225,7 @@ class _CoverageAnalyticsScreenState
               }).toList(),
             ),
             loading: () => const LoadingView(),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           // 4. Municipal Target Roadmap
@@ -2366,7 +2375,7 @@ class _CoverageAnalyticsScreenState
               padding: EdgeInsets.all(20),
               child: LoadingView(),
             ),
-            error: (_, _) => const SizedBox.shrink(),
+            error: (error, _) => ErrorView(message: error.toString()),
           ),
 
           // 5. Low Coverage Priority Alert Section
@@ -3344,7 +3353,7 @@ class _AdminAnnouncementsManagerSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3405,7 +3414,7 @@ class _AdminServiceRequestsOverviewSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }

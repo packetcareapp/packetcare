@@ -3006,7 +3006,7 @@ class _BarangayPuyatAnnouncementsStrip extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }
@@ -3226,7 +3226,7 @@ class _ParentServiceRequestsSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }

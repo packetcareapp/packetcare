@@ -164,7 +164,7 @@ class _BhwDashboardScreenState extends ConsumerState<BhwDashboardScreen> {
                 onTap: () => context.push('/bhw/sync'),
               ),
               loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
+              error: (error, _) => ErrorView(message: error.toString()),
             ),
             _BhwPurokFilterBar(
               puroks: availablePuroks,
@@ -2675,7 +2675,7 @@ class _BhwCommunityRequestsTriageSection extends ConsumerWidget {
         );
       },
       loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+      error: (error, _) => ErrorView(message: error.toString()),
     );
   }
 }

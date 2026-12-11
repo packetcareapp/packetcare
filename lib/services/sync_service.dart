@@ -110,7 +110,7 @@ class SyncService {
 
   Future<bool> syncNow() async {
     if (!await isOnline) return false;
-    if (!AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       final pending = await getPendingItems();
       for (final item in pending) {
         await DatabaseHelper.update(
@@ -124,6 +124,9 @@ class SyncService {
         );
       }
       return true;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      return false;
     }
 
     final client = Supabase.instance.client;

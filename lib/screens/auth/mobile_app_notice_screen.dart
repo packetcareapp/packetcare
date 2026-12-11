@@ -6,8 +6,8 @@ import '../../providers/providers.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/layout_widgets.dart';
 
-/// Shown when a parent signs in to the web system, which is for health
-/// personnel. Parents use the PacketCare mobile app.
+/// Fallback notice if a parent profile reaches web navigation. Authentication
+/// also blocks parent password sign-ins and restored sessions on web.
 class MobileAppNoticeScreen extends ConsumerWidget {
   const MobileAppNoticeScreen({super.key});
 

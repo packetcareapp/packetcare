@@ -15,11 +15,15 @@ class AppConfig {
     defaultValue: 'YOUR_SEMAPHORE_API_KEY',
   );
 
-  static const bool _hasMockDataOverride = bool.hasEnvironment('USE_MOCK_DATA');
-  static const bool _mockDataOverride = bool.fromEnvironment('USE_MOCK_DATA');
+  static const bool _hasMockDataOverride = bool.hasEnvironment(
+    'ENABLE_TEST_FIXTURES',
+  );
+  static const bool _mockDataOverride = bool.fromEnvironment(
+    'ENABLE_TEST_FIXTURES',
+  );
 
-  /// Development defaults to sample data; release builds require explicit
-  /// Supabase configuration unless a demo build was requested.
+  /// Normal debug, profile, and release builds default to Supabase-only mode.
+  /// Automated tests opt into fixtures with `--dart-define=ENABLE_TEST_FIXTURES=true`.
   static bool get useMockData => resolveMockDataMode(
     explicitOverride: _hasMockDataOverride ? _mockDataOverride : null,
     isReleaseMode: kReleaseMode,
@@ -29,7 +33,7 @@ class AppConfig {
   static bool resolveMockDataMode({
     required bool? explicitOverride,
     required bool isReleaseMode,
-  }) => explicitOverride ?? !isReleaseMode;
+  }) => !isReleaseMode && (explicitOverride ?? false);
 
   static bool get isDemoBuild =>
       useMockData &&
@@ -58,7 +62,7 @@ class AppConfig {
       issues.add('SUPABASE_ANON_KEY');
     }
     if (explicitMockDataOverride == true) {
-      issues.add('USE_MOCK_DATA=true');
+      issues.add('ENABLE_TEST_FIXTURES=true');
     }
     return issues;
   }

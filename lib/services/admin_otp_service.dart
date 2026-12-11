@@ -81,6 +81,11 @@ class AdminOtpService {
     }
 
     if (!AppConfig.useMockData) {
+      if (!AppConfig.isSupabaseConfigured) {
+        throw const OtpException(
+          'PacketCare server is not configured for this build.',
+        );
+      }
       final res = await Supabase.instance.client.functions.invoke(
         'admin-otp',
         body: {'channel': channel.name},
@@ -125,6 +130,11 @@ class AdminOtpService {
     }
 
     if (!AppConfig.useMockData) {
+      if (!AppConfig.isSupabaseConfigured) {
+        throw const OtpException(
+          'PacketCare server is not configured for this build.',
+        );
+      }
       try {
         final ok = await Supabase.instance.client.rpc(
           'verify_admin_otp',
@@ -158,7 +168,7 @@ class AdminOtpService {
 
   /// Whether this session was already verified (e.g. after an app restart).
   Future<bool> isSessionVerified() async {
-    if (AppConfig.useMockData) return false;
+    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) return false;
     try {
       final ok = await Supabase.instance.client.rpc('admin_session_verified');
       return ok == true;

@@ -18,6 +18,7 @@ import '../screens/bhw/bhw_screens.dart';
 import '../screens/nurse/nurse_screens.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/parent/parent_screens.dart';
+import '../services/auth_service.dart';
 import '../widgets/common_widgets.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -82,11 +83,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isWebPlatform && user.role == UserRole.parent) {
         return location == '/mobile-app' ? null : '/mobile-app';
       }
+      if (!isRoleAllowedForPlatform(user.role, isWebPlatform: isWebPlatform)) {
+        return location == '/login' ? null : '/login';
+      }
       if (location == '/mobile-app') return _homeForRole(user.role);
 
       // Administrators must confirm a one-time code before anything else.
-      if (user.role == UserRole.admin &&
-          !ref.read(adminOtpVerifiedProvider)) {
+      if (user.role == UserRole.admin && !ref.read(adminOtpVerifiedProvider)) {
         return location == '/admin/verify' ? null : '/admin/verify';
       }
       if (location == '/admin/verify') return _homeForRole(user.role);
@@ -101,7 +104,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const _SplashScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (_, _) => RegisterScreen(isWebPlatform: isWebPlatform),
+      ),
       GoRoute(
         path: '/forgot-password',
         builder: (_, _) => const ForgotPasswordScreen(),
@@ -338,10 +344,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/mobile-app',
         builder: (_, _) => const MobileAppNoticeScreen(),
       ),
-      GoRoute(
-        path: '/admin/verify',
-        builder: (_, _) => const AdminOtpScreen(),
-      ),
+      GoRoute(path: '/admin/verify', builder: (_, _) => const AdminOtpScreen()),
       GoRoute(
         path: '/admin/bhw-accounts',
         builder: (_, _) => const ManageBhwAccountsScreen(),

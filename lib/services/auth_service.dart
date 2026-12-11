@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -46,8 +47,34 @@ class DataChangeEvent {
       'DataChangeEvent(type: $type, id: $id, timestamp: $timestamp)';
 }
 
+bool isRoleAllowedForPlatform(UserRole role, {required bool isWebPlatform}) {
+  return isWebPlatform ? role != UserRole.parent : role == UserRole.parent;
+}
+
+class PlatformRoleAccessException implements Exception {
+  const PlatformRoleAccessException({
+    required this.role,
+    required this.isWebPlatform,
+  });
+
+  final UserRole role;
+  final bool isWebPlatform;
+
+  String get message => isWebPlatform
+      ? 'Parent accounts can only sign in to the PacketCare mobile app. '
+            'Open the Android app and sign in there.'
+      : 'Staff accounts can only sign in to the PacketCare web system. '
+            'Open the Flutter web system and sign in there.';
+
+  @override
+  String toString() => message;
+}
+
 class AuthService {
+  AuthService({bool? isWebPlatform}) : _isWebPlatform = isWebPlatform ?? kIsWeb;
+
   final _uuid = const Uuid();
+  final bool _isWebPlatform;
 
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
@@ -71,17 +98,65 @@ class AuthService {
   }
 
   Future<AppUser?> getCurrentUser() async {
-    try {
-      final prefs = await _prefs.timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => SharedPreferences.getInstance(),
-      );
+    final prefs = await _prefs.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => SharedPreferences.getInstance(),
+    );
+
+    if (AppConfig.useMockData) {
       final json = prefs.getString(AppConstants.currentUserKey);
       if (json == null) return null;
-      return AppUser.fromJson(jsonDecode(json) as Map<String, dynamic>);
-    } catch (_) {
+
+      late final AppUser user;
+      try {
+        user = AppUser.fromJson(jsonDecode(json) as Map<String, dynamic>);
+      } catch (_) {
+        return null;
+      }
+      try {
+        _ensureRoleAllowed(user.role);
+      } on PlatformRoleAccessException {
+        await prefs.remove(AppConstants.currentUserKey);
+        rethrow;
+      }
+      return user;
+    }
+
+    if (!AppConfig.isSupabaseConfigured) {
+      await prefs.remove(AppConstants.currentUserKey);
       return null;
     }
+
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) {
+      await prefs.remove(AppConstants.currentUserKey);
+      return null;
+    }
+
+    final profile = await client
+        .from('users')
+        .select()
+        .eq('id', authUser.id)
+        .maybeSingle();
+    if (profile == null) {
+      await client.auth.signOut();
+      await prefs.remove(AppConstants.currentUserKey);
+      return null;
+    }
+
+    final user = AppUser.fromJson(profile);
+    try {
+      _ensureActive(user);
+      _ensureRoleAllowed(user.role);
+    } catch (_) {
+      await client.auth.signOut();
+      await prefs.remove(AppConstants.currentUserKey);
+      rethrow;
+    }
+
+    await _saveUser(user);
+    return user;
   }
 
   Future<void> _saveUser(AppUser user) async {
@@ -111,7 +186,8 @@ class AuthService {
       final q = emailOrUsername.toLowerCase().trim();
       final user = MockData.users
           .where(
-            (u) => u.email?.toLowerCase() == q || u.username?.toLowerCase() == q,
+            (u) =>
+                u.email?.toLowerCase() == q || u.username?.toLowerCase() == q,
           )
           .firstOrNull;
       if (user == null) throw Exception(invalid);
@@ -120,6 +196,7 @@ class AuthService {
           prefs.getString('mock_password_${user.id}') ?? MockData.demoPassword;
       if (password != expected) throw Exception(invalid);
       _ensureActive(user);
+      _ensureRoleAllowed(user.role);
       await _saveUser(user);
       return user;
     }
@@ -149,8 +226,11 @@ class AuthService {
     final user = AppUser.fromJson(profile);
     try {
       _ensureActive(user);
+      _ensureRoleAllowed(user.role);
     } catch (_) {
       await client.auth.signOut();
+      final prefs = await _prefs;
+      await prefs.remove(AppConstants.currentUserKey);
       rethrow;
     }
     await _saveUser(user);
@@ -173,6 +253,15 @@ class AuthService {
     }
   }
 
+  void _ensureRoleAllowed(UserRole role) {
+    if (!isRoleAllowedForPlatform(role, isWebPlatform: _isWebPlatform)) {
+      throw PlatformRoleAccessException(
+        role: role,
+        isWebPlatform: _isWebPlatform,
+      );
+    }
+  }
+
   Future<AppUser> register({
     required String fullName,
     required String contactNumber,
@@ -183,14 +272,15 @@ class AuthService {
     required String purokId,
     bool createdByAdmin = false,
   }) async {
-    if (role == UserRole.admin) {
+    _ensureRoleAllowed(role);
+    if (role == UserRole.admin && !createdByAdmin) {
       throw Exception('Admin accounts cannot be created through registration');
     }
-    if (role == UserRole.nurse && !createdByAdmin) {
-      throw Exception('Nurse accounts are created by the RHU administrator.');
+    if (createdByAdmin && role == UserRole.parent) {
+      throw Exception('Administrators can only create staff accounts.');
     }
-    // Parents are active at once. Staff who sign themselves up wait for
-    // admin approval; staff created by the admin are active.
+    // Parents are active at once. Self-registered staff wait for admin
+    // approval; accounts created by an administrator are active.
     final status = role == UserRole.parent || createdByAdmin
         ? AccountStatus.active
         : AccountStatus.pending;
@@ -297,20 +387,26 @@ class AuthService {
   }
 
   Future<void> resetPassword(String emailOrContact) async {
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       await Future.delayed(const Duration(milliseconds: 600));
       return;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
     }
     await Supabase.instance.client.auth.resetPasswordForEmail(emailOrContact);
   }
 
   Future<AppUser> updateProfile(AppUser user) async {
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       final index = MockData.users.indexWhere((u) => u.id == user.id);
       if (index != -1) {
         MockData.users[index] = user;
       }
     } else {
+      if (!AppConfig.isSupabaseConfigured) {
+        throw Exception('PacketCare server is not configured for this build.');
+      }
       await Supabase.instance.client
           .from('users')
           .update({
@@ -331,7 +427,7 @@ class AuthService {
     final user = await getCurrentUser();
     if (user == null) throw Exception('User not logged in');
 
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       await Future.delayed(const Duration(milliseconds: 500));
       final prefs = await _prefs;
       final storedPw =
@@ -341,6 +437,9 @@ class AuthService {
       }
       await prefs.setString('mock_password_${user.id}', newPassword);
       return;
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
     }
 
     await Supabase.instance.client.auth.updateUser(
@@ -380,7 +479,17 @@ class DataRepository {
   static bool _hasLoadedPersistedData = false;
   static RealtimeChannel? _supabaseRealtimeChannel;
 
+  void _requireSupabase() {
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+  }
+
   Future<void> loadPersistedData() async {
+    if (!AppConfig.useMockData) {
+      subscribeToSupabaseRealtimeData();
+      return;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
 
@@ -594,6 +703,7 @@ class DataRepository {
 
   Future<List<Municipality>> getMunicipalities() async {
     if (AppConfig.useMockData) return LocationData.municipalities;
+    _requireSupabase();
     final data = await Supabase.instance.client.from('municipalities').select();
     return (data as List)
         .map(
@@ -613,6 +723,7 @@ class DataRepository {
       if (municipalityId == null) return LocationData.barangays;
       return LocationData.barangaysForMunicipality(municipalityId);
     }
+    _requireSupabase();
     var query = Supabase.instance.client.from('barangays').select();
     if (municipalityId != null) {
       query = query.eq('municipality_id', municipalityId);
@@ -627,6 +738,7 @@ class DataRepository {
           .where((p) => barangayId == null || p.barangayId == barangayId)
           .toList();
     }
+    _requireSupabase();
     var query = Supabase.instance.client.from('puroks').select();
     if (barangayId != null) query = query.eq('barangay_id', barangayId);
     final data = await query;
@@ -653,6 +765,7 @@ class DataRepository {
 
   Future<List<Vaccine>> getVaccines() async {
     if (AppConfig.useMockData) return MockData.vaccines;
+    _requireSupabase();
     final data = await Supabase.instance.client
         .from('vaccines')
         .select()
@@ -690,6 +803,7 @@ class DataRepository {
       }
       return list;
     }
+    _requireSupabase();
     var query = Supabase.instance.client.from('children').select();
     if (parentId != null) query = query.eq('parent_id', parentId);
     if (barangayId != null) query = query.eq('barangay_id', barangayId);
@@ -759,6 +873,7 @@ class DataRepository {
       return updatedChild;
     }
 
+    _requireSupabase();
     await Supabase.instance.client
         .from('children')
         .insert(updatedChild.toDbJson());
@@ -782,6 +897,7 @@ class DataRepository {
       notifyDataChanged(DataChangeType.child, child.id);
       return child;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('children')
         .update(child.toDbJson())
@@ -804,6 +920,7 @@ class DataRepository {
         list,
       );
     }
+    _requireSupabase();
     final data = await Supabase.instance.client
         .from('immunization_schedules')
         .select('*, vaccines(vaccine_name, recommended_age, dose_number)')
@@ -866,6 +983,7 @@ class DataRepository {
       notifyDataChanged(DataChangeType.schedule, schedule.childId);
       return;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('immunization_schedules')
         .update(schedule.toDbJson())
@@ -951,6 +1069,7 @@ class DataRepository {
           )
           .toList();
     }
+    _requireSupabase();
     final data = await Supabase.instance.client
         .from('immunization_records')
         .select()
@@ -1058,6 +1177,7 @@ class DataRepository {
       notifyDataChanged(DataChangeType.record, saved.childId);
       return saved;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('immunization_records')
         .insert(saved.toDbJson());
@@ -1072,6 +1192,7 @@ class DataRepository {
       await _persistAmendmentsLocally();
       return;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('vaccination_amendments')
         .insert(amendment.toJson());
@@ -1087,6 +1208,7 @@ class DataRepository {
       list.sort((a, b) => b.amendedAt.compareTo(a.amendedAt));
       return list;
     }
+    _requireSupabase();
     final data = await Supabase.instance.client
         .from('vaccination_amendments')
         .select()
@@ -1312,6 +1434,7 @@ class DataRepository {
       if (!_hasLoadedPersistedData) await loadPersistedData();
       return MockData.notifications.where((n) => n.userId == userId).toList();
     }
+    _requireSupabase();
     final data = await Supabase.instance.client
         .from('notifications')
         .select()
@@ -1331,6 +1454,7 @@ class DataRepository {
       notifyDataChanged(DataChangeType.notification, id);
       return;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('notifications')
         .update({'status': 'read'})
@@ -1357,10 +1481,11 @@ class DataRepository {
       createdAt: DateTime.now(),
     );
 
-    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) {
+    if (AppConfig.useMockData) {
       MockData.notifications.insert(0, notif);
       await _persistNotificationsLocally();
     } else {
+      _requireSupabase();
       await Supabase.instance.client
           .from('notifications')
           .insert(notif.toJson());
@@ -1378,6 +1503,7 @@ class DataRepository {
       if (role == null) return MockData.users;
       return MockData.users.where((u) => u.role == role).toList();
     }
+    _requireSupabase();
     var query = Supabase.instance.client.from('users').select();
     if (role != null) query = query.eq('role', role.value);
     final data = await query;
@@ -1392,6 +1518,7 @@ class DataRepository {
       }
       return user;
     }
+    _requireSupabase();
     await Supabase.instance.client
         .from('users')
         .update({
@@ -1412,6 +1539,7 @@ class DataRepository {
       MockData.users.removeWhere((u) => u.id == userId);
       return;
     }
+    _requireSupabase();
     await Supabase.instance.client.from('users').delete().eq('id', userId);
   }
 
@@ -1438,6 +1566,7 @@ class DataRepository {
 
   Future<CoverageStats> getCoverageStats() async {
     if (AppConfig.useMockData) return MockData.coverageStats;
+    _requireSupabase();
     final children = await getChildren();
     final allSchedules = <ImmunizationSchedule>[];
     for (final child in children) {
@@ -1451,24 +1580,24 @@ class DataRepository {
 
   Future<List<MunicipalCoverage>> getMunicipalCoverage() async {
     if (AppConfig.useMockData) return LocationData.municipalCoverageList;
+    _requireSupabase();
     final municipalities = await getMunicipalities();
     final municipality =
         municipalities
             .where((m) => m.id == LocationData.defaultMunicipalityId)
             .firstOrNull ??
         LocationData.defaultMunicipality;
-    final brgys = LocationData.barangaysForMunicipality(
-      LocationData.defaultMunicipalityId,
-    );
+    final brgys = await getBarangays(municipalityId: municipality.id);
+    final stats = await getCoverageStats();
 
     return [
       MunicipalCoverage(
         municipality: municipality,
-        totalChildren: brgys.fold(0, (s, b) => s + (b.childCount ?? 0)),
+        totalChildren: stats.totalChildren,
         totalBarangays: brgys.length,
-        coveragePercent: municipality.currentCoverage,
-        due: 0,
-        overdue: 0,
+        coveragePercent: stats.coveragePercent,
+        due: stats.due,
+        overdue: stats.overdue,
         barangays: brgys,
       ),
     ];
@@ -1480,7 +1609,10 @@ class DataRepository {
     if (AppConfig.useMockData) {
       return LocationData.roadmapForMunicipality(municipalityId);
     }
-    return [];
+    _requireSupabase();
+    throw UnsupportedError(
+      'Municipal roadmaps are not enabled on this Supabase backend yet.',
+    );
   }
 
   // ===========================================================================
@@ -1503,7 +1635,10 @@ class DataRepository {
       list.sort((a, b) => b.submissionDate.compareTo(a.submissionDate));
       return list;
     }
-    return [];
+    _requireSupabase();
+    throw UnsupportedError(
+      'Service requests are not enabled on this Supabase backend yet.',
+    );
   }
 
   Future<ServiceRequest> createServiceRequest({
@@ -1516,6 +1651,12 @@ class DataRepository {
     required ServiceRequestType type,
     required String notes,
   }) async {
+    if (!AppConfig.useMockData) {
+      _requireSupabase();
+      throw Exception(
+        'Service requests are not enabled on this Supabase backend yet.',
+      );
+    }
     final now = DateTime.now();
     final count = MockData.serviceRequests.length + 1;
     final referenceNumber =
@@ -1561,6 +1702,12 @@ class DataRepository {
     String? rejectionReason,
     String? assignedStaffName,
   }) async {
+    if (!AppConfig.useMockData) {
+      _requireSupabase();
+      throw Exception(
+        'Service requests are not enabled on this Supabase backend yet.',
+      );
+    }
     final index = MockData.serviceRequests.indexWhere((r) => r.id == requestId);
     if (index == -1) throw Exception('Request not found');
 
@@ -1621,7 +1768,10 @@ class DataRepository {
       list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return list;
     }
-    return [];
+    _requireSupabase();
+    throw UnsupportedError(
+      'Announcements are not enabled on this Supabase backend yet.',
+    );
   }
 
   Future<BarangayAnnouncement> createAnnouncement({
@@ -1632,6 +1782,12 @@ class DataRepository {
     required String authorName,
     bool isPublished = true,
   }) async {
+    if (!AppConfig.useMockData) {
+      _requireSupabase();
+      throw Exception(
+        'Announcements are not enabled on this Supabase backend yet.',
+      );
+    }
     final announcement = BarangayAnnouncement(
       id: generateId(),
       title: title,
@@ -1670,6 +1826,12 @@ class DataRepository {
   Future<BarangayAnnouncement> updateAnnouncement(
     BarangayAnnouncement announcement,
   ) async {
+    if (!AppConfig.useMockData) {
+      _requireSupabase();
+      throw Exception(
+        'Announcements are not enabled on this Supabase backend yet.',
+      );
+    }
     final index = MockData.announcements.indexWhere(
       (a) => a.id == announcement.id,
     );
@@ -1684,6 +1846,12 @@ class DataRepository {
   }
 
   Future<void> deleteAnnouncement(String id) async {
+    if (!AppConfig.useMockData) {
+      _requireSupabase();
+      throw Exception(
+        'Announcements are not enabled on this Supabase backend yet.',
+      );
+    }
     MockData.announcements.removeWhere((a) => a.id == id);
     await _persistAnnouncementsLocally();
     notifyDataChanged(DataChangeType.announcement, id);

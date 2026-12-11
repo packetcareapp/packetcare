@@ -53,7 +53,12 @@ void main() {
   testWidgets('desktop width: sidebar with user and sign-out, no tab bar', (
     tester,
   ) async {
-    await _pumpApp(tester, UserRole.nurse, size: const Size(1440, 900));
+    await _pumpApp(
+      tester,
+      UserRole.nurse,
+      size: const Size(1440, 900),
+      web: true,
+    );
     expect(find.text('Barangay Puyat Health Station'), findsWidgets);
     expect(find.byTooltip('Sign out'), findsOneWidget);
     expect(find.text('Liza Mercado, RN'), findsOneWidget);
@@ -64,7 +69,12 @@ void main() {
   });
 
   testWidgets('phone width: tab bar, no sidebar', (tester) async {
-    await _pumpApp(tester, UserRole.nurse, size: const Size(390, 844));
+    await _pumpApp(
+      tester,
+      UserRole.nurse,
+      size: const Size(390, 844),
+      web: true,
+    );
     expect(find.byTooltip('Sign out'), findsNothing);
     expect(find.text('Children'), findsOneWidget); // tab label
   });
@@ -80,7 +90,12 @@ void main() {
   });
 
   testWidgets('web: staff use the web system normally', (tester) async {
-    await _pumpApp(tester, UserRole.bhw, size: const Size(1440, 900), web: true);
+    await _pumpApp(
+      tester,
+      UserRole.bhw,
+      size: const Size(1440, 900),
+      web: true,
+    );
     expect(find.byType(MobileAppNoticeScreen), findsNothing);
     expect(find.text('Hello, Ana'), findsOneWidget);
   });
@@ -90,10 +105,21 @@ void main() {
     expect(find.byType(MobileAppNoticeScreen), findsNothing);
   });
 
+  testWidgets('mobile: staff accounts cannot open the app', (tester) async {
+    await _pumpApp(tester, UserRole.bhw, size: const Size(390, 844));
+    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Hello, Ana'), findsNothing);
+  });
+
   testWidgets('desktop: child records show as a sortable table', (
     tester,
   ) async {
-    await _pumpApp(tester, UserRole.bhw, size: const Size(1440, 900));
+    await _pumpApp(
+      tester,
+      UserRole.bhw,
+      size: const Size(1440, 900),
+      web: true,
+    );
     await tester.tap(find.text('Children').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('child-records-table')), findsOneWidget);
@@ -106,7 +132,7 @@ void main() {
     expect(miguel, lessThan(sofia));
   });
 
-  testWidgets('phone: child records stay as cards', (tester) async {
+  testWidgets('narrow web: child records stay as cards', (tester) async {
     // The test font's square glyphs overflow some phone cards; real fonts
     // fit (see tool_screenshots_test). Only the table/cards choice matters.
     final original = FlutterError.onError;
@@ -114,7 +140,7 @@ void main() {
       if (!d.toString().contains('overflowed')) original?.call(d);
     };
     addTearDown(() => FlutterError.onError = original);
-    await _pumpApp(tester, UserRole.bhw, size: const Size(390, 844));
+    await _pumpApp(tester, UserRole.bhw, size: const Size(390, 844), web: true);
     await tester.tap(find.text('Children').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('child-records-table')), findsNothing);

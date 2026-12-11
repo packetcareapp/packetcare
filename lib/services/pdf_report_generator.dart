@@ -8,7 +8,6 @@ import 'package:printing/printing.dart';
 
 import '../config/constants.dart';
 import '../data/locations/location_data.dart';
-import '../data/mock/mock_data.dart';
 import '../models/models.dart';
 import '../widgets/common_widgets.dart';
 
@@ -73,9 +72,8 @@ class PdfReportGenerator {
     String? healthWorkerName,
   }) async {
     final doc = pw.Document();
-    final effectiveSchedules =
-        schedules ?? MockData.childSchedules[child.id] ?? [];
-    final effectiveVaccines = vaccines ?? MockData.vaccines;
+    final effectiveSchedules = schedules ?? const [];
+    final effectiveVaccines = vaccines ?? const [];
 
     final dobFormatted = DateFormat('MMMM d, yyyy').format(child.dateOfBirth);
 
@@ -450,7 +448,7 @@ class PdfReportGenerator {
         'PUYAT-EPI-${DateFormat('yyyyMM').format(now)}-${now.millisecondsSinceEpoch.toString().substring(7)}';
 
     // Aggregate statistics
-    final allChildren = children ?? MockData.children;
+    final allChildren = children ?? const [];
     final puyatChildren = allChildren
         .where(
           (c) =>

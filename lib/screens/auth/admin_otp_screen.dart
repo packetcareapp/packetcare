@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
 import '../../providers/providers.dart';
 import '../../services/admin_otp_service.dart';
@@ -183,17 +182,6 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
               'It expires in 5 minutes.',
               style: theme.textTheme.bodyMedium,
             ),
-            if (AppConfig.isDemoBuild && _sent!.demoCode != null) ...[
-              const SizedBox(height: 12),
-              AlertStrip(
-                message:
-                    'Demo build — no SMS or email is sent. '
-                    'Code: ${_sent!.demoCode}',
-                icon: Icons.science_outlined,
-                color: AppColors.primary,
-                bgColor: AppColors.primaryLight,
-              ),
-            ],
             const SizedBox(height: 20),
             TextField(
               key: const Key('otp-code-field'),

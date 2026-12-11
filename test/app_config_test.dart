@@ -13,21 +13,28 @@ void main() {
       );
     });
 
-    test('debug builds keep the development mock data default', () {
+    test('debug builds also default to real authentication', () {
       expect(
         AppConfig.resolveMockDataMode(
           explicitOverride: null,
           isReleaseMode: false,
         ),
-        isTrue,
+        isFalse,
       );
     });
 
-    test('an explicit build setting overrides the default', () {
+    test('test-fixture override only enables mock mode outside release builds', () {
       expect(
         AppConfig.resolveMockDataMode(
           explicitOverride: true,
           isReleaseMode: true,
+        ),
+        isFalse,
+      );
+      expect(
+        AppConfig.resolveMockDataMode(
+          explicitOverride: true,
+          isReleaseMode: false,
         ),
         isTrue,
       );
@@ -54,7 +61,7 @@ void main() {
       );
     });
 
-    test('release mock override is rejected for production', () {
+    test('release fixture override is rejected for production', () {
       expect(
         AppConfig.productionReadinessIssues(
           isReleaseMode: true,
@@ -62,7 +69,7 @@ void main() {
           supabaseAnonKey: 'valid-publishable-key',
           explicitMockDataOverride: true,
         ),
-        contains('USE_MOCK_DATA=true'),
+        contains('ENABLE_TEST_FIXTURES=true'),
       );
     });
 

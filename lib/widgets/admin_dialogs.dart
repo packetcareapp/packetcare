@@ -12,13 +12,22 @@ import '../providers/providers.dart';
 import 'common_widgets.dart';
 import 'layout_widgets.dart';
 
-/// Admin creates staff accounts: BHW (default) or Nurse.
-void showAddBhwDialog(
+/// An existing, verified administrator creates staff accounts.
+void showAddStaffAccountDialog(
   BuildContext context,
   WidgetRef ref, {
   UserRole role = UserRole.bhw,
 }) {
-  final noun = role == UserRole.nurse ? 'Nurse' : 'BHW';
+  final noun = switch (role) {
+    UserRole.bhw => 'BHW',
+    UserRole.nurse => 'Nurse',
+    UserRole.admin => 'Admin',
+    UserRole.parent => throw ArgumentError.value(
+      role,
+      'role',
+      'Administrators can only create staff accounts.',
+    ),
+  };
   final firstNameController = TextEditingController();
   final middleInitialController = TextEditingController();
   final lastNameController = TextEditingController();
