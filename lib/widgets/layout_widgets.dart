@@ -1336,8 +1336,242 @@ class AppSearchBar extends StatelessWidget {
   }
 }
 
-/// Sign-in / sign-up layout: plain page background, logo, large title,
-/// and the form on a single card. Centered and width-capped on desktop.
+class _AuthHealthStory extends StatelessWidget {
+  const _AuthHealthStory({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final panelColor = isDark ? const Color(0xFF0A2A4D) : AppColors.primaryDark;
+
+    return Container(
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: panelColor,
+        borderRadius: BorderRadius.circular(AppRadius.xxl),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: _AuthHealthIllustrationPainter(
+              lineColor: Colors.white.withValues(alpha: 0.14),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(48, 44, 48, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PacketCareLogo(
+                  size: 48,
+                  title: 'PACKET CARE',
+                  subtitle: 'Maternal & Child Health Care',
+                  isDarkBackground: true,
+                ),
+                const Spacer(),
+                Text(
+                  'Keeping every child\non track.',
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    color: Colors.white,
+                    height: 1.08,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Barangay Puyat immunization records,\nschedules, and follow-ups in one system.',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _StoryPill(
+                      icon: Icons.calendar_month_rounded,
+                      label: 'Schedules',
+                    ),
+                    _StoryPill(
+                      icon: Icons.health_and_safety_rounded,
+                      label: 'Child health',
+                    ),
+                    _StoryPill(
+                      icon: Icons.groups_rounded,
+                      label: 'Barangay care',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoryPill extends StatelessWidget {
+  const _StoryPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: Colors.white),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AuthHealthBackgroundPainter extends CustomPainter {
+  const _AuthHealthBackgroundPainter({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = isDark ? const Color(0xFF000000) : const Color(0xFFF7FAFF)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(Offset.zero & size, paint);
+
+    final linePaint = Paint()
+      ..color = isDark
+          ? const Color(0xFF0A84FF).withValues(alpha: 0.08)
+          : const Color(0xFF007AFF).withValues(alpha: 0.055)
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+
+    const spacing = 44.0;
+    for (double x = -size.height; x < size.width + size.height; x += spacing) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        linePaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AuthHealthBackgroundPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
+}
+
+class _AuthHealthIllustrationPainter extends CustomPainter {
+  const _AuthHealthIllustrationPainter({required this.lineColor});
+
+  final Color lineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ringPaint = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    final fillPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..style = PaintingStyle.fill;
+
+    canvas.drawCircle(
+      Offset(size.width * 0.78, size.height * 0.24),
+      size.width * 0.18,
+      ringPaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.78, size.height * 0.24),
+      size.width * 0.11,
+      fillPaint,
+    );
+
+    final crossCenter = Offset(size.width * 0.78, size.height * 0.24);
+    final crossPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.72)
+      ..style = PaintingStyle.fill;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: crossCenter,
+          width: size.width * 0.028,
+          height: size.width * 0.11,
+        ),
+        const Radius.circular(3),
+      ),
+      crossPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: crossCenter,
+          width: size.width * 0.11,
+          height: size.width * 0.028,
+        ),
+        const Radius.circular(3),
+      ),
+      crossPaint,
+    );
+
+    final cardRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        size.width * 0.55,
+        size.height * 0.42,
+        size.width * 0.28,
+        size.height * 0.22,
+      ),
+      const Radius.circular(18),
+    );
+    canvas.drawRRect(cardRect, fillPaint);
+    canvas.drawRRect(cardRect, ringPaint);
+
+    final schedulePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.52)
+      ..style = PaintingStyle.fill;
+    for (var i = 0; i < 3; i++) {
+      canvas.drawCircle(
+        Offset(size.width * (0.60 + i * 0.085), size.height * 0.53),
+        5,
+        i == 1
+            ? (Paint()
+                ..color = const Color(0xFF63D8C8)
+                ..style = PaintingStyle.fill)
+            : schedulePaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AuthHealthIllustrationPainter oldDelegate) =>
+      oldDelegate.lineColor != lineColor;
+}
+
+/// Sign-in / sign-up layout: a Barangay health visual backdrop, logo,
+/// large title, and the form on a single card.
 class AuthLayout extends StatelessWidget {
   const AuthLayout({
     super.key,
@@ -1357,6 +1591,41 @@ class AuthLayout extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final form = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PacketCareLogo(
+            size: 40,
+            title: 'PACKET CARE',
+            subtitle: 'Maternal & Child Health Care',
+            isDarkBackground: isDark,
+          ),
+          const SizedBox(height: 28),
+          Text(title, style: theme.textTheme.headlineLarge),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 22),
+          Container(
+            key: const Key('auth-content-surface'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
+            child: child,
+          ),
+        ],
+      ),
+    );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -1368,58 +1637,92 @@ class AuthLayout extends StatelessWidget {
             : Brightness.dark,
       ),
       child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final compact =
-                  compactAtShortHeight && constraints.maxHeight < 700;
-              return Align(
-                alignment: compact ? Alignment.topCenter : Alignment.center,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.pageHorizontal,
-                      compact ? 16 : 32,
-                      AppSpacing.pageHorizontal,
-                      compact ? 16 : 32,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: _AuthHealthBackgroundPainter(isDark: isDark)),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= kDesktopBreakpoint;
+                  final compact =
+                      compactAtShortHeight && constraints.maxHeight < 700;
+
+                  if (isWide) {
+                    return Row(
                       children: [
-                        PacketCareLogo(
-                          size: 40,
-                          title: 'PACKET CARE',
-                          subtitle: 'Maternal & Child Health Care',
-                          isDarkBackground: isDark,
+                        Expanded(
+                          flex: 58,
+                          child: _AuthHealthStory(isDark: isDark),
                         ),
-                        SizedBox(height: compact ? 24 : 32),
-                        Text(title, style: theme.textTheme.headlineLarge),
-                        const SizedBox(height: 6),
-                        Text(
-                          subtitle,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        Expanded(
+                          flex: 42,
+                          child: Align(
+                            alignment: Alignment.center,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 48,
+                                vertical: 32,
+                              ),
+                              child: form,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: compact ? 16 : 24),
-                        Container(
-                          key: const Key('auth-content-surface'),
-                          width: double.infinity,
-                          padding: EdgeInsets.all(compact ? 16 : 20),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(AppRadius.xl),
-                          ),
-                          child: child,
                         ),
                       ],
+                    );
+                  }
+
+                  return Align(
+                    alignment: compact ? Alignment.topCenter : Alignment.center,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.pageHorizontal,
+                          compact ? 16 : 32,
+                          AppSpacing.pageHorizontal,
+                          compact ? 16 : 32,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            PacketCareLogo(
+                              size: 40,
+                              title: 'PACKET CARE',
+                              subtitle: 'Maternal & Child Health Care',
+                              isDarkBackground: isDark,
+                            ),
+                            SizedBox(height: compact ? 24 : 32),
+                            Text(title, style: theme.textTheme.headlineLarge),
+                            const SizedBox(height: 6),
+                            Text(
+                              subtitle,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            SizedBox(height: compact ? 16 : 24),
+                            Container(
+                              key: const Key('auth-content-surface'),
+                              width: double.infinity,
+                              padding: EdgeInsets.all(compact ? 16 : 20),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.xl,
+                                ),
+                              ),
+                              child: child,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              );
-            },
-          ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
