@@ -715,6 +715,12 @@ class DataRepository {
           table: 'notifications',
           callback: (payload) => notifyDataChanged(DataChangeType.notification),
         )
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'announcements',
+          callback: (payload) => notifyDataChanged(DataChangeType.announcement),
+        )
         ..subscribe();
     } catch (_) {}
   }
@@ -1787,9 +1793,24 @@ class DataRepository {
       return list;
     }
     _requireSupabase();
-    throw UnsupportedError(
-      'Announcements are not enabled on this Supabase backend yet.',
-    );
+    final query = publishedOnly
+        ? Supabase.instance.client
+              .from('announcements')
+              .select()
+              .eq('is_published', true)
+              .order('created_at', ascending: false)
+        : Supabase.instance.client
+              .from('announcements')
+              .select()
+              .order('created_at', ascending: false);
+    final rows = await query;
+    return rows
+        .map(
+          (row) => BarangayAnnouncement.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
   }
 
   Future<BarangayAnnouncement> createAnnouncement({
@@ -1802,9 +1823,23 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('announcements')
+          .insert({
+            'title': title,
+            'content': content,
+            'category': category,
+            'priority': priority.name,
+            'author_name': authorName,
+            'is_published': isPublished,
+          })
+          .select()
+          .single();
+      final announcement = BarangayAnnouncement.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      notifyDataChanged(DataChangeType.announcement, announcement.id);
+      return announcement;
     }
     final announcement = BarangayAnnouncement(
       id: generateId(),
@@ -1846,9 +1881,25 @@ class DataRepository {
   ) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('announcements')
+          .update({
+            'title': announcement.title,
+            'content': announcement.content,
+            'category': announcement.category,
+            'priority': announcement.priority.name,
+            'author_name': announcement.authorName,
+            'is_published': announcement.isPublished,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', announcement.id)
+          .select()
+          .single();
+      final updated = BarangayAnnouncement.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      notifyDataChanged(DataChangeType.announcement, updated.id);
+      return updated;
     }
     final index = MockData.announcements.indexWhere(
       (a) => a.id == announcement.id,
@@ -1866,9 +1917,12 @@ class DataRepository {
   Future<void> deleteAnnouncement(String id) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
-      );
+      await Supabase.instance.client
+          .from('announcements')
+          .delete()
+          .eq('id', id);
+      notifyDataChanged(DataChangeType.announcement, id);
+      return;
     }
     MockData.announcements.removeWhere((a) => a.id == id);
     await _persistAnnouncementsLocally();

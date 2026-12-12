@@ -17,10 +17,6 @@ void main() {
         repository.getServiceRequests(),
         throwsA(isA<UnsupportedError>()),
       );
-      await expectLater(
-        repository.getAnnouncements(),
-        throwsA(isA<UnsupportedError>()),
-      );
     },
   );
 }
