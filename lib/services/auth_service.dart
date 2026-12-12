@@ -442,6 +442,10 @@ class AuthService {
     required String currentPassword,
     required String newPassword,
   }) async {
+    if (!AppConfig.useMockData && !AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+
     final user = await getCurrentUser();
     if (user == null) throw Exception('User not logged in');
 
@@ -455,9 +459,6 @@ class AuthService {
       }
       await prefs.setString('mock_password_${user.id}', newPassword);
       return;
-    }
-    if (!AppConfig.isSupabaseConfigured) {
-      throw Exception('PacketCare server is not configured for this build.');
     }
 
     await Supabase.instance.client.auth.updateUser(
@@ -1776,9 +1777,9 @@ class DataRepository {
       final payload = <String, dynamic>{
         'status': newStatus.name,
         'last_update': DateTime.now().toUtc().toIso8601String(),
-        if (staffNotes != null) 'staff_notes': staffNotes,
-        if (rejectionReason != null) 'rejection_reason': rejectionReason,
-        if (assignedStaffName != null) 'assigned_staff_name': assignedStaffName,
+        'staff_notes': ?staffNotes,
+        'rejection_reason': ?rejectionReason,
+        'assigned_staff_name': ?assignedStaffName,
       };
       final row = await Supabase.instance.client
           .from('service_requests')
