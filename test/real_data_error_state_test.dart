@@ -34,6 +34,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('recognizes Supabase profile row-level security failures', () {
+    expect(
+      AuthService.isProfileAccessDenied(
+        'PostgrestException(message: new row violates row-level security '
+        'policy for table "users", code: 42501)',
+      ),
+      isTrue,
+    );
+  });
+
   test(
     'auth initialization preserves backend errors instead of signing out',
     () async {

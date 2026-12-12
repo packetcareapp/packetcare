@@ -78,6 +78,12 @@ class AuthService {
 
   bool get isWebPlatform => _isWebPlatform;
 
+  static bool isProfileAccessDenied(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('42501') ||
+        (message.contains('row-level security') && message.contains('users'));
+  }
+
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
   Future<bool> isOnboardingComplete() async {
@@ -136,11 +142,21 @@ class AuthService {
       return null;
     }
 
-    final profile = await client
-        .from('users')
-        .select()
-        .eq('id', authUser.id)
-        .maybeSingle();
+    Map<String, dynamic>? profile;
+    try {
+      profile = await client
+          .from('users')
+          .select()
+          .eq('id', authUser.id)
+          .maybeSingle();
+    } on PostgrestException catch (error) {
+      if (isProfileAccessDenied(error)) {
+        await client.auth.signOut();
+        await prefs.remove(AppConstants.currentUserKey);
+        return null;
+      }
+      rethrow;
+    }
     if (profile == null) {
       await client.auth.signOut();
       await prefs.remove(AppConstants.currentUserKey);
@@ -220,11 +236,24 @@ class AuthService {
     } on AuthException {
       throw Exception(invalid);
     }
-    final profile = await client
-        .from('users')
-        .select()
-        .eq('id', client.auth.currentUser!.id)
-        .single();
+    Map<String, dynamic> profile;
+    try {
+      profile = await client
+          .from('users')
+          .select()
+          .eq('id', client.auth.currentUser!.id)
+          .single();
+    } on PostgrestException catch (error) {
+      if (isProfileAccessDenied(error)) {
+        await client.auth.signOut();
+        final prefs = await _prefs;
+        await prefs.remove(AppConstants.currentUserKey);
+        throw Exception(
+          'Your account profile is unavailable. Sign out completely, then contact the system administrator.',
+        );
+      }
+      rethrow;
+    }
     final user = AppUser.fromJson(profile);
     try {
       _ensureActive(user);
@@ -1677,9 +1706,8 @@ class DataRepository {
     final rows = await query.order('submission_date', ascending: false);
     return (rows as List)
         .map(
-          (row) => ServiceRequest.fromJson(
-            Map<String, dynamic>.from(row as Map),
-          ),
+          (row) =>
+              ServiceRequest.fromJson(Map<String, dynamic>.from(row as Map)),
         )
         .toList();
   }
