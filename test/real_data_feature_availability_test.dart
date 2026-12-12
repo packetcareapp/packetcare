@@ -13,10 +13,6 @@ void main() {
         repository.getMunicipalRoadmap('mun-carmen'),
         throwsA(isA<UnsupportedError>()),
       );
-      await expectLater(
-        repository.getServiceRequests(),
-        throwsA(isA<UnsupportedError>()),
-      );
     },
   );
 }

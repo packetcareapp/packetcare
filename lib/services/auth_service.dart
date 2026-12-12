@@ -721,6 +721,12 @@ class DataRepository {
           table: 'announcements',
           callback: (payload) => notifyDataChanged(DataChangeType.announcement),
         )
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'service_requests',
+          callback: (payload) => notifyDataChanged(DataChangeType.request),
+        )
         ..subscribe();
     } catch (_) {}
   }
@@ -1660,9 +1666,21 @@ class DataRepository {
       return list;
     }
     _requireSupabase();
-    throw UnsupportedError(
-      'Service requests are not enabled on this Supabase backend yet.',
-    );
+    var query = Supabase.instance.client.from('service_requests').select();
+    if (residentId != null) {
+      query = query.eq('resident_id', residentId);
+    }
+    if (status != null) {
+      query = query.eq('status', status.name);
+    }
+    final rows = await query.order('submission_date', ascending: false);
+    return (rows as List)
+        .map(
+          (row) => ServiceRequest.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
   }
 
   Future<ServiceRequest> createServiceRequest({
@@ -1677,9 +1695,36 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Service requests are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('service_requests')
+          .insert({
+            'resident_id': residentId,
+            'resident_name': residentName,
+            'contact_number': contactNumber,
+            'purok_name': purokName,
+            'child_id': childId,
+            'child_name': childName,
+            'type': type.name,
+            'notes': notes,
+            'status': RequestStatus.submitted.name,
+          })
+          .select()
+          .single();
+      final request = ServiceRequest.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      try {
+        await createNotification(
+          userId: residentId,
+          title: 'Service Request Submitted (${request.referenceNumber})',
+          message:
+              'Your ${type.label} request has been submitted to Barangay Puyat Health Station. Tracking status is now Active.',
+          type: NotificationType.system,
+          childId: childId,
+        );
+      } catch (_) {}
+      notifyDataChanged(DataChangeType.request, request.id);
+      return request;
     }
     final now = DateTime.now();
     final count = MockData.serviceRequests.length + 1;
@@ -1728,9 +1773,47 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Service requests are not enabled on this Supabase backend yet.',
+      final payload = <String, dynamic>{
+        'status': newStatus.name,
+        'last_update': DateTime.now().toUtc().toIso8601String(),
+        if (staffNotes != null) 'staff_notes': staffNotes,
+        if (rejectionReason != null) 'rejection_reason': rejectionReason,
+        if (assignedStaffName != null) 'assigned_staff_name': assignedStaffName,
+      };
+      final row = await Supabase.instance.client
+          .from('service_requests')
+          .update(payload)
+          .eq('id', requestId)
+          .select()
+          .single();
+      final updated = ServiceRequest.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      final notifTitle = newStatus == RequestStatus.ready
+          ? 'Request Ready for Pickup / Visit!'
+          : (newStatus == RequestStatus.completed
+                ? 'Request Completed'
+                : (newStatus == RequestStatus.rejected
+                      ? 'Request Update: Attention Needed'
+                      : 'Request Status Updated'));
+      final notifMessage = newStatus == RequestStatus.ready
+          ? 'Your request ${updated.referenceNumber} (${updated.type.label}) is now READY. Please visit the Barangay Puyat Health Station.'
+          : (newStatus == RequestStatus.rejected
+                ? 'Your request ${updated.referenceNumber} requires attention: ${rejectionReason ?? "Please contact your Purok BHW."}'
+                : 'Your request ${updated.referenceNumber} is now ${newStatus.label}.');
+      try {
+        await createNotification(
+          userId: updated.residentId,
+          title: notifTitle,
+          message: notifMessage,
+          type: newStatus == RequestStatus.rejected
+              ? NotificationType.overdue
+              : NotificationType.update,
+          childId: updated.childId,
+        );
+      } catch (_) {}
+      notifyDataChanged(DataChangeType.request, updated.id);
+      return updated;
     }
     final index = MockData.serviceRequests.indexWhere((r) => r.id == requestId);
     if (index == -1) throw Exception('Request not found');
