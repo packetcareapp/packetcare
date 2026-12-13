@@ -27,6 +27,25 @@ class _FailingAuthService extends AuthService {
   }
 }
 
+class _EmailConfirmationAuthService extends AuthService {
+  @override
+  Future<AppUser?> getCurrentUser() async => null;
+
+  @override
+  Future<AppUser> register({
+    required String fullName,
+    required String contactNumber,
+    required String emailOrUsername,
+    required String password,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+    bool createdByAdmin = false,
+  }) async {
+    throw const EmailConfirmationRequiredException();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,6 +62,71 @@ void main() {
       isTrue,
     );
   });
+
+  test('recognizes a missing profile after successful authentication', () {
+    expect(
+      AuthService.isMissingAccountProfile(
+        'PostgrestException(message: JSON object requested, '
+        'no rows returned, code: PGRST116)',
+      ),
+      isTrue,
+    );
+    expect(AuthService.isMissingAccountProfile('code: 42501'), isFalse);
+  });
+
+  test('builds signup metadata without trusting its email identity', () {
+    expect(
+      AuthService.signupMetadata(
+        fullName: 'Jamie Parent',
+        contactNumber: '09171234567',
+        emailOrUsername: 'jamie@example.com',
+        role: UserRole.parent,
+        barangayId: 'barangay-1',
+        purokId: 'purok-1',
+      ),
+      {
+        'packetcare_self_registration': true,
+        'full_name': 'Jamie Parent',
+        'contact_number': '09171234567',
+        'username': null,
+        'role': 'parent',
+        'barangay_id': 'barangay-1',
+        'purok_id': 'purok-1',
+      },
+    );
+  });
+
+  test(
+    'email-confirmation signup leaves the auth provider signed out',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(
+            _EmailConfirmationAuthService(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await expectLater(
+        container
+            .read(authStateProvider.notifier)
+            .register(
+              fullName: 'Jamie Parent',
+              contactNumber: '09171234567',
+              emailOrUsername: 'jamie@example.com',
+              password: 'Password123!',
+              role: UserRole.parent,
+              barangayId: 'barangay-1',
+              purokId: 'purok-1',
+            ),
+        throwsA(isA<EmailConfirmationRequiredException>()),
+      );
+
+      expect(container.read(authStateProvider).value, isNull);
+      expect(container.read(authStateProvider).hasError, isFalse);
+    },
+  );
 
   test(
     'auth initialization preserves backend errors instead of signing out',

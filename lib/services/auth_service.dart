@@ -70,6 +70,23 @@ class PlatformRoleAccessException implements Exception {
   String toString() => message;
 }
 
+class EmailConfirmationRequiredException implements Exception {
+  const EmailConfirmationRequiredException();
+
+  @override
+  String toString() =>
+      'Check your email for a confirmation link before signing in.';
+}
+
+class MissingAccountProfileException implements Exception {
+  const MissingAccountProfileException();
+
+  @override
+  String toString() =>
+      'Your account exists, but its PacketCare profile is missing. '
+      'Contact the system administrator to recover it.';
+}
+
 class AuthService {
   AuthService({bool? isWebPlatform}) : _isWebPlatform = isWebPlatform ?? kIsWeb;
 
@@ -82,6 +99,31 @@ class AuthService {
     final message = error.toString().toLowerCase();
     return message.contains('42501') ||
         (message.contains('row-level security') && message.contains('users'));
+  }
+
+  static bool isMissingAccountProfile(Object error) {
+    if (error is PostgrestException) return error.code == 'PGRST116';
+    return error.toString().toLowerCase().contains('pgrst116');
+  }
+
+  static Map<String, dynamic> signupMetadata({
+    required String fullName,
+    required String contactNumber,
+    required String emailOrUsername,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) {
+    final isEmail = emailOrUsername.contains('@');
+    return {
+      'packetcare_self_registration': true,
+      'full_name': fullName,
+      'contact_number': contactNumber,
+      'username': isEmail ? null : emailOrUsername,
+      'role': role.value,
+      'barangay_id': barangayId,
+      'purok_id': purokId,
+    };
   }
 
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
@@ -244,6 +286,12 @@ class AuthService {
           .eq('id', client.auth.currentUser!.id)
           .single();
     } on PostgrestException catch (error) {
+      if (isMissingAccountProfile(error)) {
+        await client.auth.signOut();
+        final prefs = await _prefs;
+        await prefs.remove(AppConstants.currentUserKey);
+        throw const MissingAccountProfileException();
+      }
       if (isProfileAccessDenied(error)) {
         await client.auth.signOut();
         final prefs = await _prefs;
@@ -388,24 +436,26 @@ class AuthService {
     final authResponse = await Supabase.instance.client.auth.signUp(
       email: email,
       password: password,
+      data: signupMetadata(
+        fullName: fullName,
+        contactNumber: contactNumber,
+        emailOrUsername: emailOrUsername,
+        role: role,
+        barangayId: barangayId,
+        purokId: purokId,
+      ),
     );
-    final userId = authResponse.user!.id;
-    await Supabase.instance.client.from('users').insert({
-      'id': userId,
-      'full_name': fullName,
-      'email': emailOrUsername.contains('@') ? emailOrUsername : null,
-      'username': emailOrUsername.contains('@') ? null : emailOrUsername,
-      'contact_number': contactNumber,
-      'role': role.value,
-      // Staff accounts wait for admin approval (enforced by RLS).
-      'status': status.name,
-      'barangay_id': barangayId,
-      'purok_id': purokId,
-    });
+    final authUser = authResponse.user;
+    if (authUser == null) {
+      throw StateError('Could not complete registration. Please try again.');
+    }
+    if (authResponse.session == null) {
+      throw const EmailConfirmationRequiredException();
+    }
     final profile = await Supabase.instance.client
         .from('users')
         .select()
-        .eq('id', userId)
+        .eq('id', authUser.id)
         .single();
     final user = AppUser.fromJson(profile);
     if (user.status != AccountStatus.active) {

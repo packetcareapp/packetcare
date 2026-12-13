@@ -11,6 +11,7 @@ import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
 import '../../providers/providers.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/layout_widgets.dart';
 
@@ -495,6 +496,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       context.go(_role == UserRole.bhw ? '/bhw' : '/parent');
     } catch (e) {
       if (mounted) {
+        if (e is EmailConfirmationRequiredException) {
+          final isStaff = _role != UserRole.parent;
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Confirm your email'),
+              content: Text(
+                isStaff
+                    ? 'Check your email for a confirmation link. After '
+                          'confirming, your staff account will still need '
+                          'approval by the RHU administrator.'
+                    : 'Check your email for a confirmation link before '
+                          'signing in.',
+              ),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Continue to login'),
+                ),
+              ],
+            ),
+          );
+          if (mounted) context.go('/login');
+          return;
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
@@ -1148,20 +1174,31 @@ class _ReviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 10),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurfaceVariant,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value.isNotEmpty ? value : '-',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-        ),
-        const Spacer(),
-        Text(
-          value.isNotEmpty ? value : '-',
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
         ),
       ],
     );

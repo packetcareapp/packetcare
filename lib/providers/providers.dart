@@ -223,7 +223,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       state = AsyncValue.data(user);
       return user;
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = e is EmailConfirmationRequiredException
+          ? const AsyncValue.data(null)
+          : AsyncValue.error(e, st);
       rethrow;
     }
   }
