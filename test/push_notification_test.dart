@@ -54,10 +54,7 @@ void main() {
         createdAt: DateTime.now(),
       );
 
-      final updated = notif.copyWith(
-        title: 'Updated Title',
-        isRead: true,
-      );
+      final updated = notif.copyWith(title: 'Updated Title', isRead: true);
 
       expect(updated.id, 'n1');
       expect(updated.title, 'Updated Title');
@@ -65,133 +62,166 @@ void main() {
       expect(updated.isRead, true);
     });
 
-    test('NotificationService.pushStream emits dispatched notifications', () async {
-      final completer = Completer<AppNotification>();
-      final sub = NotificationService.pushStream.listen(completer.complete);
+    test(
+      'NotificationService.pushStream emits dispatched notifications',
+      () async {
+        final completer = Completer<AppNotification>();
+        final sub = NotificationService.pushStream.listen(completer.complete);
+        addTearDown(sub.cancel);
+
+        final testNotif = AppNotification(
+          id: 'stream-test-1',
+          userId: 'parent-123',
+          childId: 'child-456',
+          title: 'Stream Alert',
+          message: 'Testing stream broadcast delivery',
+          type: NotificationType.update,
+          createdAt: DateTime.now(),
+        );
+
+        NotificationService.dispatchPushNotification(testNotif);
+
+        final received = await completer.future.timeout(
+          const Duration(seconds: 2),
+        );
+        expect(received.id, 'stream-test-1');
+        expect(received.title, 'Stream Alert');
+        expect(received.message, 'Testing stream broadcast delivery');
+        expect(received.type, NotificationType.update);
+      },
+    );
+
+    test(
+      'NotificationService.sendTestPush helper triggers pushStream',
+      () async {
+        final completer = Completer<AppNotification>();
+        final sub = NotificationService.pushStream.listen(completer.complete);
+        addTearDown(sub.cancel);
+
+        NotificationService.sendTestPush(
+          userId: 'parent-test',
+          title: 'Custom Test Push',
+          message: 'Simulated reminder message',
+          type: NotificationType.reminder,
+        );
+
+        final received = await completer.future.timeout(
+          const Duration(seconds: 2),
+        );
+        expect(received.title, 'Custom Test Push');
+        expect(received.message, 'Simulated reminder message');
+        expect(received.userId, 'parent-test');
+      },
+    );
+
+    test('NotificationService emits a notification ID only once', () async {
+      var emissionCount = 0;
+      final sub = NotificationService.pushStream.listen((_) {
+        emissionCount++;
+      });
       addTearDown(sub.cancel);
 
-      final testNotif = AppNotification(
-        id: 'stream-test-1',
-        userId: 'parent-123',
-        childId: 'child-456',
-        title: 'Stream Alert',
-        message: 'Testing stream broadcast delivery',
-        type: NotificationType.update,
+      final notification = AppNotification(
+        id: 'dedupe-notification-1',
+        userId: 'parent-test',
+        title: 'Duplicate delivery',
+        message: 'Arrived from FCM and Realtime',
+        type: NotificationType.reminder,
         createdAt: DateTime.now(),
       );
 
-      NotificationService.dispatchPushNotification(testNotif);
+      NotificationService.dispatchPushNotification(notification);
+      NotificationService.dispatchPushNotification(notification);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      final received = await completer.future.timeout(
-        const Duration(seconds: 2),
-      );
-      expect(received.id, 'stream-test-1');
-      expect(received.title, 'Stream Alert');
-      expect(received.message, 'Testing stream broadcast delivery');
-      expect(received.type, NotificationType.update);
+      expect(emissionCount, 1);
     });
 
-    test('NotificationService.sendTestPush helper triggers pushStream', () async {
-      final completer = Completer<AppNotification>();
-      final sub = NotificationService.pushStream.listen(completer.complete);
-      addTearDown(sub.cancel);
+    test(
+      'DataRepository.createNotification adds notification and broadcasts to pushStream',
+      () async {
+        final completer = Completer<AppNotification>();
+        final sub = NotificationService.pushStream.listen(completer.complete);
+        addTearDown(sub.cancel);
 
-      NotificationService.sendTestPush(
-        userId: 'parent-test',
-        title: 'Custom Test Push',
-        message: 'Simulated reminder message',
-        type: NotificationType.reminder,
-      );
+        final repo = DataRepository();
+        final created = await repo.createNotification(
+          userId: 'user-parent-1',
+          childId: 'child-1',
+          title: 'Vaccine Administered: Sofia Santos',
+          message: 'BCG was administered at Barangay Puyat Health Center.',
+          type: NotificationType.update,
+        );
 
-      final received = await completer.future.timeout(
-        const Duration(seconds: 2),
-      );
-      expect(received.title, 'Custom Test Push');
-      expect(received.message, 'Simulated reminder message');
-      expect(received.userId, 'parent-test');
-    });
+        expect(created.title, 'Vaccine Administered: Sofia Santos');
+        expect(created.userId, 'user-parent-1');
 
-    test('DataRepository.createNotification adds notification and broadcasts to pushStream', () async {
-      final completer = Completer<AppNotification>();
-      final sub = NotificationService.pushStream.listen(completer.complete);
-      addTearDown(sub.cancel);
+        final broadcasted = await completer.future.timeout(
+          const Duration(seconds: 2),
+        );
+        expect(broadcasted.id, created.id);
+        expect(broadcasted.title, created.title);
 
-      final repo = DataRepository();
-      final created = await repo.createNotification(
-        userId: 'user-parent-1',
-        childId: 'child-1',
-        title: 'Vaccine Administered: Sofia Santos',
-        message: 'BCG was administered at Barangay Puyat Health Center.',
-        type: NotificationType.update,
-      );
-
-      expect(created.title, 'Vaccine Administered: Sofia Santos');
-      expect(created.userId, 'user-parent-1');
-
-      final broadcasted = await completer.future.timeout(
-        const Duration(seconds: 2),
-      );
-      expect(broadcasted.id, created.id);
-      expect(broadcasted.title, created.title);
-
-      // Verify that getNotifications contains the newly created notification
-      final notifs = await repo.getNotifications('user-parent-1');
-      expect(notifs.any((n) => n.id == created.id), isTrue);
-    });
+        // Verify that getNotifications contains the newly created notification
+        final notifs = await repo.getNotifications('user-parent-1');
+        expect(notifs.any((n) => n.id == created.id), isTrue);
+      },
+    );
   });
 
   group('RealtimeNotificationOverlay Widget Tests', () {
-    testWidgets('RealtimeNotificationOverlay renders in-app heads-up banner on stream push', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const RealtimeNotificationOverlay(
-            child: Scaffold(
-              body: Center(child: Text('Underlying Screen Content')),
+    testWidgets(
+      'RealtimeNotificationOverlay renders in-app heads-up banner on stream push',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const RealtimeNotificationOverlay(
+              child: Scaffold(
+                body: Center(child: Text('Underlying Screen Content')),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Underlying Screen Content'), findsOneWidget);
-      expect(find.text('Live Defaulter Alert'), findsNothing);
+        expect(find.text('Underlying Screen Content'), findsOneWidget);
+        expect(find.text('Live Defaulter Alert'), findsNothing);
 
-      // Dispatch notification
-      NotificationService.dispatchPushNotification(
-        AppNotification(
-          id: 'widget-notif-1',
-          userId: 'user-parent-1',
-          childId: 'child-1',
-          title: 'Live Defaulter Alert',
-          message: 'Miguel Santos is 14 days overdue for IPV dose.',
-          type: NotificationType.overdue,
-          createdAt: DateTime.now(),
-        ),
-      );
+        // Dispatch notification
+        NotificationService.dispatchPushNotification(
+          AppNotification(
+            id: 'widget-notif-1',
+            userId: 'user-parent-1',
+            childId: 'child-1',
+            title: 'Live Defaulter Alert',
+            message: 'Miguel Santos is 14 days overdue for IPV dose.',
+            type: NotificationType.overdue,
+            createdAt: DateTime.now(),
+          ),
+        );
 
-      // Advance frames for slide-down animation
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+        // Advance frames for slide-down animation
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Live Defaulter Alert'), findsOneWidget);
-      expect(
-        find.text('Miguel Santos is 14 days overdue for IPV dose.'),
-        findsOneWidget,
-      );
-      expect(find.text('PACKET CARE • OVERDUE ALERT'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+        expect(find.text('Live Defaulter Alert'), findsOneWidget);
+        expect(
+          find.text('Miguel Santos is 14 days overdue for IPV dose.'),
+          findsOneWidget,
+        );
+        expect(find.text('PACKET CARE • OVERDUE ALERT'), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
 
-      // Tap close button to dismiss
-      final closeButton = find.byTooltip('Dismiss notification');
-      expect(closeButton, findsOneWidget);
-      await tester.tap(closeButton);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350));
+        // Tap close button to dismiss
+        final closeButton = find.byTooltip('Dismiss notification');
+        expect(closeButton, findsOneWidget);
+        await tester.tap(closeButton);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
 
-      expect(find.text('Live Defaulter Alert'), findsNothing);
-    });
+        expect(find.text('Live Defaulter Alert'), findsNothing);
+      },
+    );
 
     testWidgets('RealtimeNotificationOverlay handles tap on banner', (
       tester,
@@ -205,9 +235,7 @@ void main() {
         MaterialApp(
           theme: AppTheme.light,
           home: const RealtimeNotificationOverlay(
-            child: Scaffold(
-              body: Center(child: Text('Home Screen')),
-            ),
+            child: Scaffold(body: Center(child: Text('Home Screen'))),
           ),
         ),
       );
@@ -239,37 +267,34 @@ void main() {
       expect(tappedNotif!.title, 'Vaccine Reminder');
     });
 
-    testWidgets('CompactCounter renders safely in Row without ParentDataWidget error', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Row(
-              children: [
-                Expanded(
-                  child: CompactCounter(
-                    label: 'Completed',
-                    count: 10,
-                    color: AppColors.success,
+    testWidgets(
+      'CompactCounter renders safely in Row without ParentDataWidget error',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: Row(
+                children: [
+                  Expanded(
+                    child: CompactCounter(
+                      label: 'Completed',
+                      count: 10,
+                      color: AppColors.success,
+                    ),
                   ),
-                ),
-                CompactCounter(
-                  label: 'Due',
-                  count: 2,
-                  expand: true,
-                ),
-              ],
+                  CompactCounter(label: 'Due', count: 2, expand: true),
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('10'), findsOneWidget);
-      expect(find.text('Due'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Completed'), findsOneWidget);
+        expect(find.text('10'), findsOneWidget);
+        expect(find.text('Due'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_config.dart';
@@ -29,7 +31,11 @@ class NotificationService {
   static Stream<AppNotification> get pushStream => _pushStreamController.stream;
 
   static RealtimeChannel? _supabaseSubscription;
+  static StreamSubscription<String>? _tokenRefreshSubscription;
   static String? _currentSubscribedUserId;
+  static String? _currentDeviceToken;
+  static final LinkedHashSet<String> _recentlyDispatchedIds =
+      LinkedHashSet<String>();
 
   /// Global callback for when user taps on an in-app push banner or system notification.
   static void Function(AppNotification notif)? onNotificationTap;
@@ -66,8 +72,18 @@ class NotificationService {
 
         if (settings.authorizationStatus == AuthorizationStatus.authorized ||
             settings.authorizationStatus == AuthorizationStatus.provisional) {
-          final token = await messaging.getToken();
-          debugPrint('FCM Token registered: $token');
+          _currentDeviceToken = await messaging.getToken();
+          if (_currentSubscribedUserId != null && _currentDeviceToken != null) {
+            await registerDeviceToken(_currentDeviceToken!);
+          }
+          _tokenRefreshSubscription ??= messaging.onTokenRefresh.listen((
+            token,
+          ) async {
+            _currentDeviceToken = token;
+            if (_currentSubscribedUserId != null) {
+              await registerDeviceToken(token);
+            }
+          });
         }
 
         // Handle foreground notifications received while app is active
@@ -76,6 +92,14 @@ class NotificationService {
           final appNotif = _fromRemoteMessage(message);
           dispatchPushNotification(appNotif);
         });
+
+        final initialMessage = await messaging.getInitialMessage();
+        if (initialMessage != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final appNotif = _fromRemoteMessage(initialMessage);
+            onNotificationTap?.call(appNotif);
+          });
+        }
 
         // Handle notification clicked from system tray
         FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
@@ -91,24 +115,37 @@ class NotificationService {
     }
   }
 
-  /// Subscribes the active user to both FCM topic and Supabase Realtime table.
+  /// Subscribes the active user to their per-device token and Supabase Realtime table.
   static Future<void> subscribeToUser(String userId) async {
     if (userId.isEmpty) return;
     _currentSubscribedUserId = userId;
 
-    await subscribeToUserTopic(userId);
+    await registerCurrentDeviceToken();
     await subscribeToSupabaseRealtime(userId);
   }
 
-  /// Subscribes to FCM topic `user_$userId`.
-  static Future<void> subscribeToUserTopic(String userId) async {
-    try {
-      final messaging = _messaging;
-      if (messaging != null) {
-        await messaging.subscribeToTopic('user_$userId');
+  static Future<void> registerCurrentDeviceToken() async {
+    if (_currentDeviceToken == null) {
+      try {
+        _currentDeviceToken = await _messaging?.getToken();
+      } catch (_) {
+        return;
       }
+    }
+    if (_currentDeviceToken != null) {
+      await registerDeviceToken(_currentDeviceToken!);
+    }
+  }
+
+  static Future<void> registerDeviceToken(String token) async {
+    if (AppConfig.useMockData || !AppConfig.isSupabaseConfigured) return;
+    try {
+      await Supabase.instance.client.rpc(
+        'register_device_token',
+        params: {'p_token': token, 'p_platform': 'android'},
+      );
     } catch (e) {
-      debugPrint('FCM topic subscribe skipped: $e');
+      debugPrint('Device token registration skipped: $e');
     }
   }
 
@@ -162,16 +199,19 @@ class NotificationService {
 
   /// Unsubscribes current user from realtime listeners.
   static Future<void> unsubscribe() async {
-    if (_currentSubscribedUserId != null) {
+    if (_currentDeviceToken != null &&
+        !AppConfig.useMockData &&
+        AppConfig.isSupabaseConfigured) {
       try {
-        final messaging = _messaging;
-        if (messaging != null) {
-          await messaging.unsubscribeFromTopic(
-            'user_$_currentSubscribedUserId',
-          );
-        }
+        await Supabase.instance.client.rpc(
+          'remove_device_token',
+          params: {'p_token': _currentDeviceToken},
+        );
       } catch (_) {}
     }
+
+    await _tokenRefreshSubscription?.cancel();
+    _tokenRefreshSubscription = null;
 
     if (_supabaseSubscription != null) {
       try {
@@ -181,10 +221,18 @@ class NotificationService {
     }
 
     _currentSubscribedUserId = null;
+    _currentDeviceToken = null;
   }
 
   /// Dispatches an in-app real-time push notification across the app with tactile haptics.
   static void dispatchPushNotification(AppNotification notification) {
+    if (_recentlyDispatchedIds.contains(notification.id)) return;
+
+    _recentlyDispatchedIds.add(notification.id);
+    if (_recentlyDispatchedIds.length > 100) {
+      _recentlyDispatchedIds.remove(_recentlyDispatchedIds.first);
+    }
+
     try {
       HapticFeedback.heavyImpact();
     } catch (_) {}

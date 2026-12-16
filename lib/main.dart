@@ -118,6 +118,7 @@ class PacketCareApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Listen to realtime data changes and auto-invalidate providers
     ref.watch(realtimeDataSyncObserverProvider);
+    ref.watch(realtimePushObserverProvider);
 
     final router = ref.watch(routerProvider);
 

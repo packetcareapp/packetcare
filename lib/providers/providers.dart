@@ -19,6 +19,25 @@ final realtimePushStreamProvider = StreamProvider<AppNotification>((ref) {
   return NotificationService.pushStream;
 });
 
+final realtimePushObserverProvider = Provider<void>((ref) {
+  ref.listen<AsyncValue<AppNotification>>(realtimePushStreamProvider, (
+    previous,
+    next,
+  ) {
+    next.whenData((notification) {
+      ref.invalidate(notificationsProvider);
+      if (notification.userId.isNotEmpty) {
+        ref.invalidate(notificationsProvider(notification.userId));
+      }
+
+      final currentUser = ref.read(authStateProvider).value;
+      if (currentUser != null) {
+        ref.invalidate(notificationsProvider(currentUser.id));
+      }
+    });
+  });
+});
+
 final realtimeDataChangeStreamProvider = StreamProvider<DataChangeEvent>((ref) {
   return ref.watch(dataRepositoryProvider).dataStream;
 });
