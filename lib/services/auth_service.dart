@@ -1089,13 +1089,13 @@ class DataRepository {
     }
 
     _requireSupabase();
-    await Supabase.instance.client
-        .from('children')
-        .insert(updatedChild.toDbJson());
-    // All dose rows in one request.
-    await Supabase.instance.client
-        .from('immunization_schedules')
-        .insert(schedules.map((s) => s.toDbJson()).toList());
+    await Supabase.instance.client.rpc(
+      'register_child_with_schedules',
+      params: {
+        'p_child': updatedChild.toDbJson(),
+        'p_schedules': schedules.map((s) => s.toDbJson()).toList(),
+      },
+    );
     notifyDataChanged(DataChangeType.child, updatedChild.id);
     return updatedChild;
   }
