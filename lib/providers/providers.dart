@@ -188,7 +188,37 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       NotificationService.subscribeToUser(user.id);
       state = AsyncValue.data(user);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = e is MissingAccountProfileException
+          ? const AsyncValue.data(null)
+          : AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  Future<AppUser> recoverMissingProfile({
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    try {
+      final user = await _auth.recoverMissingProfile(
+        fullName: fullName,
+        contactNumber: contactNumber,
+        role: role,
+        barangayId: barangayId,
+        purokId: purokId,
+      );
+      if (user.status != AccountStatus.active) {
+        state = const AsyncValue.data(null);
+        return user;
+      }
+      NotificationService.subscribeToUser(user.id);
+      state = AsyncValue.data(user);
+      return user;
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
       rethrow;
     }
   }

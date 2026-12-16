@@ -126,6 +126,38 @@ class AuthService {
     };
   }
 
+  static Map<String, dynamic> profileRecoveryPayload({
+    required String authUserId,
+    required String? authEmail,
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) {
+    if (!const {UserRole.parent, UserRole.bhw, UserRole.nurse}.contains(role)) {
+      throw ArgumentError.value(role, 'role', 'Cannot self-create this role.');
+    }
+
+    final normalizedEmail = authEmail?.trim();
+    return {
+      'id': authUserId,
+      'full_name': fullName.trim(),
+      'email':
+          normalizedEmail != null &&
+              normalizedEmail.isNotEmpty &&
+              !normalizedEmail.toLowerCase().endsWith('@paketcare.local')
+          ? normalizedEmail
+          : null,
+      'username': null,
+      'contact_number': contactNumber.trim(),
+      'role': role.value,
+      'status': role == UserRole.parent ? 'active' : 'pending',
+      'barangay_id': barangayId,
+      'purok_id': purokId,
+    };
+  }
+
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
   Future<bool> isOnboardingComplete() async {
@@ -200,9 +232,8 @@ class AuthService {
       rethrow;
     }
     if (profile == null) {
-      await client.auth.signOut();
       await prefs.remove(AppConstants.currentUserKey);
-      return null;
+      throw const MissingAccountProfileException();
     }
 
     final user = AppUser.fromJson(profile);
@@ -287,7 +318,6 @@ class AuthService {
           .single();
     } on PostgrestException catch (error) {
       if (isMissingAccountProfile(error)) {
-        await client.auth.signOut();
         final prefs = await _prefs;
         await prefs.remove(AppConstants.currentUserKey);
         throw const MissingAccountProfileException();
@@ -463,6 +493,81 @@ class AuthService {
       await Supabase.instance.client.auth.signOut();
       return user;
     }
+    await _saveUser(user);
+    return user;
+  }
+
+  Future<AppUser> recoverMissingProfile({
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    _ensureRoleAllowed(role);
+    if (role == UserRole.admin) {
+      throw ArgumentError.value(role, 'role', 'Cannot self-create this role.');
+    }
+    if (!AppConstants.phoneRegex.hasMatch(contactNumber.trim())) {
+      throw ArgumentError.value(
+        contactNumber,
+        'contactNumber',
+        'Enter a valid mobile number.',
+      );
+    }
+    if (fullName.trim().isEmpty) {
+      throw ArgumentError.value(fullName, 'fullName', 'Name is required.');
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) {
+      throw StateError(
+        'Your sign-in has expired. Sign in again to recover your profile.',
+      );
+    }
+
+    final existing = await client
+        .from('users')
+        .select()
+        .eq('id', authUser.id)
+        .maybeSingle();
+    final profile =
+        existing ??
+        await client
+            .from('users')
+            .insert(
+              profileRecoveryPayload(
+                authUserId: authUser.id,
+                authEmail: authUser.email,
+                fullName: fullName,
+                contactNumber: contactNumber,
+                role: role,
+                barangayId: barangayId,
+                purokId: purokId,
+              ),
+            )
+            .select()
+            .single();
+
+    final user = AppUser.fromJson(profile);
+    _ensureRoleAllowed(user.role);
+    if (user.status == AccountStatus.disabled) {
+      await client.auth.signOut();
+      final prefs = await _prefs;
+      await prefs.remove(AppConstants.currentUserKey);
+      _ensureActive(user);
+    }
+    if (user.status != AccountStatus.active) {
+      await client.auth.signOut();
+      final prefs = await _prefs;
+      await prefs.remove(AppConstants.currentUserKey);
+      return user;
+    }
+
     await _saveUser(user);
     return user;
   }

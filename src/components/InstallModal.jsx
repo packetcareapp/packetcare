@@ -4,12 +4,10 @@ import {
   X, 
   Download, 
   Smartphone, 
-  ShieldAlert, 
-  KeyRound, 
-  Copy
+  ShieldAlert
 } from 'lucide-react';
 
-export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowToast }) {
+export default function InstallModal({ isOpen, onClose, onDownloadClick }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -25,13 +23,6 @@ export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowT
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
-
-  const copyCreds = (email, pwd) => {
-    navigator.clipboard.writeText(`${email} | ${pwd}`);
-    if (onShowToast) {
-      onShowToast(`Copied: ${email}`, "Ready to Paste");
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -81,7 +72,7 @@ export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowT
                 Download the PacketCare APK
               </h4>
               <p className="text-xs text-slate-300 leading-relaxed mb-2">
-                Click the download button below or in the hero section to save <strong className="text-white font-mono">packetcare.apk</strong> ({PACKETCARE_CONFIG.fileSize}) onto your Android phone.
+                Click the download button below or in the hero section to save <strong className="text-white font-mono">PacketCare.apk</strong> ({PACKETCARE_CONFIG.fileSize}) onto your Android phone.
               </p>
               <a
                 href={PACKETCARE_CONFIG.downloadUrl}
@@ -131,38 +122,20 @@ export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowT
             </div>
           </div>
 
-          {/* Step 4: Demo Credentials */}
+          {/* Step 4: Account setup */}
           <div className="flex gap-4">
             <div className="w-8 h-8 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold text-sm flex items-center justify-center shrink-0">
               4
             </div>
             <div className="flex-1">
               <h4 className="font-bold text-sm text-white mb-1">
-                Log In with Demo Accounts
+                Create or sign in to your account
               </h4>
-              <p className="text-xs text-slate-300 leading-relaxed mb-3">
-                The mobile app comes with ready demo data out of the box. Use either of the accounts below to explore:
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Parents can register and sign in using the Android app. BHWs
+                and nurses use the staff web system after their accounts are
+                approved by an RHU administrator.
               </p>
-
-              <div className="space-y-2">
-                {PACKETCARE_CONFIG.demoAccounts.map(demo => (
-                  <div key={demo.role} className="p-2.5 rounded-xl bg-navy-850 border border-slate-800 flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold text-white">{demo.role}</div>
-                      <div className="text-[11px] font-mono text-slate-300">
-                        {demo.email} • {demo.password}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => copyCreds(demo.email, demo.password)}
-                      className="px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-750 border border-slate-700 text-slate-300 hover:text-white font-medium text-[11px] flex items-center gap-1 shadow-2xs transition-colors"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
 

@@ -10,6 +10,7 @@ import '../../config/app_config.dart';
 import '../../config/app_theme.dart';
 import '../../config/constants.dart';
 import '../../data/locations/location_data.dart';
+import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/common_widgets.dart';
@@ -34,6 +35,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberMe = true;
   bool _hasAttemptedSubmit = false;
+  bool _showProfileRecovery = false;
+  bool _isRecoveringProfile = false;
   String? _error;
 
   @override
@@ -69,6 +72,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _showProfileRecovery = false;
     });
     try {
       final emailOrUser = _emailController.text.trim();
@@ -94,10 +98,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+          _showProfileRecovery = e is MissingAccountProfileException;
+        });
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _recoverMissingProfile() async {
+    final details = await showDialog<_MissingProfileDetails>(
+      context: context,
+      builder: (context) =>
+          _MissingProfileRecoveryDialog(isWebPlatform: kIsWeb),
+    );
+    if (details == null || !mounted) return;
+
+    setState(() => _isRecoveringProfile = true);
+    try {
+      final user = await ref
+          .read(authStateProvider.notifier)
+          .recoverMissingProfile(
+            fullName: details.fullName,
+            contactNumber: details.contactNumber,
+            role: details.role,
+            barangayId: LocationData.defaultBarangayId,
+            purokId: details.purokId,
+          );
+      if (!mounted) return;
+      if (user.status != AccountStatus.active) {
+        setState(() {
+          _error = null;
+          _showProfileRecovery = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Profile restored. Your staff account is pending administrator approval.',
+            ),
+          ),
+        );
+        return;
+      }
+      _redirectByRole(user.role);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error.toString().replaceFirst('Exception: ', '');
+          _showProfileRecovery = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isRecoveringProfile = false);
     }
   }
 
@@ -122,6 +176,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       error: (error, _) => error.toString().replaceFirst('Exception: ', ''),
     );
     final errorMessage = _error ?? startupError;
+    final needsProfileRecovery =
+        _showProfileRecovery ||
+        authState.error is MissingAccountProfileException;
 
     return AuthLayout(
       title: 'Welcome Back',
@@ -142,6 +199,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 icon: Icons.error_outline_rounded,
                 color: AppColors.error,
                 bgColor: AppColors.errorLight,
+              ),
+              const SizedBox(height: 20),
+            ],
+            if (needsProfileRecovery) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('recover_missing_profile'),
+                  onPressed: _isRecoveringProfile
+                      ? null
+                      : _recoverMissingProfile,
+                  icon: _isRecoveringProfile
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.person_add_alt_1_rounded),
+                  label: Text(
+                    _isRecoveringProfile
+                        ? 'Saving profile...'
+                        : 'Complete profile',
+                  ),
+                ),
               ),
               const SizedBox(height: 20),
             ],
@@ -315,6 +396,201 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MissingProfileDetails {
+  const _MissingProfileDetails({
+    required this.fullName,
+    required this.contactNumber,
+    required this.role,
+    required this.purokId,
+  });
+
+  final String fullName;
+  final String contactNumber;
+  final UserRole role;
+  final String purokId;
+}
+
+class _MissingProfileRecoveryDialog extends StatefulWidget {
+  const _MissingProfileRecoveryDialog({required this.isWebPlatform});
+
+  final bool isWebPlatform;
+
+  @override
+  State<_MissingProfileRecoveryDialog> createState() =>
+      _MissingProfileRecoveryDialogState();
+}
+
+class _MissingProfileRecoveryDialogState
+    extends State<_MissingProfileRecoveryDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _fullNameController = TextEditingController();
+  final _contactNumberController = TextEditingController();
+  late final List<UserRole> _roles;
+  late UserRole _role;
+  late final List<Purok> _puroks;
+  late String _purokId;
+
+  @override
+  void initState() {
+    super.initState();
+    _roles = UserRole.values
+        .where(
+          (role) =>
+              role != UserRole.admin &&
+              isRoleAllowedForPlatform(
+                role,
+                isWebPlatform: widget.isWebPlatform,
+              ),
+        )
+        .toList();
+    _role = _roles.first;
+    _puroks = LocationData.puroksForBarangay(LocationData.defaultBarangayId);
+    _purokId = _puroks.first.id;
+  }
+
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    _contactNumberController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(
+      _MissingProfileDetails(
+        fullName: _fullNameController.text.trim(),
+        contactNumber: _contactNumberController.text.trim(),
+        role: _role,
+        purokId: _purokId,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final barangayName = LocationData.defaultBarangay.name;
+    return AlertDialog(
+      title: const Text('Complete your account profile'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your sign-in is verified, but your PacketCare profile is '
+                  'missing. Add the details below to restore access.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  key: const ValueKey('profile_recovery_full_name'),
+                  controller: _fullNameController,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Full name',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter your full name'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  key: const ValueKey('profile_recovery_contact_number'),
+                  controller: _contactNumberController,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Mobile number',
+                    hintText: '09XXXXXXXXX',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) =>
+                      value != null &&
+                          AppConstants.phoneRegex.hasMatch(value.trim())
+                      ? null
+                      : 'Enter a valid mobile number',
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<UserRole>(
+                  key: const ValueKey('profile_recovery_role'),
+                  initialValue: _role,
+                  decoration: const InputDecoration(
+                    labelText: 'Account type',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _roles
+                      .map(
+                        (role) => DropdownMenuItem(
+                          value: role,
+                          child: Text(role.label),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (role) {
+                    if (role != null) setState(() => _role = role);
+                  },
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('profile_recovery_purok'),
+                  initialValue: _purokId,
+                  decoration: const InputDecoration(
+                    labelText: 'Purok',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _puroks
+                      .map(
+                        (purok) => DropdownMenuItem(
+                          value: purok.id,
+                          child: Text(purok.name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (purokId) {
+                    if (purokId != null) {
+                      setState(() => _purokId = purokId);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Barangay: $barangayName, ${LocationData.defaultMunicipality.name}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (_role != UserRole.parent) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Staff profiles remain pending until an administrator '
+                    'approves them.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Save profile')),
+      ],
     );
   }
 }

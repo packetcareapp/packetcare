@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:paket_care/config/constants.dart';
 import 'package:paket_care/data/locations/location_data.dart';
 import 'package:paket_care/models/models.dart';
@@ -43,6 +44,50 @@ class _EmailConfirmationAuthService extends AuthService {
     bool createdByAdmin = false,
   }) async {
     throw const EmailConfirmationRequiredException();
+  }
+}
+
+class _MissingProfileAuthService extends AuthService {
+  _MissingProfileAuthService({this.missingAtStartup = false});
+
+  final bool missingAtStartup;
+  String? recoveredFullName;
+  String? recoveredContactNumber;
+
+  @override
+  Future<AppUser?> getCurrentUser() async {
+    if (missingAtStartup) throw const MissingAccountProfileException();
+    return null;
+  }
+
+  @override
+  Future<AppUser> login({
+    required String emailOrUsername,
+    required String password,
+  }) async {
+    throw const MissingAccountProfileException();
+  }
+
+  @override
+  Future<AppUser> recoverMissingProfile({
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    recoveredFullName = fullName;
+    recoveredContactNumber = contactNumber;
+    return AppUser(
+      id: 'recovered-user',
+      fullName: fullName,
+      contactNumber: contactNumber,
+      role: role,
+      barangayId: barangayId,
+      purokId: purokId,
+      status: AccountStatus.active,
+      createdAt: DateTime(2026, 12, 1),
+    );
   }
 }
 
@@ -93,6 +138,55 @@ void main() {
         'barangay_id': 'barangay-1',
         'purok_id': 'purok-1',
       },
+    );
+  });
+
+  test('builds a self-recovery profile with a restricted role and status', () {
+    expect(
+      AuthService.profileRecoveryPayload(
+        authUserId: 'authenticated-user-id',
+        authEmail: 'verified@email.com',
+        fullName: 'Jamie Parent',
+        contactNumber: '09171234567',
+        role: UserRole.parent,
+        barangayId: 'barangay-1',
+        purokId: 'purok-1',
+      ),
+      {
+        'id': 'authenticated-user-id',
+        'full_name': 'Jamie Parent',
+        'email': 'verified@email.com',
+        'username': null,
+        'contact_number': '09171234567',
+        'role': 'parent',
+        'status': 'active',
+        'barangay_id': 'barangay-1',
+        'purok_id': 'purok-1',
+      },
+    );
+    expect(
+      AuthService.profileRecoveryPayload(
+        authUserId: 'authenticated-user-id',
+        authEmail: 'worker@paketcare.local',
+        fullName: 'Jamie Worker',
+        contactNumber: '09171234567',
+        role: UserRole.bhw,
+        barangayId: 'barangay-1',
+        purokId: 'purok-1',
+      )['status'],
+      'pending',
+    );
+    expect(
+      () => AuthService.profileRecoveryPayload(
+        authUserId: 'authenticated-user-id',
+        authEmail: 'admin@example.com',
+        fullName: 'Admin',
+        contactNumber: '09171234567',
+        role: UserRole.admin,
+        barangayId: 'barangay-1',
+        purokId: 'purok-1',
+      ),
+      throwsArgumentError,
     );
   });
 
@@ -170,6 +264,76 @@ void main() {
       find.textContaining('Supabase profile lookup failed'),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+    'login offers profile recovery after valid auth without a profile',
+    (tester) async {
+      final authService = _MissingProfileAuthService();
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const LoginScreen()),
+          GoRoute(
+            path: '/parent',
+            builder: (_, _) => const Text('Parent home'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authServiceProvider.overrideWithValue(authService)],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'parent@email.com',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'password123');
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Complete profile'), findsOneWidget);
+      await tester.tap(find.text('Complete profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Complete your account profile'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('profile_recovery_full_name')),
+        'Jamie Parent',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('profile_recovery_contact_number')),
+        '09171234567',
+      );
+      await tester.tap(find.text('Save profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Parent home'), findsOneWidget);
+      expect(authService.recoveredFullName, 'Jamie Parent');
+      expect(authService.recoveredContactNumber, '09171234567');
+    },
+  );
+
+  testWidgets('login offers recovery when a saved session has no profile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authServiceProvider.overrideWithValue(
+            _MissingProfileAuthService(missingAtStartup: true),
+          ),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Complete profile'), findsOneWidget);
   });
 
   testWidgets(

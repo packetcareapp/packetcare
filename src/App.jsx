@@ -79,16 +79,12 @@ export default function App() {
         <HowItWorksSection />
 
         {/* 7. User Roles Deep-Dive */}
-        <UserRolesSection 
-          onDownloadClick={handleDownloadClick} 
-          onShowToast={showToast}
-        />
+        <UserRolesSection />
 
         {/* 9. Dedicated APK Download Section */}
         <DownloadSection 
           onDownloadClick={handleDownloadClick} 
           onOpenInstallModal={() => setInstallModalOpen(true)}
-          onShowToast={showToast}
         />
 
         {/* 10. Frequently Asked Questions */}
@@ -112,7 +108,6 @@ export default function App() {
         isOpen={installModalOpen}
         onClose={() => setInstallModalOpen(false)}
         onDownloadClick={handleDownloadClick}
-        onShowToast={showToast}
       />
 
       {/* Floating Download Toast */}

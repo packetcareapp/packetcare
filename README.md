@@ -72,8 +72,17 @@ All normal debug, profile, and release builds connect to Supabase only and do no
 flutter build apk --release \
   --dart-define=SUPABASE_URL=https://<project>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon key>
+```
 
-# Automated tests (isolated test fixtures only)
+Name the APK consistently and update the static landing-page download after each release build:
+
+```powershell
+Copy-Item build\app\outputs\flutter-apk\app-release.apk PacketCare.apk -Force
+Copy-Item PacketCare.apk public\downloads\PacketCare.apk -Force
+```
+
+Automated tests (isolated test fixtures only):
+```bash
 flutter test --dart-define=ENABLE_TEST_FIXTURES=true
 ```
 
