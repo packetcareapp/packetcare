@@ -52,7 +52,7 @@ export default function App() {
       {/* Main Navigation */}
       <Navbar 
         onDownloadClick={handleDownloadClick} 
-        onOpenDemoModal={() => setInstallModalOpen(true)}
+        onOpenInstallModal={() => setInstallModalOpen(true)}
       />
 
       {/* Main Content Sections */}

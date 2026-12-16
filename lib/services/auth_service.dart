@@ -644,6 +644,9 @@ class AuthService {
       await prefs.setString('mock_password_${user.id}', newPassword);
       return;
     }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
 
     await Supabase.instance.client.auth.updateUser(
       UserAttributes(password: newPassword),

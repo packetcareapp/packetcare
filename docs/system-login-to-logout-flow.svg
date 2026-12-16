@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1050" viewBox="0 0 1100 1050" role="img" aria-labelledby="title description">
+  <title id="title">PacketCare login-to-logout flow</title>
+  <desc id="description">Flow from entering credentials through role-based access, administrator one-time-code verification, and logout.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0 0 L10 4 L0 8 Z" fill="#536b80"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #17324d; }
+      .flow { stroke: #536b80; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .process { fill: #f4f8fb; stroke: #3c6687; stroke-width: 2; }
+      .decision { fill: #fff8e8; stroke: #a87417; stroke-width: 2; }
+      .terminal { fill: #eaf5ee; stroke: #3f7955; stroke-width: 2; }
+      .note { fill: #fff; stroke: #9aaab7; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .label { font-size: 15px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <text x="550" y="35" text-anchor="middle" font-size="26" font-weight="700">PACKETCARE: LOGIN TO LOGOUT</text>
+
+  <g class="flow">
+    <path d="M550 100 V130"/>
+    <path d="M550 195 V230"/>
+    <path d="M430 280 H300"/>
+    <path d="M550 330 V365"/>
+    <path d="M430 415 H300 V615 H550"/>
+    <path d="M670 415 H760"/>
+    <path d="M880 465 V500"/>
+    <path d="M880 600 V615 H550"/>
+    <path d="M980 550 H1030 V425 H1000"/>
+    <path d="M550 615 V700"/>
+    <path d="M550 785 V820"/>
+    <path d="M550 885 V925"/>
+    <path d="M550 975 V1000"/>
+    <path d="M180 230 V160 H400"/>
+  </g>
+
+  <g class="terminal">
+    <ellipse cx="550" cy="75" rx="100" ry="25"/>
+    <ellipse cx="550" cy="1025" rx="90" ry="22"/>
+  </g>
+  <text x="550" y="81" text-anchor="middle" font-size="17">Start</text>
+  <text x="550" y="1031" text-anchor="middle" font-size="17">End</text>
+
+  <g class="process">
+    <rect x="400" y="130" width="300" height="65" rx="10"/>
+    <rect x="60" y="230" width="240" height="80" rx="10"/>
+    <rect x="760" y="385" width="240" height="80" rx="10"/>
+    <rect x="780" y="500" width="200" height="100" rx="10"/>
+    <rect x="400" y="700" width="300" height="85" rx="10"/>
+    <rect x="400" y="820" width="300" height="65" rx="10"/>
+    <rect x="400" y="925" width="300" height="50" rx="10"/>
+  </g>
+
+  <g class="decision">
+    <polygon points="550,230 670,280 550,330 430,280"/>
+    <polygon points="550,365 670,415 550,465 430,415"/>
+    <polygon points="880,500 980,550 880,600 780,550"/>
+  </g>
+
+  <g font-size="17" text-anchor="middle">
+    <text x="550" y="158"><tspan x="550">Enter email / username</tspan><tspan x="550" dy="22">and password</tspan></text>
+    <text x="180" y="263"><tspan x="180">Show sign-in error</tspan><tspan x="180" dy="22">Retry or recover password</tspan></text>
+    <text x="880" y="416"><tspan x="880">Request and enter</tspan><tspan x="880" dy="22">one-time code</tspan></text>
+    <text x="880" y="541"><tspan x="880">Code</tspan><tspan x="880" dy="22">verified?</tspan></text>
+    <text x="550" y="733"><tspan x="550">Open role dashboard</tspan><tspan x="550" dy="24">Parent · BHW · Nurse · RHU Admin</tspan></text>
+    <text x="550" y="848"><tspan x="550">Use authorized features</tspan></text>
+    <text x="550" y="956">Select Log Out</text>
+    <text x="550" y="305">Credentials valid?</text>
+    <text x="550" y="440">Admin account?</text>
+  </g>
+
+  <g font-size="15" font-weight="700" text-anchor="middle">
+    <text x="360" y="268">No</text>
+    <text x="550" y="355">Yes</text>
+    <text x="355" y="405">No</text>
+    <text x="715" y="405">Yes</text>
+    <text x="885" y="490">Yes</text>
+    <text x="1005" y="545">No</text>
+    <text x="565" y="650">Admin verified</text>
+    <text x="325" y="650">Non-admin</text>
+  </g>
+
+  <g>
+    <rect class="note" x="735" y="700" width="300" height="95" rx="8"/>
+    <text x="885" y="728" text-anchor="middle" font-size="14">
+      <tspan x="885">Web note: Parent accounts are sent</tspan>
+      <tspan x="885" dy="21">to the mobile-app notice instead</tspan>
+      <tspan x="885" dy="21">of the parent dashboard.</tspan>
+    </text>
+    <rect class="note" x="735" y="825" width="300" height="70" rx="8"/>
+    <text x="885" y="853" text-anchor="middle" font-size="14">
+      <tspan x="885">Incorrect code? Retry verification</tspan>
+      <tspan x="885" dy="21">or cancel and sign out.</tspan>
+    </text>
+  </g>
+
+  <text x="730" y="990" font-size="14" fill="#536b80">Session is cleared; return to login.</text>
+</svg>

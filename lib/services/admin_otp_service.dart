@@ -201,7 +201,6 @@ class AdminOtpService {
     _lastSentAt = null;
     _attempts = 0;
   }
-
   static String _functionErrorMessage(FunctionException error) {
     final details = error.details;
     if (details is Map) {

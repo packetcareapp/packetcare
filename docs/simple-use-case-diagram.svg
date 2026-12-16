@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700" role="img" aria-labelledby="title description">
+  <title id="title">PacketCare use case diagram</title>
+  <desc id="description">Parent, BHW, nurse, and RHU administrator use cases for the PacketCare system.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #17324d; }
+      .actor-line { stroke: #536b80; stroke-width: 2; fill: none; }
+      .association { stroke: #8193a3; stroke-width: 1.5; fill: none; }
+      .use-case { fill: #f4f8fb; stroke: #3c6687; stroke-width: 2; }
+    </style>
+  </defs>
+
+  <rect x="235" y="35" width="530" height="630" rx="12" fill="#ffffff" stroke="#264b68" stroke-width="2.5"/>
+  <text x="500" y="70" text-anchor="middle" font-size="24" font-weight="700">PACKETCARE SYSTEM</text>
+
+  <g class="association">
+    <path d="M155 188 L355 135"/>
+    <path d="M155 188 L355 215"/>
+    <path d="M155 468 L355 135"/>
+    <path d="M155 468 L355 215"/>
+    <path d="M155 468 L355 295"/>
+    <path d="M155 468 L355 535"/>
+    <path d="M155 468 L355 615"/>
+    <path d="M845 188 L645 135"/>
+    <path d="M845 188 L645 215"/>
+    <path d="M845 188 L645 375"/>
+    <path d="M845 468 L645 135"/>
+    <path d="M845 468 L645 215"/>
+    <path d="M845 468 L645 455"/>
+    <path d="M845 468 L645 615"/>
+    <path d="M155 188 L355 535"/>
+  </g>
+
+  <g class="use-case">
+    <ellipse cx="500" cy="135" rx="145" ry="31"/>
+    <ellipse cx="500" cy="215" rx="145" ry="31"/>
+    <ellipse cx="500" cy="295" rx="145" ry="31"/>
+    <ellipse cx="500" cy="375" rx="145" ry="31"/>
+    <ellipse cx="500" cy="455" rx="145" ry="31"/>
+    <ellipse cx="500" cy="535" rx="145" ry="31"/>
+    <ellipse cx="500" cy="615" rx="145" ry="31"/>
+  </g>
+
+  <g font-size="16" text-anchor="middle">
+    <text x="500" y="141">Sign in / Sign out</text>
+    <text x="500" y="221">View child schedule and records</text>
+    <text x="500" y="301">Register child and initialize record</text>
+    <text x="500" y="381">Record or correct vaccine doses</text>
+    <text x="500" y="461">Manage user accounts</text>
+    <text x="500" y="541">Send / receive vaccine reminders</text>
+    <text x="500" y="621">Generate reports</text>
+  </g>
+
+  <g class="actor-line">
+    <circle cx="115" cy="135" r="18"/>
+    <path d="M115 153 V205 M86 173 H144 M115 205 L91 240 M115 205 L139 240"/>
+    <circle cx="115" cy="415" r="18"/>
+    <path d="M115 433 V485 M86 453 H144 M115 485 L91 520 M115 485 L139 520"/>
+    <circle cx="885" cy="135" r="18"/>
+    <path d="M885 153 V205 M856 173 H914 M885 205 L861 240 M885 205 L909 240"/>
+    <circle cx="885" cy="415" r="18"/>
+    <path d="M885 433 V485 M856 453 H914 M885 485 L861 520 M885 485 L909 520"/>
+  </g>
+
+  <g font-size="16" font-weight="700" text-anchor="middle">
+    <text x="115" y="265">Parent / Guardian</text>
+    <text x="115" y="545">BHW</text>
+    <text x="885" y="265">Nurse</text>
+    <text x="885" y="545">RHU Admin</text>
+  </g>
+</svg>

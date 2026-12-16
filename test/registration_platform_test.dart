@@ -44,7 +44,6 @@ void main() {
     expect(find.text('Nurse'), findsOneWidget);
     expect(find.text('Admin'), findsNothing);
   });
-
   testWidgets('registration review fits on a narrow phone screen', (
     tester,
   ) async {

@@ -53,7 +53,7 @@ export default function FinalCtaSection({ onDownloadClick, onOpenInstallModal })
               <span>•</span>
               <span>Offline Field Recording</span>
               <span>•</span>
-              <span>Instant Demo Mode</span>
+              <span>Mobile App Preview</span>
             </div>
 
           </div>
