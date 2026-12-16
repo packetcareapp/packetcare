@@ -20,6 +20,11 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
+  IF jsonb_array_length(p_schedules) = 0 THEN
+    RAISE EXCEPTION 'at least one immunization schedule is required'
+      USING ERRCODE = '22023';
+  END IF;
+
   registered_child_id := NULLIF(p_child->>'id', '')::UUID;
   IF registered_child_id IS NULL THEN
     RAISE EXCEPTION 'p_child.id is required'

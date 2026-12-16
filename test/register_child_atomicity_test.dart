@@ -27,6 +27,8 @@ void main() {
     );
   });
 
+  setUp(requests.clear);
+
   test(
     'child and schedules are sent together in one registration RPC',
     () async {
@@ -75,5 +77,35 @@ void main() {
       );
     },
     skip: AppConfig.useMockData ? 'Requires Supabase test mode' : false,
+  );
+
+  test(
+    'registration fails when no active vaccine schedule can be created',
+    () async {
+      final child = Child(
+        id: 'child-without-vaccines',
+        registeredBy: 'bhw-id',
+        fullName: 'Sample Child',
+        dateOfBirth: DateTime.now().subtract(const Duration(days: 1)),
+        sex: 'female',
+        createdAt: DateTime(2026, 1, 1),
+      );
+      final actor = AppUser(
+        id: 'bhw-id',
+        fullName: 'Sample BHW',
+        role: UserRole.bhw,
+        createdAt: DateTime(2026, 1, 1),
+      );
+
+      await expectLater(
+        DataRepository().registerChild(
+          child: child,
+          vaccines: const [],
+          actor: actor,
+        ),
+        throwsA(isA<VaccinationValidationException>()),
+      );
+      expect(requests, isEmpty);
+    },
   );
 }

@@ -1074,6 +1074,11 @@ class DataRepository {
       dateOfBirth: child.dateOfBirth,
       vaccines: vaccines,
     );
+    if (schedules.isEmpty) {
+      throw const VaccinationValidationException(
+        'No active vaccines are available. Child registration cannot continue.',
+      );
+    }
     final overall = ImmunizationScheduleService.computeChildOverallStatus(
       schedules,
     );
