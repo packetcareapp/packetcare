@@ -64,6 +64,7 @@ final realtimeDataSyncObserverProvider = Provider<void>((ref) {
           break;
         case DataChangeType.user:
           ref.invalidate(usersProvider);
+          ref.invalidate(parentDirectoryProvider);
           break;
         case DataChangeType.request:
           ref.invalidate(serviceRequestsProvider);
@@ -188,7 +189,37 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       NotificationService.subscribeToUser(user.id);
       state = AsyncValue.data(user);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = e is MissingAccountProfileException
+          ? const AsyncValue.data(null)
+          : AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  Future<AppUser> recoverMissingProfile({
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    try {
+      final user = await _auth.recoverMissingProfile(
+        fullName: fullName,
+        contactNumber: contactNumber,
+        role: role,
+        barangayId: barangayId,
+        purokId: purokId,
+      );
+      if (user.status != AccountStatus.active) {
+        state = const AsyncValue.data(null);
+        return user;
+      }
+      NotificationService.subscribeToUser(user.id);
+      state = AsyncValue.data(user);
+      return user;
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
       rethrow;
     }
   }
@@ -223,7 +254,9 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppUser?>> {
       state = AsyncValue.data(user);
       return user;
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      state = e is EmailConfirmationRequiredException
+          ? const AsyncValue.data(null)
+          : AsyncValue.error(e, st);
       rethrow;
     }
   }
@@ -313,6 +346,10 @@ final usersProvider = FutureProvider.family<List<AppUser>, UserRole?>((
   role,
 ) {
   return ref.read(dataRepositoryProvider).getUsers(role: role);
+});
+
+final parentDirectoryProvider = FutureProvider<List<AppUser>>((ref) {
+  return ref.read(dataRepositoryProvider).getParentDirectory();
 });
 
 final syncStatusProvider = FutureProvider<SyncStatus>((ref) {

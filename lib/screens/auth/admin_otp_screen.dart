@@ -26,7 +26,9 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
   OtpRequestResult? _sent;
   String? _error;
   bool _busy = false;
+  bool _showCooldownNotice = false;
   int _resendIn = 0;
+  int _cooldownTotalSeconds = 0;
   Timer? _timer;
 
   @override
@@ -54,19 +56,29 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
     super.dispose();
   }
 
-  void _startResendTimer() {
+  void _startResendTimer([Duration duration = AdminOtpService.resendAfter]) {
     _timer?.cancel();
-    setState(() => _resendIn = AdminOtpService.resendAfter.inSeconds);
+    final milliseconds = duration.inMilliseconds;
+    final seconds = milliseconds <= 0 ? 0 : (milliseconds + 999) ~/ 1000;
+    setState(() {
+      _resendIn = seconds;
+      _cooldownTotalSeconds = seconds;
+      if (seconds == 0) _showCooldownNotice = false;
+    });
+    if (seconds == 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return t.cancel();
-      setState(() => _resendIn = (_resendIn - 1).clamp(0, 999));
+      setState(() {
+        _resendIn = (_resendIn - 1).clamp(0, _cooldownTotalSeconds);
+        if (_resendIn == 0) _showCooldownNotice = false;
+      });
       if (_resendIn == 0) t.cancel();
     });
   }
 
   Future<void> _send() async {
     final user = ref.read(authStateProvider).value;
-    if (user == null) return;
+    if (user == null || _busy || _resendIn > 0) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -75,11 +87,26 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
       final result = await ref
           .read(adminOtpServiceProvider)
           .requestCode(user, _channel);
+      if (!mounted) return;
       _codeController.clear();
-      setState(() => _sent = result);
+      setState(() {
+        _sent = result;
+        _showCooldownNotice = false;
+      });
       _startResendTimer();
+    } on OtpCooldownException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = null;
+        _showCooldownNotice = true;
+      });
+      _startResendTimer(e.retryAfter);
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (!mounted) return;
+      setState(() {
+        _showCooldownNotice = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -137,6 +164,13 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_showCooldownNotice && _resendIn > 0) ...[
+            _CooldownNotice(
+              secondsRemaining: _resendIn,
+              totalSeconds: _cooldownTotalSeconds,
+            ),
+            const SizedBox(height: 16),
+          ],
           if (_error != null) ...[
             AlertStrip(
               message: _error!,
@@ -172,9 +206,11 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
             ),
             const SizedBox(height: 20),
             PrimaryButton(
-              label: 'Send code',
+              label: _resendIn > 0
+                  ? 'Send code in ${_formatOtpCountdown(_resendIn)}'
+                  : 'Send code',
               isLoading: _busy,
-              onPressed: (sms ?? email) == null ? null : _send,
+              onPressed: (sms ?? email) == null || _resendIn > 0 ? null : _send,
             ),
           ] else ...[
             Text(
@@ -217,7 +253,9 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
             TextButton(
               onPressed: _resendIn > 0 || _busy ? null : _send,
               child: Text(
-                _resendIn > 0 ? 'Resend code in ${_resendIn}s' : 'Resend code',
+                _resendIn > 0
+                    ? 'Resend code in ${_formatOtpCountdown(_resendIn)}'
+                    : 'Resend code',
               ),
             ),
             TextButton(
@@ -236,6 +274,100 @@ class _AdminOtpScreenState extends ConsumerState<AdminOtpScreen> {
             child: const Text('Cancel and sign out'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+String _formatOtpCountdown(int seconds) {
+  final minutes = seconds ~/ 60;
+  final remainingSeconds = seconds % 60;
+  return '${minutes.toString().padLeft(2, '0')}:'
+      '${remainingSeconds.toString().padLeft(2, '0')}';
+}
+
+class _CooldownNotice extends StatelessWidget {
+  const _CooldownNotice({
+    required this.secondsRemaining,
+    required this.totalSeconds,
+  });
+
+  final int secondsRemaining;
+  final int totalSeconds;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final countdown = _formatOtpCountdown(secondsRemaining);
+
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 56,
+              height: 56,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: (secondsRemaining / totalSeconds).clamp(0.0, 1.0),
+                    strokeWidth: 3,
+                    color: colors.primary,
+                    backgroundColor: colors.primary.withValues(alpha: 0.15),
+                    semanticsLabel: 'Time until another code can be requested',
+                    semanticsValue:
+                        '${(secondsRemaining / totalSeconds * 100).round()}',
+                  ),
+                  Semantics(
+                    label: '$secondsRemaining seconds remaining',
+                    child: ExcludeSemantics(
+                      child: Text(
+                        countdown,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Your next code is almost ready',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'For your security, wait for the countdown to finish '
+                    'before requesting another code.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

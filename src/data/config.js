@@ -8,17 +8,17 @@ export const PACKETCARE_CONFIG = {
   appSubtitle: "Child Immunization Tracking System",
   tagline: "Never Miss a Dose. Protecting Every Child's Health.",
   description: "Automated SMS reminders and digital Bakuna cards for Parents and Rural Health Unit (RHU) workers. Always on time, even offline.",
-  version: "v1.0.0",
-  buildNumber: "1",
-  fileSize: "59.4 MB",
-  rawFileSizeBytes: 62332257,
-  releaseDate: "December 1, 2026",
+  version: "v1.0.1",
+  buildNumber: "2",
+  fileSize: "59.6 MB",
+  rawFileSizeBytes: 62446977,
+  releaseDate: "December 2026",
   minAndroid: "Android 8.0+",
   targetPlatform: "Android (ARM64 & ARMv7)",
   fileFormat: "APK Installer",
   packageId: "com.paketcare.paket_care",
-  downloadUrl: "/downloads/packetcare.apk",
-  fileName: "packetcare.apk",
+  downloadUrl: "/downloads/PacketCare.apk?v=1.0.1",
+  fileName: "PacketCare.apk",
   checksum: "SHA-256 Verified Official Build",
   supportEmail: "support@packetcare.gov.ph",
 };
@@ -396,6 +396,6 @@ export const FAQS = [
   },
   {
     question: "How do I install the Android APK?",
-    answer: "Tap 'Download APK', open packetcare.apk on your Android phone, allow 'Install Unknown Apps' if prompted, tap 'Install', then sign in with the valid account credentials created for you."
+    answer: "Tap 'Download APK', open PacketCare.apk on your Android phone, allow 'Install Unknown Apps' if prompted, then tap 'Install'. Parents can create an account in the app. BHWs and nurses use the staff web system after RHU administrator approval."
   }
 ];

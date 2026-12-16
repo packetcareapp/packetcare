@@ -176,6 +176,7 @@ class AdminDashboardScreen extends ConsumerWidget {
           ref.invalidate(coverageStatsProvider);
           ref.invalidate(usersProvider(UserRole.parent));
           ref.invalidate(usersProvider(UserRole.bhw));
+          ref.invalidate(parentDirectoryProvider);
           ref.invalidate(defaultersProvider(null));
           ref.invalidate(municipalCoverageProvider);
           ref.invalidate(announcementsProvider);

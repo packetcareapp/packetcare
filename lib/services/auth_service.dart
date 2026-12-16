@@ -70,6 +70,23 @@ class PlatformRoleAccessException implements Exception {
   String toString() => message;
 }
 
+class EmailConfirmationRequiredException implements Exception {
+  const EmailConfirmationRequiredException();
+
+  @override
+  String toString() =>
+      'Check your email for a confirmation link before signing in.';
+}
+
+class MissingAccountProfileException implements Exception {
+  const MissingAccountProfileException();
+
+  @override
+  String toString() =>
+      'Your account exists, but its PacketCare profile is missing. '
+      'Contact the system administrator to recover it.';
+}
+
 class AuthService {
   AuthService({bool? isWebPlatform}) : _isWebPlatform = isWebPlatform ?? kIsWeb;
 
@@ -77,6 +94,69 @@ class AuthService {
   final bool _isWebPlatform;
 
   bool get isWebPlatform => _isWebPlatform;
+
+  static bool isProfileAccessDenied(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('42501') ||
+        (message.contains('row-level security') && message.contains('users'));
+  }
+
+  static bool isMissingAccountProfile(Object error) {
+    if (error is PostgrestException) return error.code == 'PGRST116';
+    return error.toString().toLowerCase().contains('pgrst116');
+  }
+
+  static Map<String, dynamic> signupMetadata({
+    required String fullName,
+    required String contactNumber,
+    required String emailOrUsername,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) {
+    final isEmail = emailOrUsername.contains('@');
+    return {
+      'packetcare_self_registration': true,
+      'full_name': fullName,
+      'contact_number': contactNumber,
+      'username': isEmail ? null : emailOrUsername,
+      'role': role.value,
+      'barangay_id': barangayId,
+      'purok_id': purokId,
+    };
+  }
+
+  static Map<String, dynamic> profileRecoveryPayload({
+    required String authUserId,
+    required String? authEmail,
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) {
+    if (!const {UserRole.parent, UserRole.bhw, UserRole.nurse}.contains(role)) {
+      throw ArgumentError.value(role, 'role', 'Cannot self-create this role.');
+    }
+
+    final normalizedEmail = authEmail?.trim();
+    return {
+      'id': authUserId,
+      'full_name': fullName.trim(),
+      'email':
+          normalizedEmail != null &&
+              normalizedEmail.isNotEmpty &&
+              !normalizedEmail.toLowerCase().endsWith('@paketcare.local')
+          ? normalizedEmail
+          : null,
+      'username': null,
+      'contact_number': contactNumber.trim(),
+      'role': role.value,
+      'status': role == UserRole.parent ? 'active' : 'pending',
+      'barangay_id': barangayId,
+      'purok_id': purokId,
+    };
+  }
 
   Future<SharedPreferences> get _prefs async => SharedPreferences.getInstance();
 
@@ -136,15 +216,24 @@ class AuthService {
       return null;
     }
 
-    final profile = await client
-        .from('users')
-        .select()
-        .eq('id', authUser.id)
-        .maybeSingle();
+    Map<String, dynamic>? profile;
+    try {
+      profile = await client
+          .from('users')
+          .select()
+          .eq('id', authUser.id)
+          .maybeSingle();
+    } on PostgrestException catch (error) {
+      if (isProfileAccessDenied(error)) {
+        await client.auth.signOut();
+        await prefs.remove(AppConstants.currentUserKey);
+        return null;
+      }
+      rethrow;
+    }
     if (profile == null) {
-      await client.auth.signOut();
       await prefs.remove(AppConstants.currentUserKey);
-      return null;
+      throw const MissingAccountProfileException();
     }
 
     final user = AppUser.fromJson(profile);
@@ -220,11 +309,29 @@ class AuthService {
     } on AuthException {
       throw Exception(invalid);
     }
-    final profile = await client
-        .from('users')
-        .select()
-        .eq('id', client.auth.currentUser!.id)
-        .single();
+    Map<String, dynamic> profile;
+    try {
+      profile = await client
+          .from('users')
+          .select()
+          .eq('id', client.auth.currentUser!.id)
+          .single();
+    } on PostgrestException catch (error) {
+      if (isMissingAccountProfile(error)) {
+        final prefs = await _prefs;
+        await prefs.remove(AppConstants.currentUserKey);
+        throw const MissingAccountProfileException();
+      }
+      if (isProfileAccessDenied(error)) {
+        await client.auth.signOut();
+        final prefs = await _prefs;
+        await prefs.remove(AppConstants.currentUserKey);
+        throw Exception(
+          'Your account profile is unavailable. Sign out completely, then contact the system administrator.',
+        );
+      }
+      rethrow;
+    }
     final user = AppUser.fromJson(profile);
     try {
       _ensureActive(user);
@@ -359,24 +466,26 @@ class AuthService {
     final authResponse = await Supabase.instance.client.auth.signUp(
       email: email,
       password: password,
+      data: signupMetadata(
+        fullName: fullName,
+        contactNumber: contactNumber,
+        emailOrUsername: emailOrUsername,
+        role: role,
+        barangayId: barangayId,
+        purokId: purokId,
+      ),
     );
-    final userId = authResponse.user!.id;
-    await Supabase.instance.client.from('users').insert({
-      'id': userId,
-      'full_name': fullName,
-      'email': emailOrUsername.contains('@') ? emailOrUsername : null,
-      'username': emailOrUsername.contains('@') ? null : emailOrUsername,
-      'contact_number': contactNumber,
-      'role': role.value,
-      // Staff accounts wait for admin approval (enforced by RLS).
-      'status': status.name,
-      'barangay_id': barangayId,
-      'purok_id': purokId,
-    });
+    final authUser = authResponse.user;
+    if (authUser == null) {
+      throw StateError('Could not complete registration. Please try again.');
+    }
+    if (authResponse.session == null) {
+      throw const EmailConfirmationRequiredException();
+    }
     final profile = await Supabase.instance.client
         .from('users')
         .select()
-        .eq('id', userId)
+        .eq('id', authUser.id)
         .single();
     final user = AppUser.fromJson(profile);
     if (user.status != AccountStatus.active) {
@@ -384,6 +493,81 @@ class AuthService {
       await Supabase.instance.client.auth.signOut();
       return user;
     }
+    await _saveUser(user);
+    return user;
+  }
+
+  Future<AppUser> recoverMissingProfile({
+    required String fullName,
+    required String contactNumber,
+    required UserRole role,
+    required String barangayId,
+    required String purokId,
+  }) async {
+    _ensureRoleAllowed(role);
+    if (role == UserRole.admin) {
+      throw ArgumentError.value(role, 'role', 'Cannot self-create this role.');
+    }
+    if (!AppConstants.phoneRegex.hasMatch(contactNumber.trim())) {
+      throw ArgumentError.value(
+        contactNumber,
+        'contactNumber',
+        'Enter a valid mobile number.',
+      );
+    }
+    if (fullName.trim().isEmpty) {
+      throw ArgumentError.value(fullName, 'fullName', 'Name is required.');
+    }
+    if (!AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+
+    final client = Supabase.instance.client;
+    final authUser = client.auth.currentUser;
+    if (authUser == null) {
+      throw StateError(
+        'Your sign-in has expired. Sign in again to recover your profile.',
+      );
+    }
+
+    final existing = await client
+        .from('users')
+        .select()
+        .eq('id', authUser.id)
+        .maybeSingle();
+    final profile =
+        existing ??
+        await client
+            .from('users')
+            .insert(
+              profileRecoveryPayload(
+                authUserId: authUser.id,
+                authEmail: authUser.email,
+                fullName: fullName,
+                contactNumber: contactNumber,
+                role: role,
+                barangayId: barangayId,
+                purokId: purokId,
+              ),
+            )
+            .select()
+            .single();
+
+    final user = AppUser.fromJson(profile);
+    _ensureRoleAllowed(user.role);
+    if (user.status == AccountStatus.disabled) {
+      await client.auth.signOut();
+      final prefs = await _prefs;
+      await prefs.remove(AppConstants.currentUserKey);
+      _ensureActive(user);
+    }
+    if (user.status != AccountStatus.active) {
+      await client.auth.signOut();
+      final prefs = await _prefs;
+      await prefs.remove(AppConstants.currentUserKey);
+      return user;
+    }
+
     await _saveUser(user);
     return user;
   }
@@ -442,6 +626,10 @@ class AuthService {
     required String currentPassword,
     required String newPassword,
   }) async {
+    if (!AppConfig.useMockData && !AppConfig.isSupabaseConfigured) {
+      throw Exception('PacketCare server is not configured for this build.');
+    }
+
     final user = await getCurrentUser();
     if (user == null) throw Exception('User not logged in');
 
@@ -715,6 +903,18 @@ class DataRepository {
           table: 'notifications',
           callback: (payload) => notifyDataChanged(DataChangeType.notification),
         )
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'announcements',
+          callback: (payload) => notifyDataChanged(DataChangeType.announcement),
+        )
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'service_requests',
+          callback: (payload) => notifyDataChanged(DataChangeType.request),
+        )
         ..subscribe();
     } catch (_) {}
   }
@@ -877,6 +1077,11 @@ class DataRepository {
       dateOfBirth: child.dateOfBirth,
       vaccines: vaccines,
     );
+    if (schedules.isEmpty) {
+      throw const VaccinationValidationException(
+        'No active vaccines are available. Child registration cannot continue.',
+      );
+    }
     final overall = ImmunizationScheduleService.computeChildOverallStatus(
       schedules,
     );
@@ -892,13 +1097,13 @@ class DataRepository {
     }
 
     _requireSupabase();
-    await Supabase.instance.client
-        .from('children')
-        .insert(updatedChild.toDbJson());
-    // All dose rows in one request.
-    await Supabase.instance.client
-        .from('immunization_schedules')
-        .insert(schedules.map((s) => s.toDbJson()).toList());
+    await Supabase.instance.client.rpc(
+      'register_child_with_schedules',
+      params: {
+        'p_child': updatedChild.toDbJson(),
+        'p_schedules': schedules.map((s) => s.toDbJson()).toList(),
+      },
+    );
     notifyDataChanged(DataChangeType.child, updatedChild.id);
     return updatedChild;
   }
@@ -1516,6 +1721,33 @@ class DataRepository {
     return notif;
   }
 
+  Future<List<AppUser>> getParentDirectory() async {
+    if (AppConfig.useMockData) {
+      return MockData.users
+          .where(
+            (user) =>
+                user.role == UserRole.parent &&
+                user.status == AccountStatus.active,
+          )
+          .toList();
+    }
+
+    _requireSupabase();
+    final data = await Supabase.instance.client
+        .from('parent_directory')
+        .select('user_id,full_name,contact_number');
+    return (data as List).map((entry) {
+      final parent = Map<String, dynamic>.from(entry as Map);
+      return AppUser.fromJson({
+        'id': parent['user_id'],
+        'full_name': parent['full_name'],
+        'contact_number': parent['contact_number'],
+        'role': UserRole.parent.value,
+        'status': AccountStatus.active.name,
+      });
+    }).toList();
+  }
+
   Future<List<AppUser>> getUsers({UserRole? role}) async {
     if (AppConfig.useMockData) {
       if (role == null) return MockData.users;
@@ -1654,9 +1886,20 @@ class DataRepository {
       return list;
     }
     _requireSupabase();
-    throw UnsupportedError(
-      'Service requests are not enabled on this Supabase backend yet.',
-    );
+    var query = Supabase.instance.client.from('service_requests').select();
+    if (residentId != null) {
+      query = query.eq('resident_id', residentId);
+    }
+    if (status != null) {
+      query = query.eq('status', status.name);
+    }
+    final rows = await query.order('submission_date', ascending: false);
+    return (rows as List)
+        .map(
+          (row) =>
+              ServiceRequest.fromJson(Map<String, dynamic>.from(row as Map)),
+        )
+        .toList();
   }
 
   Future<ServiceRequest> createServiceRequest({
@@ -1671,9 +1914,36 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Service requests are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('service_requests')
+          .insert({
+            'resident_id': residentId,
+            'resident_name': residentName,
+            'contact_number': contactNumber,
+            'purok_name': purokName,
+            'child_id': childId,
+            'child_name': childName,
+            'type': type.name,
+            'notes': notes,
+            'status': RequestStatus.submitted.name,
+          })
+          .select()
+          .single();
+      final request = ServiceRequest.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      try {
+        await createNotification(
+          userId: residentId,
+          title: 'Service Request Submitted (${request.referenceNumber})',
+          message:
+              'Your ${type.label} request has been submitted to Barangay Puyat Health Station. Tracking status is now Active.',
+          type: NotificationType.system,
+          childId: childId,
+        );
+      } catch (_) {}
+      notifyDataChanged(DataChangeType.request, request.id);
+      return request;
     }
     final now = DateTime.now();
     final count = MockData.serviceRequests.length + 1;
@@ -1722,9 +1992,47 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Service requests are not enabled on this Supabase backend yet.',
+      final payload = <String, dynamic>{
+        'status': newStatus.name,
+        'last_update': DateTime.now().toUtc().toIso8601String(),
+        'staff_notes': ?staffNotes,
+        'rejection_reason': ?rejectionReason,
+        'assigned_staff_name': ?assignedStaffName,
+      };
+      final row = await Supabase.instance.client
+          .from('service_requests')
+          .update(payload)
+          .eq('id', requestId)
+          .select()
+          .single();
+      final updated = ServiceRequest.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      final notifTitle = newStatus == RequestStatus.ready
+          ? 'Request Ready for Pickup / Visit!'
+          : (newStatus == RequestStatus.completed
+                ? 'Request Completed'
+                : (newStatus == RequestStatus.rejected
+                      ? 'Request Update: Attention Needed'
+                      : 'Request Status Updated'));
+      final notifMessage = newStatus == RequestStatus.ready
+          ? 'Your request ${updated.referenceNumber} (${updated.type.label}) is now READY. Please visit the Barangay Puyat Health Station.'
+          : (newStatus == RequestStatus.rejected
+                ? 'Your request ${updated.referenceNumber} requires attention: ${rejectionReason ?? "Please contact your Purok BHW."}'
+                : 'Your request ${updated.referenceNumber} is now ${newStatus.label}.');
+      try {
+        await createNotification(
+          userId: updated.residentId,
+          title: notifTitle,
+          message: notifMessage,
+          type: newStatus == RequestStatus.rejected
+              ? NotificationType.overdue
+              : NotificationType.update,
+          childId: updated.childId,
+        );
+      } catch (_) {}
+      notifyDataChanged(DataChangeType.request, updated.id);
+      return updated;
     }
     final index = MockData.serviceRequests.indexWhere((r) => r.id == requestId);
     if (index == -1) throw Exception('Request not found');
@@ -1787,9 +2095,24 @@ class DataRepository {
       return list;
     }
     _requireSupabase();
-    throw UnsupportedError(
-      'Announcements are not enabled on this Supabase backend yet.',
-    );
+    final query = publishedOnly
+        ? Supabase.instance.client
+              .from('announcements')
+              .select()
+              .eq('is_published', true)
+              .order('created_at', ascending: false)
+        : Supabase.instance.client
+              .from('announcements')
+              .select()
+              .order('created_at', ascending: false);
+    final rows = await query;
+    return rows
+        .map(
+          (row) => BarangayAnnouncement.fromJson(
+            Map<String, dynamic>.from(row as Map),
+          ),
+        )
+        .toList();
   }
 
   Future<BarangayAnnouncement> createAnnouncement({
@@ -1802,9 +2125,23 @@ class DataRepository {
   }) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('announcements')
+          .insert({
+            'title': title,
+            'content': content,
+            'category': category,
+            'priority': priority.name,
+            'author_name': authorName,
+            'is_published': isPublished,
+          })
+          .select()
+          .single();
+      final announcement = BarangayAnnouncement.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      notifyDataChanged(DataChangeType.announcement, announcement.id);
+      return announcement;
     }
     final announcement = BarangayAnnouncement(
       id: generateId(),
@@ -1846,9 +2183,25 @@ class DataRepository {
   ) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
+      final row = await Supabase.instance.client
+          .from('announcements')
+          .update({
+            'title': announcement.title,
+            'content': announcement.content,
+            'category': announcement.category,
+            'priority': announcement.priority.name,
+            'author_name': announcement.authorName,
+            'is_published': announcement.isPublished,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', announcement.id)
+          .select()
+          .single();
+      final updated = BarangayAnnouncement.fromJson(
+        Map<String, dynamic>.from(row as Map),
       );
+      notifyDataChanged(DataChangeType.announcement, updated.id);
+      return updated;
     }
     final index = MockData.announcements.indexWhere(
       (a) => a.id == announcement.id,
@@ -1866,9 +2219,12 @@ class DataRepository {
   Future<void> deleteAnnouncement(String id) async {
     if (!AppConfig.useMockData) {
       _requireSupabase();
-      throw Exception(
-        'Announcements are not enabled on this Supabase backend yet.',
-      );
+      await Supabase.instance.client
+          .from('announcements')
+          .delete()
+          .eq('id', id);
+      notifyDataChanged(DataChangeType.announcement, id);
+      return;
     }
     MockData.announcements.removeWhere((a) => a.id == id);
     await _persistAnnouncementsLocally();

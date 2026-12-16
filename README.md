@@ -72,11 +72,26 @@ All normal debug, profile, and release builds connect to Supabase only and do no
 flutter build apk --release \
   --dart-define=SUPABASE_URL=https://<project>.supabase.co \
   --dart-define=SUPABASE_ANON_KEY=<anon key>
+```
 
-# Automated tests (isolated test fixtures only)
+Name the APK consistently and update the static landing-page download after each release build:
+
+```powershell
+Copy-Item build\app\outputs\flutter-apk\app-release.apk PacketCare.apk -Force
+Copy-Item PacketCare.apk public\downloads\PacketCare.apk -Force
+```
+
+Automated tests (isolated test fixtures only):
+```bash
 flutter test --dart-define=ENABLE_TEST_FIXTURES=true
 ```
 
+The BHW child-registration RPC contract test uses a mock Supabase HTTP client:
+```bash
+flutter test test/register_child_atomicity_test.dart --dart-define=SUPABASE_URL=https://test.supabase.co --dart-define=SUPABASE_ANON_KEY=test-key
+```
+
+Apply pending Supabase migrations before deploying the staff web system; child registration depends on the `register_child_with_schedules` RPC.
 ### Web system (BHWs, nurses, administrators)
 The same Flutter app runs in the browser as the staff web system: desktop browsers get a sidebar layout. Parent sign-ins are rejected with instructions to use the Android app; staff sign-ins are rejected in the Android app. The staff web system requires an online Supabase profile/status check at startup.
 Parents register in the Android app. BHWs and nurses can register on the web system, but their accounts remain pending until an RHU administrator approves them.

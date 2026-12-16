@@ -2265,10 +2265,14 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
                       children: [
                         Text(
-                          'Password Security: ',
+                          'Password Security:',
                           style: TextStyle(
                             fontSize: 11,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -2285,7 +2289,6 @@ class _AdvancePasswordFieldState extends State<AdvancePasswordField> {
                                 : strengthColor,
                           ),
                         ),
-                        const Spacer(),
                         Text(
                           '$score / 4 Met',
                           style: TextStyle(

@@ -7,7 +7,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 
-export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowToast }) {
+export default function InstallModal({ isOpen, onClose, onDownloadClick }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -72,7 +72,7 @@ export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowT
                 Download the PacketCare APK
               </h4>
               <p className="text-xs text-slate-300 leading-relaxed mb-2">
-                Click the download button below or in the hero section to save <strong className="text-white font-mono">packetcare.apk</strong> ({PACKETCARE_CONFIG.fileSize}) onto your Android phone.
+                Click the download button below or in the hero section to save <strong className="text-white font-mono">PacketCare.apk</strong> ({PACKETCARE_CONFIG.fileSize}) onto your Android phone.
               </p>
               <a
                 href={PACKETCARE_CONFIG.downloadUrl}
@@ -118,6 +118,23 @@ export default function InstallModal({ isOpen, onClose, onDownloadClick, onShowT
               </h4>
               <p className="text-xs text-slate-300 leading-relaxed">
                 Return to the prompt and tap <strong className="text-white">Install</strong>. Once complete, tap <strong className="text-white">Open</strong> to begin exploring.
+              </p>
+            </div>
+          </div>
+
+          {/* Step 4: Account setup */}
+          <div className="flex gap-4">
+            <div className="w-8 h-8 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold text-sm flex items-center justify-center shrink-0">
+              4
+            </div>
+            <div className="flex-1">
+              <h4 className="font-bold text-sm text-white mb-1">
+                Create or sign in to your account
+              </h4>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Parents can register and sign in using the Android app. BHWs
+                and nurses use the staff web system after their accounts are
+                approved by an RHU administrator.
               </p>
             </div>
           </div>

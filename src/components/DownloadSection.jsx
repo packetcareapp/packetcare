@@ -13,7 +13,7 @@ import {
   HelpCircle
 } from 'lucide-react';
 
-export default function DownloadSection({ onDownloadClick, onOpenInstallModal, onShowToast }) {
+export default function DownloadSection({ onDownloadClick, onOpenInstallModal }) {
   return (
     <section id="download" className="py-20 md:py-28 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -68,6 +68,17 @@ export default function DownloadSection({ onDownloadClick, onOpenInstallModal, o
                   <HelpCircle className="w-4 h-4 text-care-300" />
                   <span>Installation Guide</span>
                 </button>
+              </div>
+
+              {/* Account setup note */}
+              <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-4">
+                <div className="text-xs font-bold text-care-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>Getting Started</span>
+                </div>
+                <p className="text-xs leading-relaxed text-slate-200">
+                  Parents can register in the Android app. BHWs and nurses use
+                  the staff web system and need RHU administrator approval.
+                </p>
               </div>
 
             </div>

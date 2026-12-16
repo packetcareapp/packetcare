@@ -7,7 +7,7 @@ const roleIcons = {
   rhu: ShieldPlus,
 };
 
-export default function UserRolesSection({ onDownloadClick }) {
+export default function UserRolesSection() {
   return (
     <section id="roles" className="py-20 md:py-24 bg-navy-900/60 border-y border-slate-800/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -21,7 +21,7 @@ export default function UserRolesSection({ onDownloadClick }) {
             Parent View vs. RHU View
           </h2>
           <p className="mt-3 text-base text-slate-300">
-            Two specialized interfaces inside the PacketCare Android app.
+            Parents use the Android app; health workers use the staff web system.
           </p>
         </div>
 
@@ -29,6 +29,7 @@ export default function UserRolesSection({ onDownloadClick }) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-5xl mx-auto">
           {USER_ROLES.map((role) => {
             const IconComponent = roleIcons[role.id] || Baby;
+
             return (
               <div
                 key={role.id}
@@ -81,6 +82,7 @@ export default function UserRolesSection({ onDownloadClick }) {
                     ))}
                   </div>
                 </div>
+
               </div>
             );
           })}
