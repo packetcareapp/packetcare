@@ -16,6 +16,47 @@ import 'package:paket_care/services/auth_service.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets(
+    'BHW defaulter screen uses notification copy instead of SMS copy',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      final bhw = AppUser(
+        id: 'bhw-puyat-test',
+        fullName: 'Ana Reyes',
+        email: 'ana.bhw@email.com',
+        role: UserRole.bhw,
+        municipalityId: 'mun-carmen',
+        barangayId: LocationData.defaultBarangayId,
+        barangayName: 'Barangay Puyat',
+        createdAt: DateTime.now(),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith(
+            (ref) => _MockAuthNotifier(AsyncValue.data(bhw)),
+          ),
+          defaultersProvider(
+            bhw.barangayId,
+          ).overrideWith((ref) async => const <DefaulterEntry>[]),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: DefaulterListScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Broadcast SMS'), findsNothing);
+      expect(find.text('Send Reminders'), findsOneWidget);
+      expect(find.textContaining('SMS'), findsNothing);
+    },
+  );
+
   group('Real-Time Data Stream and Change Events', () {
     late DataRepository repository;
 

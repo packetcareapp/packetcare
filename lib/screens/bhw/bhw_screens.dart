@@ -10,7 +10,6 @@ import '../../data/locations/location_data.dart';
 import '../../models/models.dart';
 import '../../providers/providers.dart';
 import '../../services/pdf_report_generator.dart';
-import '../../services/sms_service.dart';
 import '../../widgets/admin_dialogs.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/data_tables.dart';
@@ -707,7 +706,7 @@ class _BhwQuickActionsBar extends StatelessWidget {
       _buildPill(
         context,
         icon: Icons.campaign_rounded,
-        label: 'Broadcast SMS',
+        label: 'Send Reminders',
         color: AppColors.warning,
         onTap: () => context.push('/bhw/defaulters'),
       ),
@@ -1431,48 +1430,35 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     super.dispose();
   }
 
-  Future<void> _sendSingleSms(BuildContext context, DefaulterEntry d) async {
-    final phone = d.child.contactNumber?.trim();
-    if (phone == null || phone.isEmpty) {
+  Future<void> _sendNotification(BuildContext context, DefaulterEntry d) async {
+    if (d.child.parentId == null || d.child.parentId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No contact number on file for this child'),
+          content: Text(
+            'No linked parent account is available for this child.',
+          ),
           backgroundColor: AppColors.warning,
         ),
       );
       return;
     }
 
-    final sent = await SmsService().sendVaccineReminder(
-      phoneNumber: phone,
-      childName: d.child.fullName,
-      vaccineName: d.missedSchedule.vaccineName ?? '',
-      daysOverdue: d.daysOverdue,
-    );
-
-    // Also dispatch real-time push notification
-    if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
-      await ref
-          .read(dataRepositoryProvider)
-          .createNotification(
-            userId: d.child.parentId!,
-            childId: d.child.id,
-            title: 'Overdue Alert: ${d.child.fullName}',
-            message:
-                '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Visit Barangay Puyat Health Center.',
-            type: NotificationType.overdue,
-          );
-    }
+    await ref
+        .read(dataRepositoryProvider)
+        .createNotification(
+          userId: d.child.parentId!,
+          childId: d.child.id,
+          title: 'Overdue Alert: ${d.child.fullName}',
+          message:
+              '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Visit Barangay Puyat Health Center.',
+          type: NotificationType.overdue,
+        );
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            sent
-                ? 'Reminder dispatched to $phone'
-                : 'Failed to dispatch SMS reminder. Check connection or SMS credits.',
-          ),
-          backgroundColor: sent ? AppColors.success : AppColors.error,
+        const SnackBar(
+          content: Text('Reminder notification sent.'),
+          backgroundColor: AppColors.success,
         ),
       );
     }
@@ -1544,19 +1530,15 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
   }
 
   Future<void> _showBroadcastDialog(List<DefaulterEntry> list) async {
-    final contactable = list
-        .where(
-          (d) =>
-              d.child.contactNumber != null &&
-              d.child.contactNumber!.trim().isNotEmpty,
-        )
+    final eligible = list
+        .where((d) => d.child.parentId != null && d.child.parentId!.isNotEmpty)
         .toList();
 
     if (!mounted) return;
-    if (contactable.isEmpty) {
+    if (eligible.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No defaulters have a contact number registered.'),
+          content: Text('No defaulters have a linked parent account.'),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -1575,8 +1557,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           ],
         ),
         content: Text(
-          'Send reminders to ${contactable.length} families?\n\n'
-          '${list.length - contactable.length} children lack phone numbers; arrange home visits.',
+          'Send reminder notifications to ${eligible.length} linked children?',
           style: const TextStyle(fontSize: 14),
         ),
         actions: [
@@ -1586,7 +1567,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
           ),
           FilledButton.icon(
             icon: const Icon(Icons.send, size: 16),
-            label: Text('Remind ${contactable.length} families'),
+            label: Text('Remind ${eligible.length} families'),
             onPressed: () => Navigator.pop(ctx, true),
           ),
         ],
@@ -1599,28 +1580,20 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     int successCount = 0;
     int failedCount = 0;
 
-    for (final d in contactable) {
-      final ok = await SmsService().sendVaccineReminder(
-        phoneNumber: d.child.contactNumber!.trim(),
-        childName: d.child.fullName,
-        vaccineName: d.missedSchedule.vaccineName ?? '',
-        daysOverdue: d.daysOverdue,
-      );
-      if (ok) {
+    for (final d in eligible) {
+      try {
+        await ref
+            .read(dataRepositoryProvider)
+            .createNotification(
+              userId: d.child.parentId!,
+              childId: d.child.id,
+              title: 'Overdue Alert: ${d.child.fullName}',
+              message:
+                  '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
+              type: NotificationType.overdue,
+            );
         successCount++;
-        if (d.child.parentId != null && d.child.parentId!.isNotEmpty) {
-          await ref
-              .read(dataRepositoryProvider)
-              .createNotification(
-                userId: d.child.parentId!,
-                childId: d.child.id,
-                title: 'Overdue Alert: ${d.child.fullName}',
-                message:
-                    '${d.missedSchedule.vaccineName ?? "Vaccine"} is ${d.daysOverdue} days overdue. Please visit Barangay Puyat Health Center.',
-                type: NotificationType.overdue,
-              );
-        }
-      } else {
+      } catch (_) {
         failedCount++;
       }
     }
@@ -1665,7 +1638,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.campaign_outlined, size: 18),
-            label: const Text('Broadcast SMS'),
+            label: const Text('Send Reminders'),
           ),
         ],
       ),
@@ -1791,7 +1764,8 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
                               final d = filtered[i];
                               return _DefaulterActionCard(
                                 d: d,
-                                onSms: () => _sendSingleSms(context, d),
+                                onNotification: () =>
+                                    _sendNotification(context, d),
                                 onFollowUp: () =>
                                     _recordFollowUp(context, ref, d, user),
                                 onRecord: () =>
@@ -1813,13 +1787,13 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 class _DefaulterActionCard extends StatelessWidget {
   const _DefaulterActionCard({
     required this.d,
-    required this.onSms,
+    required this.onNotification,
     required this.onFollowUp,
     required this.onRecord,
   });
 
   final DefaulterEntry d;
-  final VoidCallback onSms;
+  final VoidCallback onNotification;
   final VoidCallback onFollowUp;
   final VoidCallback onRecord;
 
@@ -2042,9 +2016,9 @@ class _DefaulterActionCard extends StatelessWidget {
                         ),
                         visualDensity: VisualDensity.compact,
                       ),
-                      icon: const Icon(Icons.sms_outlined, size: 14),
-                      label: const Text('SMS'),
-                      onPressed: onSms,
+                      icon: const Icon(Icons.notifications_outlined, size: 14),
+                      label: const Text('Notify Parent'),
+                      onPressed: onNotification,
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
