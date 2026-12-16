@@ -7,6 +7,8 @@ import 'package:paket_care/models/models.dart';
 import 'package:paket_care/router/app_router.dart';
 import 'package:paket_care/services/auth_service.dart';
 import 'package:paket_care/services/immunization_schedule_service.dart';
+import 'package:paket_care/screens/nurse/nurse_screens.dart';
+import 'package:paket_care/screens/nurse/nurse_screens.dart';
 import 'package:paket_care/widgets/immunization_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -329,6 +331,15 @@ void main() {
       );
       return (child, await repo.getSchedules(child.id));
     }
+
+    test('future vaccination database error becomes a friendly message', () {
+      final message = friendlyError(
+        Exception(
+          'PostgrestException(message: Vaccination date cannot be in the future, code: P0001, details: hint null)',
+        ),
+      );
+      expect(message, 'The vaccination date cannot be in the future.');
+    });
 
     test('nurse records a dose; the record and history update', () async {
       final (child, list) = await registered();

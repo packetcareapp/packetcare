@@ -55,10 +55,21 @@ class NurseShell extends StatelessWidget {
   }
 }
 
-String friendlyError(Object e) => e
-    .toString()
-    .replaceFirst('Exception: ', '')
-    .replaceFirst('Bad state: ', '');
+String friendlyError(Object e) {
+  final raw = e
+      .toString()
+      .replaceFirst('Exception: ', '')
+      .replaceFirst('Bad state: ', '');
+
+  if (raw.contains('Vaccination date cannot be in the future')) {
+    return 'The vaccination date cannot be in the future.';
+  }
+  if (raw.contains('Vaccination date cannot be before date of birth')) {
+    return "The vaccination date cannot be before the child's date of birth.";
+  }
+
+  return raw;
+}
 
 /// Home: children who need a dose now (due/overdue) plus quick search.
 class NurseDashboardScreen extends ConsumerWidget {
