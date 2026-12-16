@@ -1096,16 +1096,6 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
     }
     await syncService.saveChildOffline(child);
 
-    // Trigger real-time push notification for schedule creation
-    await repo.createNotification(
-      userId: user.id,
-      childId: child.id,
-      title: 'Schedule Generated: ${child.fullName}',
-      message:
-          'Routine immunization schedule generated for ${child.fullName} in ${child.purokName ?? "Purok 1"}, Barangay Puyat.',
-      type: NotificationType.system,
-    );
-
     ref.invalidate(childrenProvider);
     ref.invalidate(coverageStatsProvider);
     ref.invalidate(defaultersProvider);
