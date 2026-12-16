@@ -64,6 +64,7 @@ final realtimeDataSyncObserverProvider = Provider<void>((ref) {
           break;
         case DataChangeType.user:
           ref.invalidate(usersProvider);
+          ref.invalidate(parentDirectoryProvider);
           break;
         case DataChangeType.request:
           ref.invalidate(serviceRequestsProvider);
@@ -345,6 +346,10 @@ final usersProvider = FutureProvider.family<List<AppUser>, UserRole?>((
   role,
 ) {
   return ref.read(dataRepositoryProvider).getUsers(role: role);
+});
+
+final parentDirectoryProvider = FutureProvider<List<AppUser>>((ref) {
+  return ref.read(dataRepositoryProvider).getParentDirectory();
 });
 
 final syncStatusProvider = FutureProvider<SyncStatus>((ref) {

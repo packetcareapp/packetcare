@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../providers/providers.dart';
 import 'common_widgets.dart';
 import 'layout_widgets.dart';
+import 'parent_account_picker.dart';
 
 /// An existing, verified administrator creates staff accounts.
 void showAddStaffAccountDialog(
@@ -189,6 +190,7 @@ void showAddStaffAccountDialog(
                               createdByAdmin: true,
                             );
                         ref.invalidate(usersProvider);
+                        ref.invalidate(parentDirectoryProvider);
                         if (context.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -412,6 +414,7 @@ void showEditUserDialog(BuildContext context, WidgetRef ref, AppUser u) {
                             .read(dataRepositoryProvider)
                             .updateUser(updated);
                         ref.invalidate(usersProvider);
+                        ref.invalidate(parentDirectoryProvider);
 
                         if (context.mounted) {
                           Navigator.pop(ctx);
@@ -481,6 +484,7 @@ void showDeleteUserConfirmation(
             Navigator.pop(ctx);
             await ref.read(dataRepositoryProvider).deleteUser(u.id);
             ref.invalidate(usersProvider);
+            ref.invalidate(parentDirectoryProvider);
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('User "${u.fullName}" deleted')),
@@ -619,6 +623,7 @@ void showUserDetailsDialog(BuildContext context, WidgetRef ref, AppUser u) {
                   .read(dataRepositoryProvider)
                   .updateUser(u.copyWith(status: newStatus));
               ref.invalidate(usersProvider);
+              ref.invalidate(parentDirectoryProvider);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -1214,38 +1219,11 @@ void showEditChildSheet(BuildContext context, WidgetRef ref, Child child) {
                               controller: familyNoController,
                             ),
                             const SizedBox(height: 14),
-                            Consumer(
-                              builder: (context, ref, _) {
-                                final parents =
-                                    ref
-                                        .watch(usersProvider(UserRole.parent))
-                                        .valueOrNull ??
-                                    const <AppUser>[];
-                                return DropdownButtonFormField<String?>(
-                                  initialValue: linkedParentId,
-                                  isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText:
-                                        'Linked parent account (view access)',
-                                  ),
-                                  items: [
-                                    const DropdownMenuItem<String?>(
-                                      value: null,
-                                      child: Text('Not linked'),
-                                    ),
-                                    for (final p in parents)
-                                      DropdownMenuItem<String?>(
-                                        value: p.id,
-                                        child: Text(
-                                          p.fullName,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (v) =>
-                                      setSheetState(() => linkedParentId = v),
-                                );
-                              },
+                            ParentAccountPicker(
+                              selectedId: linkedParentId,
+                              unlinkedLabel: 'Not linked',
+                              onChanged: (value) =>
+                                  setSheetState(() => linkedParentId = value),
                             ),
                             const SizedBox(height: 14),
                             Container(

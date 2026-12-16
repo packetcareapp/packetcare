@@ -140,4 +140,81 @@ void main() {
       expect(find.text('Resident record saved successfully.'), findsOneWidget);
     },
   );
+
+  testWidgets('BHW registration shows parent account lookup failures', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final container = ProviderContainer(
+      overrides: [
+        authStateProvider.overrideWith(
+          (ref) => _MockAuthNotifier(
+            AsyncValue.data(
+              MockData.users.firstWhere((user) => user.role == UserRole.bhw),
+            ),
+          ),
+        ),
+        parentDirectoryProvider.overrideWith((ref) async {
+          throw StateError('Parent account lookup failed');
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: RegisterChildScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Unable to load parent accounts'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'BHW registration explains when no active parents are available',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final container = ProviderContainer(
+        overrides: [
+          authStateProvider.overrideWith(
+            (ref) => _MockAuthNotifier(
+              AsyncValue.data(
+                MockData.users.firstWhere((user) => user.role == UserRole.bhw),
+              ),
+            ),
+          ),
+          parentDirectoryProvider.overrideWith((ref) async => []),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: RegisterChildScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No active parent accounts are available.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

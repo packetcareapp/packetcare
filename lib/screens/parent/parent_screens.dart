@@ -13,6 +13,7 @@ import '../../services/pdf_report_generator.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/immunization_widgets.dart';
 import '../../widgets/layout_widgets.dart';
+import '../../widgets/parent_account_picker.dart';
 import '../../widgets/profile_dialogs.dart';
 
 class ParentShell extends ConsumerWidget {
@@ -1468,7 +1469,7 @@ class _RegisterChildScreenState extends ConsumerState<RegisterChildScreen> {
                     const SizedBox(height: 18),
                     ResponsiveFormRow(
                       children: [
-                        _ParentAccountPicker(
+                        ParentAccountPicker(
                           selectedId: _linkedParentId,
                           onChanged: (id) =>
                               setState(() => _linkedParentId = id),
@@ -1517,48 +1518,6 @@ class _FormSectionLabel extends StatelessWidget {
           style: Theme.of(context).textTheme.labelLarge,
         ),
       ),
-    );
-  }
-}
-
-/// Links the child to a registered parent account so the parent can view
-/// the schedule. Optional: the BHW can link it later from the edit sheet.
-class _ParentAccountPicker extends ConsumerWidget {
-  const _ParentAccountPicker({
-    required this.selectedId,
-    required this.onChanged,
-  });
-
-  final String? selectedId;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final parents = ref.watch(usersProvider(UserRole.parent));
-    final items = parents.valueOrNull ?? const <AppUser>[];
-    return DropdownButtonFormField<String?>(
-      initialValue: selectedId,
-      isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Linked parent account (view access)',
-        prefixIcon: Icon(Icons.family_restroom_outlined),
-        helperText: 'The parent sees this child in the app (view only).',
-      ),
-      items: [
-        const DropdownMenuItem<String?>(
-          value: null,
-          child: Text('Not linked yet'),
-        ),
-        for (final p in items)
-          DropdownMenuItem<String?>(
-            value: p.id,
-            child: Text(
-              '${p.fullName}${p.contactNumber != null ? ' · ${p.contactNumber}' : ''}',
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-      ],
-      onChanged: onChanged,
     );
   }
 }

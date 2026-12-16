@@ -1721,6 +1721,33 @@ class DataRepository {
     return notif;
   }
 
+  Future<List<AppUser>> getParentDirectory() async {
+    if (AppConfig.useMockData) {
+      return MockData.users
+          .where(
+            (user) =>
+                user.role == UserRole.parent &&
+                user.status == AccountStatus.active,
+          )
+          .toList();
+    }
+
+    _requireSupabase();
+    final data = await Supabase.instance.client
+        .from('parent_directory')
+        .select('user_id,full_name,contact_number');
+    return (data as List).map((entry) {
+      final parent = Map<String, dynamic>.from(entry as Map);
+      return AppUser.fromJson({
+        'id': parent['user_id'],
+        'full_name': parent['full_name'],
+        'contact_number': parent['contact_number'],
+        'role': UserRole.parent.value,
+        'status': AccountStatus.active.name,
+      });
+    }).toList();
+  }
+
   Future<List<AppUser>> getUsers({UserRole? role}) async {
     if (AppConfig.useMockData) {
       if (role == null) return MockData.users;
