@@ -281,6 +281,38 @@ void main() {
       },
     );
 
+    test(
+      'markAllNotificationsRead updates only the requested user in mock data',
+      () async {
+        final ownUnread = AppNotification(
+          id: 'own-unread',
+          userId: 'user-parent-1',
+          title: 'Own unread',
+          message: 'Message',
+          type: NotificationType.reminder,
+          isRead: false,
+          createdAt: DateTime.now(),
+        );
+        final otherUnread = AppNotification(
+          id: 'other-unread',
+          userId: 'user-parent-2',
+          title: 'Other unread',
+          message: 'Message',
+          type: NotificationType.due,
+          isRead: false,
+          createdAt: DateTime.now(),
+        );
+        MockData.notifications.addAll([ownUnread, otherUnread]);
+
+        await repo.markAllNotificationsRead('user-parent-1');
+
+        final ownNotifs = await repo.getNotifications('user-parent-1');
+        final otherNotifs = await repo.getNotifications('user-parent-2');
+        expect(ownNotifs.every((n) => n.isRead), isTrue);
+        expect(otherNotifs.every((n) => n.isRead), isFalse);
+      },
+    );
+
     test('getDefaulters returns defaulter list in mock data', () async {
       final defaulters = await repo.getDefaulters();
       expect(defaulters, isA<List<DefaulterEntry>>());

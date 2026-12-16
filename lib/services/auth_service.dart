@@ -1685,6 +1685,28 @@ class DataRepository {
     notifyDataChanged(DataChangeType.notification, id);
   }
 
+  Future<void> markAllNotificationsRead(String userId) async {
+    if (AppConfig.useMockData) {
+      var changed = false;
+      for (var index = 0; index < MockData.notifications.length; index++) {
+        final notification = MockData.notifications[index];
+        if (notification.userId == userId && !notification.isRead) {
+          MockData.notifications[index] = notification.copyWith(isRead: true);
+          changed = true;
+        }
+      }
+      if (changed) await _persistNotificationsLocally();
+    } else {
+      _requireSupabase();
+      await Supabase.instance.client
+          .from('notifications')
+          .update({'status': 'read'})
+          .eq('user_id', userId)
+          .neq('status', 'read');
+    }
+    notifyDataChanged(DataChangeType.notification, userId);
+  }
+
   Future<AppNotification> createNotification({
     required String userId,
     required String title,

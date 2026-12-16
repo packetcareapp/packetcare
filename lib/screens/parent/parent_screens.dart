@@ -2310,22 +2310,27 @@ class _ParentNotificationsScreenState
             icon: const Icon(Icons.done_all_rounded),
             tooltip: 'Mark All as Read',
             onPressed: () async {
-              final list = notifs.valueOrNull ?? [];
-              for (final n in list) {
-                if (!n.isRead) {
-                  await ref
-                      .read(dataRepositoryProvider)
-                      .markNotificationRead(n.id);
+              try {
+                await ref
+                    .read(dataRepositoryProvider)
+                    .markAllNotificationsRead(user.id);
+                ref.invalidate(notificationsProvider(user.id));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('All notifications marked as read.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
                 }
-              }
-              ref.invalidate(notificationsProvider(user.id));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('All notifications marked as read.'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
+              } catch (error) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not update notifications: $error'),
+                    ),
+                  );
+                }
               }
             },
           ),
