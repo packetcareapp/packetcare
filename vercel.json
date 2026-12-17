@@ -1,5 +1,5 @@
 {
-  "buildCommand": "flutter build web --release",
+  "buildCommand": "powershell -ExecutionPolicy Bypass -File scripts/build-flutter-web.ps1",
   "outputDirectory": "build/web",
   "framework": null,
   "rewrites": [
