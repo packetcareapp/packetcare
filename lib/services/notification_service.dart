@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/app_config.dart';
@@ -23,6 +25,20 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   }
 }
 
+class AndroidPopupPayload {
+  const AndroidPopupPayload({
+    required this.title,
+    required this.body,
+    required this.channelId,
+    required this.importance,
+  });
+
+  final String title;
+  final String body;
+  final String channelId;
+  final String importance;
+}
+
 class NotificationService {
   static final _pushStreamController =
       StreamController<AppNotification>.broadcast();
@@ -36,6 +52,9 @@ class NotificationService {
   static String? _currentDeviceToken;
   static final LinkedHashSet<String> _recentlyDispatchedIds =
       LinkedHashSet<String>();
+  static final FlutterLocalNotificationsPlugin _localNotifications =
+      FlutterLocalNotificationsPlugin();
+  static bool _localNotificationsInitialized = false;
 
   /// Global callback for when user taps on an in-app push banner or system notification.
   static void Function(AppNotification notif)? onNotificationTap;
@@ -48,6 +67,64 @@ class NotificationService {
     }
   }
 
+  static AndroidPopupPayload androidPopupPayload(
+    AppNotification notification,
+  ) => AndroidPopupPayload(
+    title: notification.title,
+    body: notification.message,
+    channelId: 'packetcare_alerts',
+    importance: 'high',
+  );
+
+  static Future<void> _initializeLocalNotifications() async {
+    if (_localNotificationsInitialized || kIsWeb || !Platform.isAndroid) {
+      return;
+    }
+
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
+    const initializationSettings = InitializationSettings(
+      android: androidSettings,
+    );
+    await _localNotifications.initialize(settings: initializationSettings);
+
+    const channel = AndroidNotificationChannel(
+      'packetcare_alerts',
+      'PacketCare Alerts',
+      description: 'Immunization reminders and health updates',
+      importance: Importance.max,
+    );
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(channel);
+
+    _localNotificationsInitialized = true;
+  }
+
+  static Future<void> _showAndroidPopup(AppNotification notification) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    await _initializeLocalNotifications();
+    final payload = androidPopupPayload(notification);
+    await _localNotifications.show(
+      id: notification.id.hashCode,
+      title: payload.title,
+      body: payload.body,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'packetcare_alerts',
+          'PacketCare Alerts',
+          channelDescription: 'Immunization reminders and health updates',
+          importance: Importance.max,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.reminder,
+        ),
+      ),
+    );
+  }
+
   /// Initialize push messaging system (Firebase Cloud Messaging + Supabase Realtime).
   static Future<void> initialize() async {
     // Web system: in-app realtime alerts only (no Firebase web config).
@@ -57,6 +134,7 @@ class NotificationService {
         await Firebase.initializeApp();
       }
 
+      await _initializeLocalNotifications();
       final messaging = _messaging;
       if (messaging != null) {
         FirebaseMessaging.onBackgroundMessage(
@@ -242,6 +320,9 @@ class NotificationService {
     );
     if (!_pushStreamController.isClosed) {
       _pushStreamController.add(notification);
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      _showAndroidPopup(notification);
     }
   }
 

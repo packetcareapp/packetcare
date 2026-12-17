@@ -137,6 +137,23 @@ void main() {
       expect(emissionCount, 1);
     });
 
+    test('NotificationService exposes Android heads-up popup payload', () {
+      final notification = AppNotification(
+        id: 'heads-up-test',
+        userId: 'parent-test',
+        title: 'Dose overdue',
+        message: 'BCG dose needs attention.',
+        type: NotificationType.overdue,
+        createdAt: DateTime.now(),
+      );
+
+      final payload = NotificationService.androidPopupPayload(notification);
+      expect(payload.title, 'Dose overdue');
+      expect(payload.body, 'BCG dose needs attention.');
+      expect(payload.channelId, 'packetcare_alerts');
+      expect(payload.importance, 'high');
+    });
+
     test(
       'DataRepository.createNotification adds notification and broadcasts to pushStream',
       () async {
