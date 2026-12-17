@@ -1707,6 +1707,53 @@ class DataRepository {
     notifyDataChanged(DataChangeType.notification, userId);
   }
 
+  Future<AppNotification> sendBhwNotification({
+    required String childId,
+    required String title,
+    required String message,
+    NotificationType type = NotificationType.overdue,
+  }) async {
+    if (AppConfig.useMockData) {
+      final child = await getChild(childId);
+      if (child?.parentId == null || child!.parentId!.isEmpty) {
+        throw StateError('Child has no linked parent account.');
+      }
+      return createNotification(
+        userId: child.parentId!,
+        childId: childId,
+        title: title,
+        message: message,
+        type: type,
+      );
+    }
+
+    _requireSupabase();
+    final rpcResult = await Supabase.instance.client.rpc(
+      'send_bhw_notification',
+      params: {
+        'p_child_id': childId,
+        'p_title': title,
+        'p_message': message,
+        'p_type': type.name,
+      },
+    );
+    final notificationId = rpcResult is String
+        ? rpcResult
+        : rpcResult.toString().replaceAll('"', '');
+
+    final row = await Supabase.instance.client
+        .from('notifications')
+        .select()
+        .eq('id', notificationId)
+        .single();
+    final notification = AppNotification.fromJson(
+      Map<String, dynamic>.from(row),
+    );
+    NotificationService.dispatchPushNotification(notification);
+    notifyDataChanged(DataChangeType.notification, notification.id);
+    return notification;
+  }
+
   Future<AppNotification> createNotification({
     required String userId,
     required String title,

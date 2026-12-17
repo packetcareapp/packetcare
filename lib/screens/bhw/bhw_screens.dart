@@ -1445,8 +1445,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
 
     await ref
         .read(dataRepositoryProvider)
-        .createNotification(
-          userId: d.child.parentId!,
+        .sendBhwNotification(
           childId: d.child.id,
           title: 'Overdue Alert: ${d.child.fullName}',
           message:
@@ -1584,8 +1583,7 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
       try {
         await ref
             .read(dataRepositoryProvider)
-            .createNotification(
-              userId: d.child.parentId!,
+            .sendBhwNotification(
               childId: d.child.id,
               title: 'Overdue Alert: ${d.child.fullName}',
               message:
