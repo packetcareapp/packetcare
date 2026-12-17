@@ -1741,13 +1741,17 @@ class DataRepository {
         ? rpcResult
         : rpcResult.toString().replaceAll('"', '');
 
-    final row = await Supabase.instance.client
-        .from('notifications')
-        .select()
-        .eq('id', notificationId)
-        .single();
-    final notification = AppNotification.fromJson(
-      Map<String, dynamic>.from(row),
+    final child = await getChild(childId);
+    final notification = AppNotification(
+      id: notificationId,
+      userId: child?.parentId ?? '',
+      childId: childId,
+      title: title,
+      message: message,
+      type: type,
+      isRead: false,
+      sentAt: DateTime.now(),
+      createdAt: DateTime.now(),
     );
     NotificationService.dispatchPushNotification(notification);
     notifyDataChanged(DataChangeType.notification, notification.id);
