@@ -1593,8 +1593,11 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
               type: NotificationType.overdue,
             );
         successCount++;
-      } catch (_) {
+      } catch (error) {
         failedCount++;
+        debugPrint(
+          'Notification broadcast failed for ${d.child.fullName}: $error',
+        );
       }
     }
 
@@ -1604,8 +1607,10 @@ class _DefaulterListScreenState extends ConsumerState<DefaulterListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Sent $successCount reminders'
-          '${failedCount > 0 ? " ($failedCount failed)" : ""}',
+          successCount > 0
+              ? 'Sent $successCount reminders'
+                    '${failedCount > 0 ? " ($failedCount failed)" : ""}'
+              : 'Could not send notifications ($failedCount failed).',
         ),
         backgroundColor: successCount > 0 ? AppColors.success : AppColors.error,
       ),
